@@ -1,0 +1,61 @@
+// The bulk sender's API (sender/app.ts). It is a separate, always-on server, so the
+// feature shows only when the build names one: VITE_SENDER_URL.
+
+export const SENDER_URL = String(import.meta.env.VITE_SENDER_URL ?? "").replace(/\/$/, "");
+export const SEND_PATH = "/send";
+
+export interface SenderSession {
+  id: string;
+  token: string;
+}
+
+export type LinkState =
+  | { state: "starting" }
+  | { state: "qr"; qr: string }
+  | { state: "code"; code: string }
+  | { state: "linked" }
+  | { state: "closed"; note: string };
+
+export interface SendResult {
+  status: "sent" | "skipped" | "failed";
+  note: string;
+}
+
+export class SenderError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function call<T>(path: string, session: SenderSession | null, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (session) headers.set("authorization", `Bearer ${session.token}`);
+  let res: Response;
+  try {
+    res = await fetch(SENDER_URL + path, { ...init, headers });
+  } catch {
+    throw new SenderError(0, "Couldn't reach the sender. Check your connection and try again.");
+  }
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new SenderError(res.status, body.error ?? "The sender couldn't do that. Try again.");
+  return body as T;
+}
+
+const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+/** With a phone number WhatsApp gives a code to type in; without, a QR code to scan. */
+export const startLink = (phone?: string) => call<SenderSession>("/sessions", null, json(phone ? { phone } : {}));
+export const linkState = (s: SenderSession) => call<LinkState>(`/sessions/${s.id}`, s);
+export const checkNumbers = (s: SenderSession, phones: string[]) => call<{ found: Record<string, boolean> }>(`/sessions/${s.id}/check`, s, json({ phones }));
+export const sendVideoTo = (s: SenderSession, phone: string, video: Blob, caption: string) =>
+  call<SendResult>(`/sessions/${s.id}/send?phone=${phone}`, s, {
+    method: "POST",
+    headers: { "content-type": "video/mp4", "x-caption": encodeURIComponent(caption) },
+    body: video,
+  });
+/** Unlinks this server from their WhatsApp. `keepalive` so it still goes as the page closes. */
+export const unlink = (s: SenderSession) => void call(`/sessions/${s.id}`, s, { method: "DELETE", keepalive: true }).catch(() => {});
+/** Log out, and know that it happened (the Log out button). */
+export const endLink = (s: SenderSession) => call<{ ok: true }>(`/sessions/${s.id}`, s, { method: "DELETE" });

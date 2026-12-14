@@ -2,9 +2,11 @@ import { lazy, Suspense } from "react";
 import { GreetingPage } from "./pages/GreetingPage.tsx";
 import { Create } from "./pages/Create.tsx";
 import { usePath } from "./lib/router.ts";
+import { SENDER_URL } from "./lib/sender.ts";
 
 // The business studio (and the team's version) is its own chunk too.
 const Business = lazy(() => import("./pages/Business.tsx"));
+const Send = lazy(() => import("./pages/Send.tsx"));
 
 export function App() {
   const path = usePath();
@@ -14,6 +16,14 @@ export function App() {
     return (
       <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#080c1c" }} />}>
         <Business key={path} team={business[1] === "team"} />
+      </Suspense>
+    );
+  }
+  // Sending one greeting to many, where this build has a sender server.
+  if (SENDER_URL && /^\/send\/?$/.test(path)) {
+    return (
+      <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#080c1c" }} />}>
+        <Send />
       </Suspense>
     );
   }

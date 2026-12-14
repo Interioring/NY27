@@ -11,6 +11,8 @@ import { greetingScene, greetingWords } from "../lib/greetingShare.ts";
 import { midnightKit } from "../lib/occasion.ts";
 import { copyText, videoFilename } from "../lib/share.ts";
 import { useVideoShare } from "../lib/useVideoShare.ts";
+import { SENDER_URL } from "../lib/sender.ts";
+import { SendManyButton } from "../components/SendManyButton.tsx";
 import { midnightFilm } from "../midnight/film.ts";
 
 /** The film's length: the video made alongside the preview gives way to it for its first pass. */
@@ -192,6 +194,8 @@ export function ShareStep({
                 {share.method && captionHelp}
               </div>
             )}
+
+            {SENDER_URL && view.kind !== "working" && <SendManyButton greeting={greeting} />}
 
             {view.kind === "failed" && <VideoProblem kind="failed" message={view.message} linkWhere="above" />}
             {view.kind === "unsupported" && <VideoProblem kind="unsupported" />}

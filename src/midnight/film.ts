@@ -1,6 +1,7 @@
 import type { Film } from "../greeting/film.ts";
 import { DURATION, MidnightRenderer, STAGE_SETTLE, STILL_FRAME } from "./renderer.ts";
 import { renderMidnightMusic } from "./score.ts";
+import { renderStyleMusic } from "./styleScores.ts";
 import { loadLogo } from "../greeting/logo.ts";
 import { fireworksFrom } from "./styles.ts";
 import { filmStyleOf } from "../../shared/filmStyles.ts";
@@ -38,9 +39,10 @@ export const midnightFilm: Film = {
       // draw with whatever loaded
     }
   },
-  // a business's film plays no firework it doesn't draw
+  // the mandala keeps the site's score; every other style has its own
   renderMusic: (data) => {
     const style = filmStyleOf(data?.look);
-    return renderMidnightMusic(data ? fireworksFrom(style, Boolean(data.branding) || style !== "mandala") : 0);
+    if (style !== "mandala") return renderStyleMusic(style);
+    return renderMidnightMusic(data ? fireworksFrom(style, Boolean(data.branding)) : 0);
   },
 };

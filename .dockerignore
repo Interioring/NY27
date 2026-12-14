@@ -1,0 +1,6 @@
+# Only what the sender image needs goes to Docker, so secrets and contact lists never can.
+*
+!package.json
+!package-lock.json
+!sender
+!shared

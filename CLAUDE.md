@@ -179,3 +179,11 @@ Production: the Worker `diwali2026` serves https://diwali2026.interioring.com (a
 - Analytics are two anonymous records: per-day funnel counts (`event_counts`; record shares as "initiated", never "completed") and one `visits` row per page view (the user asked for per-visit usage with location, browser and device on 8 Nov 2026). A visit row holds Cloudflare's coarse location (country, region, city), browser/OS/device type, page, referrer host, utm_source, language and screen size. Never store an IP address, a full User-Agent, a cookie or a greeting id on it: the `visitor` column is a hash of IP + UA + day + a salt deleted after two days. The page sends nothing when `navigator.webdriver` is true (so the greeting bot doesn't count) or when the browser sends Global Privacy Control or Do Not Track. Days are India time (`istDay`).
 - Respect `prefers-reduced-motion`: the player shows still frames (`STILL_FRAME`, then the closing).
 - Out of scope for v1: accounts, contact access, a public gallery, per-greeting AI images, paid features, and server-side video rendering.
+
+## Send to many (`/send`, the user's request, 14 Dec 2026)
+
+Anyone can send their greeting to many people from their own WhatsApp (`src/pages/Send.tsx`): CSV or typed contacts, a QR or linking code, one video per name made in the browser, numbers not on WhatsApp skipped. It needs the separate always-on server in `sender/` (Baileys, unofficial; the user chose this knowing numbers can be banned) and shows only when the build sets `VITE_SENDER_URL`. Not deployed yet. This is the one place contacts are handled: they are never stored or logged. How it works, limits and hosting: `docs/sender.md`.
+
+## Each film style has its own music (the user's request, 14 Dec 2026)
+
+`src/midnight/styleScores.ts` scores the nine business styles (key, tempo, chords, lead instrument, rhythm, a midnight sound of its own), on the film's timeline and synthesised like the mandala's, which keeps `score.ts`. `midnightFilm.renderMusic` picks by `look`. They are levelled to one loudness. Any new loop on the timeline must be sure to end: a shrinking step once hung the Calendar score.

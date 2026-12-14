@@ -17,7 +17,7 @@ import { mulberry32 } from "../greeting/random.ts";
 import { MUSIC_SAMPLE_RATE } from "../audio/player.ts";
 import { DURATION, MIDNIGHT, PHYSICS, T, filmBursts, hourTimes } from "./timeline.ts";
 
-const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+export const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 // D major, as MIDI note numbers.
 const D3 = 50,
   Fs3 = 54,
@@ -40,10 +40,10 @@ const D3 = 50,
   D6 = 86,
   E6 = 88;
 
-type Ctx = OfflineAudioContext;
+export type Ctx = OfflineAudioContext;
 
 /** A warm pad: three detuned saws per note through a slowly opening low-pass. */
-function pad(ctx: Ctx, out: AudioNode, t: number, dur: number, notes: number[], gain: number, bright: [number, number]) {
+export function pad(ctx: Ctx, out: AudioNode, t: number, dur: number, notes: number[], gain: number, bright: [number, number]) {
   const amp = ctx.createGain();
   amp.gain.setValueAtTime(0, t);
   amp.gain.linearRampToValueAtTime(gain, t + Math.min(0.8, dur * 0.4));
@@ -71,7 +71,7 @@ function pad(ctx: Ctx, out: AudioNode, t: number, dur: number, notes: number[], 
 }
 
 /** A struck bell: FM, its brightness falling away with its loudness. */
-function bell(ctx: Ctx, out: AudioNode, t: number, f: number, gain: number, decay: number, ratio = 1.414) {
+export function bell(ctx: Ctx, out: AudioNode, t: number, f: number, gain: number, decay: number, ratio = 1.414) {
   const carrier = ctx.createOscillator();
   const mod = ctx.createOscillator();
   const modGain = ctx.createGain();
@@ -92,7 +92,7 @@ function bell(ctx: Ctx, out: AudioNode, t: number, f: number, gain: number, deca
 }
 
 /** Celesta / music box: a pure tone with a glassy fourth harmonic and a quick fall. */
-function celesta(ctx: Ctx, out: AudioNode, t: number, f: number, gain: number, decay = 1.3) {
+export function celesta(ctx: Ctx, out: AudioNode, t: number, f: number, gain: number, decay = 1.3) {
   const amp = ctx.createGain();
   amp.gain.setValueAtTime(0, t);
   amp.gain.linearRampToValueAtTime(gain, t + 0.003);
@@ -115,7 +115,7 @@ function celesta(ctx: Ctx, out: AudioNode, t: number, f: number, gain: number, d
 }
 
 /** A clock's tick: a click of filtered noise over a tiny high ping. */
-function tick(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, gain: number) {
+export function tick(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, gain: number) {
   const src = ctx.createBufferSource();
   src.buffer = noise;
   const bp = ctx.createBiquadFilter();
@@ -132,7 +132,7 @@ function tick(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, gain: num
 }
 
 /** A firework, far off: a soft thump, a breath of noise, then the crackle as it falls. */
-function firework(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, life: number, gain: number, crackle: number, seed: number) {
+export function firework(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, life: number, gain: number, crackle: number, seed: number) {
   const o = ctx.createOscillator();
   o.type = "sine";
   o.frequency.setValueAtTime(95, t);
@@ -175,7 +175,7 @@ function firework(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, life:
   }
 }
 
-function makeNoise(ctx: Ctx, seconds: number, seed: number): AudioBuffer {
+export function makeNoise(ctx: Ctx, seconds: number, seed: number): AudioBuffer {
   const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
   const d = buf.getChannelData(0);
   const rand = mulberry32(seed);
@@ -183,7 +183,7 @@ function makeNoise(ctx: Ctx, seconds: number, seed: number): AudioBuffer {
   return buf;
 }
 
-function makeImpulse(ctx: Ctx, seconds: number): AudioBuffer {
+export function makeImpulse(ctx: Ctx, seconds: number): AudioBuffer {
   const len = Math.ceil(ctx.sampleRate * seconds);
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
   const rand = mulberry32(2027);

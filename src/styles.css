@@ -340,3 +340,12 @@ textarea {
     grid-column: 1 / -1;
   }
 }
+
+/* A page in a film style's colours (src/lib/pageTheme.ts): the lit button keeps to that style when hovered. */
+.style-themed button.bg-gold:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-gold) 84%, white);
+  box-shadow: 0 14px 36px -10px color-mix(in srgb, var(--color-gold) 70%, transparent);
+}
+.style-themed button.bg-gold {
+  box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--color-gold) 55%, transparent);
+}

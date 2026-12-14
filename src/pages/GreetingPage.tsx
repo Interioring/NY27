@@ -20,13 +20,16 @@ import { greetingScene, greetingWords } from "../lib/greetingShare.ts";
 import { useVideoShare } from "../lib/useVideoShare.ts";
 import { midnightFilm } from "../midnight/film.ts";
 import { CaptionHelp, ExportProgress, IconAction, PreparingButton, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
+import { SENDER_URL } from "../lib/sender.ts";
+import { SendManyButton } from "../components/SendManyButton.tsx";
 
 type LoadState = { kind: "loading" } | { kind: "ready"; greeting: Greeting } | { kind: "missing"; message: string } | { kind: "error"; message: string };
 
 // Room kept under the frame for the actions, sized to each role's tallest state
 // (the sender's "video ready" stack), so buttons never sit on the sign-off.
 // Both hold the message to post and end with the "Liked this?" link to the business studio.
-const ACTIONS_HEIGHT = { sender: 366, recipient: 332 };
+// The sender's stack is taller where "Send to many" is offered (a sender server is set).
+const ACTIONS_HEIGHT = { sender: SENDER_URL ? 434 : 366, recipient: 332 };
 // The full post message takes the actions' place; the film eases up to make room.
 const MESSAGE_HEIGHT = { sender: 312, recipient: 250 };
 // On a computer, the steps for WhatsApp: attach the downloaded video, paste the copied message as its caption.
@@ -414,6 +417,8 @@ export function GreetingPage({ id }: { id: string }) {
                 <span className="truncate">{greeting.senderName && !brand ? `Send one back to ${greeting.senderName}` : "Make one for someone"}</span>
               </Button>
             )}
+
+            {mine && SENDER_URL && view.kind !== "working" && <SendManyButton greeting={greeting} />}
 
             {view.kind === "failed" && <VideoProblem kind="failed" message={view.message} />}
             {view.kind === "unsupported" && <VideoProblem kind="unsupported" />}
