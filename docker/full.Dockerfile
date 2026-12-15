@@ -6,11 +6,15 @@
 # The website is built on this machine's own processor: its files are the same everywhere,
 # and building under emulation is slow. The page calls the sender on port 8787.
 FROM --platform=$BUILDPLATFORM node:24-slim AS site
+# Where the page will find the sender: the address the browser uses, so the host port you publish
+# 8787 on. Change it (--build-arg SENDER_URL=http://localhost:8788) when another program already
+# has port 8787, and give `docker run` the site's address as -e SENDER_ORIGINS (docs/sender.md).
+ARG SENDER_URL=http://localhost:8787
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN VITE_SENDER_URL=http://localhost:8787 npx vite build
+RUN VITE_SENDER_URL=$SENDER_URL npx vite build
 
 FROM node:24-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
