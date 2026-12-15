@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FILM_STYLE, EARLIER_STYLES, FILM_STYLES, filmStyleLine, filmStyleLook, filmStyleOf, isFilmStyleLook, isRoomId, roomFor } from "../shared/filmStyles.ts";
+import {
+  DEFAULT_FILM_STYLE,
+  EARLIER_STYLES,
+  FILMS,
+  FILM_GROUP_NAMES,
+  FILM_STYLES,
+  PERSONAL_LOOK,
+  PERSONAL_STYLE,
+  filmEntry,
+  filmScene,
+  filmStyleLine,
+  filmStyleLook,
+  filmStyleOf,
+  isFilmStyleId,
+  isFilmStyleLook,
+  isRoomId,
+  keptLook,
+} from "../shared/filmStyles.ts";
 import { MIDNIGHT_LOOK, isMidnightLook, validateGreetingInput } from "../shared/greeting.ts";
 import { CHAMP, FILM_STYLE_SCENES, GOLD, LOGO_IN, PALE, fireworksFrom } from "../src/midnight/styles.ts";
 import { FILM_PALETTES, hexRgb, isNightBlue, makeTint, paletteOf } from "../src/midnight/palettes.ts";
@@ -7,7 +24,7 @@ import { drawAmbience, isNightLook, nightLook, nightStyleOf } from "../src/midni
 import { DURATION, MIDNIGHT, T } from "../src/midnight/timeline.ts";
 import { STYLE_SCORES } from "../src/midnight/styleScores.ts";
 
-/** Every style a greeting can carry: the ten rooms, and the earlier films still being watched. */
+/** Every film a greeting can carry: the ten rooms and the ten celebrations. */
 const ALL = [...FILM_STYLES, ...EARLIER_STYLES];
 
 describe("the business film styles", () => {
@@ -27,10 +44,46 @@ describe("the business film styles", () => {
     expect(DEFAULT_FILM_STYLE).toBe("threshold");
   });
 
-  it("put a greeting made in an earlier style into a room of its own when it is brought back", () => {
-    for (const { id } of EARLIER_STYLES) expect(isRoomId(roomFor(id)), id).toBe(true);
-    for (const { id } of FILM_STYLES) expect(roomFor(id)).toBe(id);
-    expect(new Set(EARLIER_STYLES.map((s) => roomFor(s.id))).size).toBe(FILM_STYLES.length);
+  it("are offered with the ten celebrations after them: twenty films, every one the pickers step through", () => {
+    expect(FILMS).toHaveLength(20);
+    expect(FILMS.slice(0, 10).map((f) => f.id)).toEqual(FILM_STYLES.map((s) => s.id));
+    expect(FILMS.slice(10).map((f) => f.id)).toEqual(EARLIER_STYLES.map((s) => s.id));
+    expect(EARLIER_STYLES.map((s) => s.name)).toEqual([
+      "Midnight Mandala",
+      "Champagne Toast",
+      "Golden Doors",
+      "City Windows",
+      "Sky Lanterns",
+      "Constellation",
+      "Firework Crown",
+      "Calendar Flip",
+      "Gift Unwrap",
+      "Moon Arch",
+    ]);
+    expect(new Set(FILMS.map((f) => f.id)).size).toBe(20);
+    expect(new Set(FILMS.map((f) => f.name)).size).toBe(20);
+    for (const f of FILMS) {
+      expect(isFilmStyleId(f.id), f.id).toBe(true);
+      expect(f.group, f.id).toBe(isRoomId(f.id) ? "rooms" : "celebrations");
+      expect(FILM_GROUP_NAMES[f.group]).toBeTruthy();
+      expect(filmEntry(f.id)).toBe(f);
+    }
+    expect(filmEntry("bogus" as never).id).toBe("mandala");
+  });
+
+  it("each carry a caption and a scene that need no logo, so the maker can use them as they are", () => {
+    for (const f of FILMS) {
+      expect(f.line.length, f.id).toBeGreaterThan(10);
+      expect(f.line.length, f.id).toBeLessThanOrEqual(60);
+      expect(f.line, f.id).not.toMatch(/logo/i);
+      expect(f.scene, f.id).not.toMatch(/logo/i);
+      // a clause to follow a colon or lead a sentence: lower case, and no full stop
+      expect(f.scene, f.id).toMatch(/^[a-z0-9]/);
+      expect(f.scene, f.id).not.toMatch(/[.!?]$/);
+      expect(filmScene(f.id)).toBe(f.scene);
+      // the description for a business does name the logo
+      expect(f.alt, f.id).toContain("your logo");
+    }
   });
 
   it("keep fireworks out of the rooms", () => {
@@ -62,7 +115,7 @@ describe("the business film styles", () => {
 
   it("describe the business's logo by name", () => {
     expect(filmStyleLine("moon", "Apex Studio")).toContain("the Apex Studio logo rises");
-    for (const { id } of FILM_STYLES) expect(filmStyleLine(id, "Apex Studio"), id).toContain("Apex Studio logo");
+    for (const { id } of ALL) expect(filmStyleLine(id, "Apex Studio"), id).toContain("Apex Studio logo");
   });
 
   it("keep a scene for each earlier style, except the mandala, which the renderer draws itself", () => {
@@ -107,6 +160,38 @@ describe("the business film styles", () => {
       if (!st) continue;
       for (const t of [0, 5.6, 7.3, 9.9, 14]) expect(st.badge(t)).toEqual(st.badge(t));
     }
+  });
+});
+
+describe("the maker's films (the user's requests, 15 Dec 2026: the Drawing Set to start with, and every film in the app)", () => {
+  it("open on the Drawing Set, a room of its own apart from the mandala older greetings play", () => {
+    expect(PERSONAL_STYLE).toBe("drawing");
+    expect(isRoomId(PERSONAL_STYLE)).toBe(true);
+    expect(PERSONAL_LOOK).toBe("sky:drawing");
+    expect(filmStyleOf(PERSONAL_LOOK)).toBe("drawing");
+    expect(PERSONAL_LOOK).not.toBe(MIDNIGHT_LOOK);
+    expect(isMidnightLook(PERSONAL_LOOK)).toBe(true);
+    // it is saved as a look, which validation keeps
+    const r = validateGreetingInput({ recipientName: "Meera", message: "Hi", style: "warm", seed: 5, occasion: "newyear", look: PERSONAL_LOOK });
+    expect(r.ok && r.value.look).toBe(PERSONAL_LOOK);
+  });
+
+  it("keep any of the twenty films a greeting was made in, and everything else falls back to the mandala", () => {
+    for (const { id } of ALL) {
+      expect(keptLook(filmStyleLook(id)), id).toBe(filmStyleLook(id));
+      expect(isFilmStyleLook(keptLook(filmStyleLook(id))), id).toBe(true);
+    }
+    expect(keptLook(PERSONAL_LOOK)).toBe(PERSONAL_LOOK);
+    expect(keptLook(MIDNIGHT_LOOK)).toBe(MIDNIGHT_LOOK);
+    for (const look of ["sky:nonsense", "sky:faded", "sky:mandala", "sky:night:drawing", "loft:dawn", "", null, undefined, 42]) {
+      expect(keptLook(look), String(look)).toBe(MIDNIGHT_LOOK);
+    }
+  });
+
+  it("describe a film without its logo for a link preview and a personal greeting", () => {
+    expect(filmScene("drawing")).toContain("drafting sheet");
+    expect(filmScene(filmStyleOf("sky:lanterns"))).toContain("lantern");
+    expect(filmScene(filmStyleOf(MIDNIGHT_LOOK))).toContain("fireworks");
   });
 });
 
@@ -206,6 +291,18 @@ describe("the film styles' palettes", () => {
       const p = FILM_PALETTES[s.id];
       for (const bg of p.sky.slice(1)) {
         for (const fg of [p.ink, p.inkDim, p.name]) expect(contrast(fg, bg), `${s.id} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("keep the site's own text colours readable on each film's lower sky, where the studio's picker sits", () => {
+    // the studio's page keeps the site's colours (starlight for the film's name, ink-dim for its number and caption) over the film's sky;
+    // the maker wears the film's own (tests/pageTheme.test.ts)
+    for (const s of ALL) {
+      const p = FILM_PALETTES[s.id];
+      for (const bg of p.sky.slice(2)) {
+        expect(contrast("#fbf8f1", bg), `${s.id} starlight on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast("#cfc8da", bg), `${s.id} ink-dim on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

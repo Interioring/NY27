@@ -3,9 +3,10 @@ import { Check, ChevronLeft, ChevronRight, Download, ImagePlus, Music2, PencilLi
 import { LIMITS, WISH_STYLES, cleanText, greetingPath, type Greeting, type WishStyle } from "../../shared/greeting.ts";
 import { AUDIENCES, BUSINESS_LIMITS, validateLeadInput, type LeadField } from "../../shared/business.ts";
 import { BUSINESS_WISHES } from "../../shared/businessWishes.ts";
-import { DEFAULT_FILM_STYLE, FILM_STYLES, filmStyleLine, filmStyleLook, isFilmStyleId, roomFor } from "../../shared/filmStyles.ts";
+import { DEFAULT_FILM_STYLE, FILMS, FILM_GROUP_NAMES, filmStyleLine, filmStyleLook, isFilmStyleId } from "../../shared/filmStyles.ts";
 import { MusicPlayer } from "../audio/player.ts";
 import { FilmPreview } from "../components/FilmPreview.tsx";
+import { StyleArrow } from "../components/FilmPicker.tsx";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
 import { Button, MakerMark, StepNumber } from "../components/ui.tsx";
 import { randomSeed } from "../greeting/random.ts";
@@ -95,8 +96,7 @@ function loadDraft(team: boolean, lead: Lead | null, fromLink: string): Business
     d = null;
   }
   const draft = d && typeof d.message === "string" && WISH_STYLES.includes(d.style) ? { ...fallback, ...d } : fallback;
-  // a draft kept from an earlier style opens in the room that takes its place
-  draft.filmStyle = isFilmStyleId(draft.filmStyle) ? roomFor(draft.filmStyle) : DEFAULT_FILM_STYLE;
+  draft.filmStyle = isFilmStyleId(draft.filmStyle) ? draft.filmStyle : DEFAULT_FILM_STYLE;
   // The business's name carries over from the gate until it is changed here.
   if (!draft.displayName) draft.displayName = cleanText(lead?.businessName ?? fromLink, BUSINESS_LIMITS.displayNameMax);
   if (!draft.email && lead?.email) draft.email = lead.email;
@@ -109,7 +109,7 @@ type GateErrors = Partial<Record<LeadField, string>>;
 /**
  * The business studio (/business), and the team's version of it (/team): a wizard in four steps.
  *
- * 1. Film: the ten styles, each playing in the picker, with the page's night dressed for the one shown.
+ * 1. Film: the twenty films (ten rooms, ten celebrations), each playing in the picker, with the page's night dressed for the one shown.
  * 2. Details, in two screens. The business: the lead gate (name, email and phone, kept for the tab's
  *    session so one business can make many greetings), the logo, and the name and email on the film.
  *    Then the greeting: who it's for, the wish, and who it's from.
@@ -349,9 +349,9 @@ export default function Business({ team = false }: { team?: boolean }) {
   const update = (patch: Partial<BusinessDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   // ——— Step 1: the film style ———
-  const styleIndex = Math.max(0, FILM_STYLES.findIndex((s) => s.id === draft.filmStyle));
-  const filmStyle = FILM_STYLES[styleIndex];
-  const stepStyle = (by: number) => update({ filmStyle: FILM_STYLES[(styleIndex + by + FILM_STYLES.length) % FILM_STYLES.length].id });
+  const styleIndex = Math.max(0, FILMS.findIndex((s) => s.id === draft.filmStyle));
+  const filmStyle = FILMS[styleIndex];
+  const stepStyle = (by: number) => update({ filmStyle: FILMS[(styleIndex + by + FILMS.length) % FILMS.length].id });
 
   // ——— Step 2: the business ———
 
@@ -703,15 +703,15 @@ export default function Business({ team = false }: { team?: boolean }) {
                   </ScreenHead>
                 </div>
 
-                {/* Ten ways for 2026 to turn into 2027 before the logo; Previous and Next play each one. */}
+                {/* Twenty ways for 2026 to turn into 2027 before the logo; Previous and Next play each one. */}
                 <section aria-label="Film style" className="mt-5 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:self-center">
                   <div ref={stageRef} className="flex items-center justify-center gap-3">
-                    <StyleArrow dir={-1} label={`Previous style: ${FILM_STYLES[(styleIndex + FILM_STYLES.length - 1) % FILM_STYLES.length].name}`} onClick={() => stepStyle(-1)} />
+                    <StyleArrow dir={-1} label={`Previous style: ${FILMS[(styleIndex + FILMS.length - 1) % FILMS.length].name}`} onClick={() => stepStyle(-1)} />
                     <div className={`${FILM_FRAME} rounded-[1rem] ${FILM_BOX}`}>
                       <FilmPreview data={previewData} playKey={styleIndex} label={`The ${filmStyle.name} film: ${filmStyleLine(filmStyle.id, previewData.branding.businessName)}`} />
                       <span aria-hidden="true" className="star-ring pointer-events-none absolute inset-0 rounded-[1rem]" />
                     </div>
-                    <StyleArrow dir={1} label={`Next style: ${FILM_STYLES[(styleIndex + 1) % FILM_STYLES.length].name}`} onClick={() => stepStyle(1)} />
+                    <StyleArrow dir={1} label={`Next style: ${FILMS[(styleIndex + 1) % FILMS.length].name}`} onClick={() => stepStyle(1)} />
                   </div>
                 </section>
 
@@ -719,7 +719,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                 <div ref={asideRef} className="mt-3 flex flex-col items-center text-center lg:col-start-1 lg:row-start-3 lg:mt-8 lg:max-w-[31rem] lg:items-start lg:border-t lg:border-starlight/15 lg:pt-7 lg:text-left">
                   <div aria-live="polite" className="flex flex-col items-center lg:items-start">
                     <p className="text-[0.85rem] tabular-nums text-ink-faint">
-                      Style {styleIndex + 1} of {FILM_STYLES.length}
+                      Style {styleIndex + 1} of {FILMS.length} · {FILM_GROUP_NAMES[filmStyle.group]}
                     </p>
                     <p className="mt-0.5 font-display text-[1.5rem] font-semibold leading-tight text-starlight lg:text-[2rem]">{filmStyle.name}</p>
                     <p className="mt-1 max-w-[34ch] text-[0.95rem] leading-snug text-ink-dim text-pretty lg:max-w-[40ch] lg:text-[1rem]">{filmStyle.line}</p>
@@ -1361,21 +1361,6 @@ function SummaryRow({ term, change, onChange, children }: { term: string; change
 }
 
 /** Previous / Next in the film-style picker: a starlight ring with a chevron. */
-function StyleArrow({ dir, label, onClick }: { dir: -1 | 1; label: string; onClick: () => void }) {
-  const Icon = dir < 0 ? ChevronLeft : ChevronRight;
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="star-ring grid size-12 shrink-0 place-items-center rounded-full bg-night-950/50 text-ink backdrop-blur-[2px] transition-[transform,color,background-color] duration-300 ease-[var(--ease-spring)] hover:scale-[1.06] hover:bg-night-900/60 hover:text-starlight active:scale-95"
-    >
-      <Icon className="size-5" strokeWidth={1.8} aria-hidden="true" />
-    </button>
-  );
-}
-
 function GateField(props: {
   id: string;
   label: string;

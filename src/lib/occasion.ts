@@ -1,4 +1,5 @@
 import { type Greeting, type WishStyle } from "../../shared/greeting.ts";
+import { PERSONAL_STYLE, filmEntry, filmScene, filmStyleOf, type FilmStyleId } from "../../shared/filmStyles.ts";
 import { postMessage, recipientPostMessage, shareMessage } from "../../shared/messages.ts";
 import { CURATED_WISHES } from "../../shared/wishes.ts";
 import type { Film } from "../greeting/film.ts";
@@ -42,11 +43,17 @@ export interface MakerDraft {
   style: WishStyle;
   seed: number;
   edited: boolean;
+  /** Which of the twenty films the greeting is set in; the Drawing Set to start with (shared/filmStyles.ts). */
+  film?: FilmStyleId;
 }
 
-/** A draft for the maker page, from any greeting: its names, and its wish when it is one of ours to keep. */
+/**
+ * A draft for the maker page, from any greeting: its names, and its wish when it is one of ours to keep.
+ * Editing a greeting, or making the same for someone else, keeps the film it was made in; answering one
+ * starts on the maker's own film, and so does a Diwali greeting (the Diwali film is retired).
+ */
 export function makerDraft(g: Greeting, how: "edit" | "another" | "back", keepWish: boolean): MakerDraft {
-  if (how === "back") return { name: g.senderName ?? "", sender: g.recipientName, message: CURATED_WISHES.warm[0], style: "warm", seed: randomSeed(), edited: false };
+  if (how === "back") return { name: g.senderName ?? "", sender: g.recipientName, message: CURATED_WISHES.warm[0], style: "warm", seed: randomSeed(), edited: false, film: PERSONAL_STYLE };
   const message = keepWish ? g.message : CURATED_WISHES[g.style][0];
   return {
     name: how === "edit" ? g.recipientName : "",
@@ -55,18 +62,25 @@ export function makerDraft(g: Greeting, how: "edit" | "another" | "back", keepWi
     style: g.style,
     seed: how === "edit" && keepWish ? g.seed : randomSeed(),
     edited: keepWish && (how === "edit" || !CURATED_WISHES[g.style].includes(message)),
+    film: g.occasion === "newyear" ? filmStyleOf(g.look) : PERSONAL_STYLE,
   };
 }
 
-/** The site's New Year 2027 film: the midnight dial and the fireworks. Made at `/`. */
+/**
+ * The site's New Year 2027 film. Made at `/` in any of its twenty films, the Drawing Set to
+ * start with; greetings made before that (and the bulk sender's) are the midnight dial and
+ * the fireworks.
+ */
 export const midnightKit: OccasionKit = {
   id: "newyear",
   film: midnightFilm,
   home: "/",
   noun: "New Year",
   site: "New Year 2027",
-  describe: (g) =>
-    `A New Year greeting for ${g.recipientName}: a clockwork mandala of starlight strikes midnight, 2026 turns to 2027 and the sky fills with fireworks, then the wish "${g.message}"${g.senderName ? `, with love from ${g.senderName}` : ""}. Happy New Year 2027. May your lives and homes shine brighter. Interioring.`,
+  describe: (g) => {
+    const film = filmStyleOf(g.look);
+    return `A New Year greeting for ${g.recipientName}, in the ${filmEntry(film).name} film: ${filmScene(film)}, then the wish "${g.message}"${g.senderName ? `, with love from ${g.senderName}` : ""}. Happy New Year 2027. May your lives and homes shine brighter. Interioring.`;
+  },
   postMessage,
   recipientPostMessage,
   shareMessage,

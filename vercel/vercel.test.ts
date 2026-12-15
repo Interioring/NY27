@@ -49,7 +49,7 @@ describe("the backend on Vercel", () => {
     expect(page.headers.get("content-type")).toContain("text/html");
     expect(html).toContain("<title>A New Year greeting for Asha · New Year 2027</title>");
     expect(html).toContain(`property="og:title" content="A New Year greeting for Asha"`);
-    expect(html).toMatch(/name="description" content="From Remo: midnight strikes/);
+    expect(html).toMatch(/name="description" content="From Remo: a clockwork mandala of starlight strikes midnight/);
     expect(html).toContain('<div id="root">');
   });
 
@@ -84,12 +84,13 @@ describe("the backend on Vercel", () => {
     expect(await (await call("/g/AAAAAAAAAAAA")).text()).toContain("<title>New Year 2027</title>");
   });
 
-  it("keeps a business's film style, and only a business's", async () => {
+  it("keeps the film a greeting was made in, business or personal, and the mandala for anything it doesn't know", async () => {
     const lead = (await (
       await call("/api/business-leads", { method: "POST", body: JSON.stringify({ businessName: "Lumen Homes", email: "hi@lumen.in", phone: "9876500000" }) })
     ).json()) as { token: string };
-    const look = async (body: string) => {
-      const made = (await (await call("/api/greetings", { method: "POST", body })).json()) as { id: string; look?: string };
+    // each caller its own address: greetings are limited to 12 a minute from one
+    const look = async (body: string, ip = "203.0.113.7") => {
+      const made = (await (await call("/api/greetings", { method: "POST", body, ip })).json()) as { id: string; look?: string };
       const got = (await (await call(`/api/greetings/${made.id}`)).json()) as { look?: string };
       return [made.look, got.look];
     };
@@ -97,7 +98,30 @@ describe("the backend on Vercel", () => {
     expect(await look(greetingBody({ look: "sky:doors", branding }))).toEqual(["sky:doors", "sky:doors"]);
     expect(await look(greetingBody({ look: "sky:threshold", branding }))).toEqual(["sky:threshold", "sky:threshold"]);
     expect(await look(greetingBody({ look: "sky:nonsense", branding }))).toEqual(["sky:midnight", "sky:midnight"]);
-    expect(await look(greetingBody({ look: "sky:doors" }))).toEqual(["sky:midnight", "sky:midnight"]);
+    // a personal greeting keeps any of the twenty films too (15 Dec 2026: every film in the final app): the maker's Drawing Set, a room, a celebration, the mandala
+    const personal = "203.0.113.21";
+    expect(await look(greetingBody({ look: "sky:drawing" }), personal)).toEqual(["sky:drawing", "sky:drawing"]);
+    expect(await look(greetingBody({ look: "sky:doors" }), personal)).toEqual(["sky:doors", "sky:doors"]);
+    expect(await look(greetingBody({ look: "sky:threshold" }), personal)).toEqual(["sky:threshold", "sky:threshold"]);
+    expect(await look(greetingBody({ look: "sky:midnight" }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
+    // what is no film of ours falls back to the mandala: an unknown room, the expired page's sky, the studio backdrop's look, no look at all
+    expect(await look(greetingBody({ look: "sky:nonsense" }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
+    expect(await look(greetingBody({ look: "sky:faded" }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
+    expect(await look(greetingBody({ look: "sky:night:doors" }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
+    expect(await look(greetingBody({ look: undefined }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
+  });
+
+  it("describes a greeting's film in its link preview, as the film it is", async () => {
+    const preview = async (look: string) => {
+      const body = greetingBody({ look, senderName: "Remo" });
+      const { id } = (await (await call("/api/greetings", { method: "POST", body, ip: "203.0.113.22" })).json()) as { id: string };
+      return await (await call(`/g/${id}`)).text();
+    };
+    const drawing = await preview("sky:drawing");
+    expect(drawing).toMatch(/name="description" content="From Remo: a living room draws itself on a drafting sheet and lights up at midnight/);
+    expect(drawing).not.toContain("fireworks");
+    expect(await preview("sky:lanterns")).toMatch(/name="description" content="From Remo: lanterns are let go at midnight and one great lantern rises, then your name and a wish\./);
+    expect(await preview("sky:midnight")).toMatch(/name="description" content="From Remo: a clockwork mandala of starlight strikes midnight and the sky fills with fireworks/);
   });
 
   it("lets the GitHub Pages copy of the site call the API (CORS), and nobody else", async () => {
