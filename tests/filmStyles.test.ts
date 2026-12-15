@@ -1,31 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FILM_STYLE, FILM_STYLES, filmStyleLine, filmStyleLook, filmStyleOf, isFilmStyleLook } from "../shared/filmStyles.ts";
+import { DEFAULT_FILM_STYLE, EARLIER_STYLES, FILM_STYLES, filmStyleLine, filmStyleLook, filmStyleOf, isFilmStyleLook, isRoomId, roomFor } from "../shared/filmStyles.ts";
 import { MIDNIGHT_LOOK, isMidnightLook, validateGreetingInput } from "../shared/greeting.ts";
-import { CHAMP, FILM_STYLE_SCENES, GOLD, LOGO_IN, PALE } from "../src/midnight/styles.ts";
+import { CHAMP, FILM_STYLE_SCENES, GOLD, LOGO_IN, PALE, fireworksFrom } from "../src/midnight/styles.ts";
 import { FILM_PALETTES, hexRgb, isNightBlue, makeTint, paletteOf } from "../src/midnight/palettes.ts";
 import { drawAmbience, isNightLook, nightLook, nightStyleOf } from "../src/midnight/ambience.ts";
 import { DURATION, MIDNIGHT, T } from "../src/midnight/timeline.ts";
+import { STYLE_SCORES } from "../src/midnight/styleScores.ts";
+
+/** Every style a greeting can carry: the ten rooms, and the earlier films still being watched. */
+const ALL = [...FILM_STYLES, ...EARLIER_STYLES];
 
 describe("the business film styles", () => {
-  it("are the ten the user approved, in order, the mandala first", () => {
+  it("are the ten rooms the user approved, in order, the travertine threshold first chosen", () => {
     expect(FILM_STYLES.map((s) => s.name)).toEqual([
-      "Midnight Mandala",
-      "Champagne Toast",
-      "Golden Doors",
-      "City Windows",
-      "Sky Lanterns",
-      "Constellation",
-      "Firework Crown",
-      "Calendar Flip",
-      "Gift Unwrap",
-      "Moon Arch",
+      "Drawing Set",
+      "Travertine Threshold",
+      "Pendant Hour",
+      "Lime Plaster",
+      "Brass Inlay",
+      "Courtyard Light",
+      "Material Board",
+      "Candlelit Table",
+      "Fluted Reveal",
+      "Twelve Steps",
     ]);
-    expect(DEFAULT_FILM_STYLE).toBe("mandala");
+    expect(DEFAULT_FILM_STYLE).toBe("threshold");
+  });
+
+  it("put a greeting made in an earlier style into a room of its own when it is brought back", () => {
+    for (const { id } of EARLIER_STYLES) expect(isRoomId(roomFor(id)), id).toBe(true);
+    for (const { id } of FILM_STYLES) expect(roomFor(id)).toBe(id);
+    expect(new Set(EARLIER_STYLES.map((s) => roomFor(s.id))).size).toBe(FILM_STYLES.length);
+  });
+
+  it("keep fireworks out of the rooms", () => {
+    for (const { id } of FILM_STYLES) {
+      expect(fireworksFrom(id, true)).toBeNull();
+      expect(fireworksFrom(id, false)).toBeNull();
+    }
   });
 
   it("are stored as looks on the site's own film, which validation keeps", () => {
     expect(filmStyleLook("mandala")).toBe(MIDNIGHT_LOOK);
-    for (const { id } of FILM_STYLES) {
+    for (const { id } of ALL) {
       const look = filmStyleLook(id);
       expect(isFilmStyleLook(look)).toBe(true);
       expect(isMidnightLook(look)).toBe(true);
@@ -45,13 +62,24 @@ describe("the business film styles", () => {
 
   it("describe the business's logo by name", () => {
     expect(filmStyleLine("moon", "Apex Studio")).toContain("the Apex Studio logo rises");
+    for (const { id } of FILM_STYLES) expect(filmStyleLine(id, "Apex Studio"), id).toContain("Apex Studio logo");
   });
 
-  it("each have a scene, except the mandala, which the renderer draws itself", () => {
-    for (const { id } of FILM_STYLES) expect(Boolean(FILM_STYLE_SCENES[id])).toBe(id !== "mandala");
+  it("keep a scene for each earlier style, except the mandala, which the renderer draws itself", () => {
+    for (const { id } of EARLIER_STYLES) expect(Boolean(FILM_STYLE_SCENES[id])).toBe(id !== "mandala");
+    for (const { id } of FILM_STYLES) expect(FILM_STYLE_SCENES[id]).toBeUndefined();
   });
 
-  it("all turn 2026 into 2027 at midnight, then bring the logo in, in the frame and above the words", () => {
+  it("each have music of their own, and every note of a room's tune plays before the sign-off", () => {
+    for (const { id } of ALL) if (id !== "mandala") expect(STYLE_SCORES[id], id).toBeTruthy();
+    for (const { id } of FILM_STYLES) {
+      const s = STYLE_SCORES[id];
+      expect(s.hours, id).toBeTruthy();
+      for (const [at] of s.tune) expect(MIDNIGHT + 0.4 + (at * 60) / s.bpm, id).toBeLessThan(T.closing[0] - 0.15);
+    }
+  });
+
+  it("in the earlier styles, turn 2026 into 2027 at midnight, then bring the logo in, in the frame and above the words", () => {
     for (const [id, st] of Object.entries(FILM_STYLE_SCENES)) {
       if (!st) continue;
       // the year shows in the frame (the calendar writes it on its own pages)
@@ -106,7 +134,7 @@ describe("the studio's backdrop for each style", () => {
   const env = (t: number) => ({ W: 780, H: 9000, t, region: { x: 48, y: 552, w: 684, h: 768 } });
 
   it("names every style in a look the page alone uses, never one a greeting keeps", () => {
-    for (const s of FILM_STYLES) {
+    for (const s of ALL) {
       const look = nightLook(s.id);
       expect(isNightLook(look)).toBe(true);
       expect(nightStyleOf(look)).toBe(s.id);
@@ -117,7 +145,7 @@ describe("the studio's backdrop for each style", () => {
   });
 
   it("draws every style, the same way each time for the same moment", () => {
-    for (const s of FILM_STYLES) {
+    for (const s of ALL) {
       const a = recorder();
       const b = recorder();
       drawAmbience(a.ctx, s.id, env(3.7), 1);
@@ -150,7 +178,7 @@ const contrast = (a: string, b: string) => {
 
 describe("the film styles' palettes", () => {
   it("give every style its own colours, and keep the site's own night for the mandala", () => {
-    for (const s of FILM_STYLES) expect(FILM_PALETTES[s.id]).toBeTruthy();
+    for (const s of ALL) expect(FILM_PALETTES[s.id]).toBeTruthy();
     const mandala = paletteOf("mandala");
     expect(mandala.sky).toEqual(["#060915", "#0b1229", "#111a3c", "#18224b"]);
     expect(mandala.name).toBe("#ffd86b");
@@ -158,18 +186,23 @@ describe("the film styles' palettes", () => {
     expect(mandala.fireworks).toBeNull();
   });
 
-  it("are ten different skies, each with its own name colour or fireworks", () => {
-    const skies = new Set(FILM_STYLES.map((s) => FILM_PALETTES[s.id].sky.join()));
-    expect(skies.size).toBe(FILM_STYLES.length);
-    for (const s of FILM_STYLES.filter((x) => x.id !== "mandala")) {
-      const p = FILM_PALETTES[s.id];
+  it("are all different skies, with fireworks in the earlier styles and none in the rooms", () => {
+    const skies = new Set(ALL.map((s) => FILM_PALETTES[s.id].sky.join()));
+    expect(skies.size).toBe(ALL.length);
+    for (const { id } of EARLIER_STYLES.filter((x) => x.id !== "mandala")) {
+      const p = FILM_PALETTES[id];
       expect(p.fireworks && p.fireworks.length >= 2).toBe(true);
       expect(p.body).not.toBeNull();
+    }
+    for (const { id } of FILM_STYLES) {
+      expect(FILM_PALETTES[id].fireworks).toBeNull();
+      expect(FILM_PALETTES[id].body).not.toBeNull();
+      expect(FILM_PALETTES[id].metal).toBeTruthy();
     }
   });
 
   it("keep the words readable on the lower sky, where they sit", () => {
-    for (const s of FILM_STYLES) {
+    for (const s of ALL) {
       const p = FILM_PALETTES[s.id];
       for (const bg of p.sky.slice(1)) {
         for (const fg of [p.ink, p.inkDim, p.name]) expect(contrast(fg, bg), `${s.id} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);

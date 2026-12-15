@@ -6,7 +6,7 @@
  */
 import type { WishStyle, Greeting } from "../../shared/greeting.ts";
 import { BUSINESS_WISHES } from "../../shared/businessWishes.ts";
-import { DEFAULT_FILM_STYLE, filmStyleOf, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { DEFAULT_FILM_STYLE, filmStyleOf, roomFor, type RoomId } from "../../shared/filmStyles.ts";
 import { randomSeed } from "../greeting/random.ts";
 import type { Lead } from "./api.ts";
 
@@ -20,7 +20,7 @@ export const BUSINESS_DRAFT_KEY = "newyear2027:business-draft";
 export const TEAM_DRAFT_KEY = "newyear2027:team-draft";
 
 export interface BusinessDraft {
-  /** Who it's for: a person, or an audience such as "Valued Customers". */
+  /** Who it's for: a person, or an audience such as "Our Homeowners". */
   name: string;
   message: string;
   style: WishStyle;
@@ -35,8 +35,8 @@ export interface BusinessDraft {
   showEmail: boolean;
   logoId?: string;
   logoUrl?: string;
-  /** Which of the film styles the greeting plays (shared/filmStyles.ts). */
-  filmStyle: FilmStyleId;
+  /** Which of the ten rooms the greeting is set in (shared/filmStyles.ts). */
+  filmStyle: RoomId;
 }
 
 export function blankBusinessDraft(): BusinessDraft {
@@ -71,7 +71,8 @@ export function businessDraftFrom(g: Greeting, mode: "edit" | "another"): Busine
     displayName: b?.businessName ?? "",
     email: b?.businessEmail ?? "",
     showEmail: Boolean(b?.businessEmail),
-    filmStyle: filmStyleOf(g.look),
+    // a greeting made in an earlier style comes back in the room that takes its place
+    filmStyle: roomFor(filmStyleOf(g.look)),
     ...(b?.logoId ? { logoId: b.logoId, logoUrl: b.logoUrl ?? `/api/logos/${b.logoId}` } : {}),
   };
 }

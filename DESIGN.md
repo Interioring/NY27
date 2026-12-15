@@ -294,27 +294,27 @@ The official Interioring mark (the unaltered `MARK_PATH` from `src/greeting/bran
 ### Midnight Film (signature)
 Seconds: sky 0–1.8; opening title out 0.7–1.4; dial 0.45–2.3, ticks 0.7–2.6, rosette 1.1–3.5, "2026" 2.4–3.3; the hour bead runs the dial 3.6–5.6, quickening; the 6 rolls to 7 at 5.3–5.72; midnight at 5.6 with a chime ring to 7.1; eleven seeded bursts 5.85–12.45 (peony, ring, willow, crackle), all out before 14s; name blooms 8.0–9.2 with a shimmer 8.45–9.75; wish 9.1–10.2; sender 10.1–10.8; gift-first closing 11.7–12.8, then "Happy New Year 2027 / May your lives and homes shine brighter.", the lockup, and in the video only the invitation. The maker preview runs a quicker stage timeline already in 2027, settling at 3.3s, with a quiet idle burst beside the dial every 3.2s. Reduced motion shows the still at 10.9s.
 
-**A business's film: each one its own.** A business's film has no chime ring and no confetti, and only the Firework Crown has fireworks (from 7.3s). Each film brings the logo in its own way and sets it in a holder from its own world (`src/midnight/holders.ts`):
+**A business's film: ten rooms.** A business sets its film in one of ten rooms, each a real interior moment rather than a party scene: no chime ring, confetti or fireworks. "2026" shows in the room's own material, twelve things light one by one up to midnight, the 6 rolls to a 7, then the logo takes the year's place; the name, wish and sign-off follow as in the mandala film (`src/midnight/rooms/`).
 
-| Film | Midnight | The logo arrives in | The sky after |
+| Room | The twelve hours | At midnight | The logo arrives |
 |---|---|---|---|
-| Midnight Mandala | the hour ring fills with gold, the hands meet at twelve | the petals fold shut over 2027 (6.0–6.5s) and bloom open (6.55–7.35s) round a medallion | golden motes circle the dial |
-| Champagne Toast | the flutes clink in a puff of fizz | a glass bubble rising from the clink to the year's place | bubbles through a rosé haze |
-| Golden Doors | the doors swing open, light spills over the floor | the doorway's light: a silhouette, then lit from the front | dust in the beam |
-| City Windows | every window dark for a heartbeat, then all lit at once | a rooftop neon sign, cyan outside and magenta in, flickering on | two searchlights |
-| Sky Lanterns | every flame swells and a flight is let go | a great paper lantern, the logo glowing through its paper | lanterns shrinking as they rise |
-| Constellation | a shooting star across the sky | the logo's own outline in stars, joined dot to dot, then a plate in starlight | a turning star-chart ring, an aurora |
-| Firework Crown | a rocket bursts into a crown of light | twelve embers settling as the jewels of a ring, a crown on top | ruby, emerald and gold bursts |
-| Calendar Flip | the 31 December page tears away | a wax seal pressed onto the new page's corner | old pages drifting down |
-| Gift Unwrap | the bow unties, the lid lifts | an ivory gift tag on a ribbon from the box, swinging to rest | ribbon curls |
-| Moon Arch | the clouds in the window part | the moon's face, waxing from a crescent to full | thin clouds, rippling water |
+| Drawing Set | ticks along a dimension line | the line drawing lights warm | wiped into the elevation's title block |
+| Travertine Threshold | brass studs round the arch | the walnut pivot doors turn open | the brass nameplate turns over |
+| Pendant Hour | twelve globes on a brass ring | every globe full | the opal pane gives way to its plate |
+| Lime Plaster | small lights in the wall | a cove washes the wall | a roundel pressed into the plaster takes its shape |
+| Brass Inlay | ivory wedges in a terrazzo medallion | a polisher's sheen crosses | the centre stone turns over |
+| Courtyard Light | lamps along the water | the niche fills with light | it rises into the niche |
+| Material Board | pins across the card | window light on the board | the card turns over |
+| Candlelit Table | candles struck one by one | all eight alight | the place card turns over |
+| Fluted Reveal | slats of light over the frame | the reeded panels slide into the wall | in the opened reveal |
+| Twelve Steps | a tread for each hour | the landing's niche brightens | in the arch, where the year stood |
 
-Inside every holder the logo sits on a plate shaped to it: a medallion for a square mark, a long pill for a wordmark, an arch for a stacked logo. The plate is ivory for a dark logo, night blue for a light one, and the logo's own background colour for an opaque one. A hard plate (medallion, sign, chart, crown, seal, tag) fills from its centre; a soft one (bubble, doorway, lantern, moon) melts into what holds it. The logo is never cropped. Only the mandala's medallion keeps the engraved ticks, every fifth longer like the dial's, turning once a minute; every colour comes from the style's palette.
+A logo sits on a plate or card in its own background's colour (ivory behind a dark mark, night blue behind a light one), whole and never cropped. The studio's earlier ten styles (the mandala's business extras, toast, doors, windows and the rest) are no longer offered; greetings already made in them play them until they expire.
 
 ### Scoped exceptions (not the main system)
 - **`html.diwali`** (`src/greeting/diwali.css`): restores the Diwali 2026 palette (red-oxide grounds #140703–#86341f, rice-powder #f4efe4, flame gold #ffc95c, alert #ff9a7a), Eczar as display, a powder ring and no glint, for old Diwali greeting links until they expire. Do not extend it.
 - **`html.ny-night`** (`src/newyear/film/film.css`): the separate `/new-year` room-film maker's graphite-and-champagne look (#080a0f grounds, gold #f0d08c, Eczar display). It belongs to that surface only.
-- **Business film styles' palettes** (`src/midnight/palettes.ts`, 9 Dec 2026): each of the nine styles other than the mandala has its own night, so a business can choose by colour as well as by scene. They are Rosé Bubbly (mauve-rosé sky #26101f–#5a2640, rose-gold name #ffc4b0), Copper & Gilt (#241306–#5c3314, gilt #f6c35a), Neon Skyline (violet #0f0a26–#4a1552, cyan name #4de1ff, pink #ff5fa2), Saffron Dusk (plum to orange #25102c–#86372f, saffron #ffc47a), Aurora Violet (#130a29–#2c1f63, lilac #e3d4ff, aurora mint), Emerald & Ruby (#031a14–#0b3d2e, gold name, ruby #ff4d6d), Crimson & Ivory (#230607–#5a1212, ivory name #fff1e0), Fuchsia Ribbon (#260734–#601270, ribbon gold #ffcf5c) and Moonlit Teal (#05191c–#0f3e42, moonlight #f3ecd2). Each recolours the sky, the words, the fireworks, the confetti and the scene's solids (its doors, pages, box). Each is a dark sky with light words that keep 4.5:1. The mandala and every personal greeting keep the Midnight Champagne colours above. The studio page behind the picker takes the colours of the style being shown.
+- **The rooms' palettes** (`src/midnight/palettes.ts`): each of the ten rooms has its own dark sky with light words that keep 4.5:1, a lit colour and a brushed metal drawn from its materials: blueprint navy, travertine, plum and opal, terracotta lime, green terrazzo, courtyard dusk, linen grey, oxblood, teal glass and indigo. The mandala and every personal greeting keep the Midnight Champagne colours above. The studio page behind the picker takes the colours of the room being shown. The earlier styles keep theirs until their links expire.
 
 ## Do's and Don'ts
 

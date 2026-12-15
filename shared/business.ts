@@ -18,7 +18,7 @@ export const BUSINESS_LIMITS = {
 } as const;
 
 /** Broadcast audiences: one link or video for a whole Status or Instagram following. */
-export const AUDIENCES = ["Valued Customers", "Our Team", "Friends & Partners"] as const;
+export const AUDIENCES = ["Our Homeowners", "Our Studio Team", "Our Partners & Makers"] as const;
 
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[A-Za-z]{2,}$/;
 

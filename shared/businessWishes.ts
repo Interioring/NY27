@@ -1,10 +1,12 @@
 import type { WishStyle } from "./greeting.ts";
 
 /**
- * Wishes for a business to send its customers, team and partners: the same four
- * styles as the personal maker ("family" reads "Clients" there, and "playful" is
- * "Hopeful"), in a voice a business can honestly use: soothing and heartfelt,
- * never techy (the user's request, 10 Dec 2026). "Another wish" cycles through each list.
+ * Wishes a design studio sends (the user's approval, Dec 2026): to its homeowners
+ * ("warm"), its architects and partners ("family"), the people on site and in the
+ * workshop ("cheerful") and its own team ("playful"). The ids are the personal maker's
+ * four styles, which saved greetings store; only the studio's labels differ. Soothing
+ * and heartfelt, never techy (the user's request, 10 Dec 2026). "Another wish" cycles
+ * through each list.
  *
  * The film's closing already says "Happy New Year 2027" and signs off "Warm New Year
  * wishes from <business>", so no wish says either: no "Happy New Year", no "Happy 2027",
@@ -12,35 +14,35 @@ import type { WishStyle } from "./greeting.ts";
  */
 export const BUSINESS_WISHES: Record<WishStyle, string[]> = {
   warm: [
-    "Thank you for being with us through 2026. May 2027 bring you warmth at home, good health and light on every road ahead.",
-    "Wishing you and your family a year of peace, good health and gentle beginnings. Thank you for trusting us.",
-    "May the new year fill your home with calm and your days with good news. We are truly grateful to have you with us.",
-    "As the clock strikes twelve, we're thinking of the people who made our year special. That's you.",
-    "May every room of your home and every page of your year be bright. Thank you for being part of our story.",
-    "May 2027 be gentle with you and generous to everyone you love. Thank you for a wonderful year together.",
+    "May your home greet you warmly every evening, and may the year ahead leave room for slow mornings.",
+    "Thank you for letting us into your home. May every corner of it hold good light and good company.",
+    "May the rooms we shaped together fill with laughter, long meals and easy rest.",
+    "Here’s to soft morning light on your walls and a year that always feels like coming home.",
+    "May your new spaces age beautifully, and may the life inside them grow richer still.",
+    "Whatever you dream up for your home next, may it begin gently and turn out lovely.",
   ],
   cheerful: [
-    "Wishing you a year of bright days, good news and many happy moments. Thank you for being with us.",
-    "Thank you for a year full of good moments. Here's to many more together in 2027.",
-    "May every day of the year ahead give you a reason to smile.",
-    "Wishing you joy at home, success at work and peace in your heart all year long.",
-    "Here's to new beginnings, kind surprises and a year that brings out the best in you.",
-    "Thank you for brightening our year. May yours be full of light.",
+    "Your hands turn our drawings into places people love. May the year bring steady work and proud days.",
+    "For every joint that sits flush and every finish that glows, thank you. May your year be just as well made.",
+    "May your tools stay sharp, your sites stay safe, and your family share in all you build.",
+    "Thank you for the early starts and the careful last touches. May good fortune find your workshop.",
+    "Stone, timber, brass and paint come alive with you. May the year be as rich to you.",
+    "May the care you give every site find its way back to you, and to everyone at home.",
   ],
   family: [
-    "To our customers, partners and their families: thank you for a year built together. May 2027 be kind to all of you.",
-    "Behind every order is a family we're proud to serve. Wishing yours a healthy, peaceful and joyful 2027.",
-    "You made 2026 special for our whole team. May 2027 bring your family joy, comfort and good health.",
-    "From our family to yours: thank you for your trust, and our warmest wishes for the year ahead.",
-    "Every client is a story we're grateful to be part of. Wishing you a bright new chapter in 2027.",
-    "May your home be filled with laughter, your table with loved ones and your year with peace.",
+    "Good rooms are made in good company. Thank you for yours; may the year bring many fine drawings together.",
+    "May your plans come clear, your sites be kind, and your best ideas find their walls.",
+    "Grateful for every sketch we argued over and every detail we got right together.",
+    "May the year ahead bring generous clients, honest timelines and spaces you are proud to show.",
+    "To the ones who make it all stand: may your year be steady and let in plenty of light.",
+    "Here’s to the next project, and to building it patiently, side by side.",
   ],
   playful: [
-    "May 2027 open new doors for you and bring every plan you are nurturing within reach. Thank you for being with us.",
-    "Here's to fresh starts, new chapters and the quiet hope that the best is still ahead, for you and for us.",
-    "May the year ahead turn your hopes into plans and your plans into happy milestones. We're grateful to grow alongside you.",
-    "Thank you for a year of trust. May 2027 bring you new beginnings worth celebrating, at home and at work.",
-    "May every new morning of the year ahead bring you a little closer to the things you are hoping for.",
-    "We're looking forward to all the new year holds, and we're so glad you'll be part of it.",
+    "You made this year’s rooms beautiful. May the next one give you time to enjoy your own.",
+    "May your ideas arrive early, your samples match, and your evenings stay yours.",
+    "For the late layouts, the third revisions and the good humour: thank you. Rest well, then dream big.",
+    "May this studio stay a place where a bold idea gets a fair hearing and a warm cup of tea.",
+    "New walls, new light, new skills. May the year grow you in every direction you hope for.",
+    "However big the next brief is, we’ll draw it together. Here’s to bright days at the desk and beyond.",
   ],
 };

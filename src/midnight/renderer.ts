@@ -38,7 +38,9 @@ import {
   type Burst,
   type Rgb,
 } from "./timeline.ts";
-import { filmStyleOf, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { DEFAULT_FILM_STYLE, filmStyleOf, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { roomNow } from "./roomLoader.ts";
+import type { Room } from "./rooms/index.ts";
 import { drawAmbience, isNightLook, nightStyleOf } from "./ambience.ts";
 import { FILM_STYLE_SCENES, MANDALA_REVEAL, STYLE_REST, fireworksFrom, scaleIn, CHAMP as SCENE_CHAMP, GOLD as SCENE_GOLD, PALE as SCENE_PALE, type BadgePose, type FilmStyle, type Paint, type Reveal } from "./styles.ts";
 import { plateFor, type Plate } from "./plate.ts";
@@ -181,7 +183,7 @@ export class MidnightRenderer implements FilmRenderer {
   private nameRoom = { target: 0, from: 0, at: 0, drawn: false };
   /** The backdrop's style, and the one it is fading from since `at` (set on the next frame). */
   private ambience: { style: FilmStyleId; from: FilmStyleId | null; at: number; pending: boolean; drawn: boolean } = {
-    style: "mandala",
+    style: DEFAULT_FILM_STYLE,
     from: null,
     at: 0,
     pending: false,
@@ -400,7 +402,9 @@ export class MidnightRenderer implements FilmRenderer {
     });
   }
 
-  private drawStars(c: CanvasRenderingContext2D, t: number) {
+  /** `only`: a room shows a share of the stars, and only in the sky above it. */
+  private drawStars(c: CanvasRenderingContext2D, t: number, only?: Room["stars"]) {
+    if (only && only.share <= 0) return;
     const { H, s } = this;
     const stage = this.mode === "stage";
     const dim = this.faded ? 0.55 : 1;
@@ -410,9 +414,10 @@ export class MidnightRenderer implements FilmRenderer {
     if (fade <= 0) return;
     c.save();
     c.globalCompositeOperation = "lighter";
-    for (const st of this.stars) {
+    for (const [i, st] of this.stars.entries()) {
       let y = (st.y + travel * st.v * s) % H;
       if (y < 0) y += H;
+      if (only && (y > this.Y(only.to) || (i * 0.618034) % 1 >= only.share)) continue;
       const tw = 0.62 + 0.38 * Math.sin(t * st.w * (this.faded ? 0.5 : 1) + st.ph);
       const a = st.a * tw * fade * dim;
       const r = Math.max(0.55, st.r * s);
@@ -1836,10 +1841,44 @@ export class MidnightRenderer implements FilmRenderer {
       c.restore();
       return;
     }
+    const room = this.faded ? null : roomNow(filmStyleOf(this.data.look));
     c.drawImage(this.skyFor(this.palStyle), 0, 0);
-    this.drawStars(c, t);
+    this.drawStars(c, t, room?.stars);
     if (stage) this.placeStage(t);
+    if (room) this.drawRoom(c, room, t, tb);
+    else this.drawNight(c, t, tb);
 
+    c.save();
+    if (stage) this.drawStageName(c);
+    else this.drawPlayText(c, tb);
+    c.restore();
+    c.restore();
+  }
+
+  /** A studio's room (rooms/), drawn in frame units in the dial's place, settling in as the film opens. */
+  private drawRoom(c: CanvasRenderingContext2D, room: Room, t: number, tb: number) {
+    const stage = this.mode === "stage";
+    const k = stage ? 1 : 1 + 0.045 * (1 - ease.inOut(seg(tb, T.camera)));
+    c.save();
+    c.translate(this.X(540), this.Y(640));
+    c.scale(this.s * k, this.s * k);
+    c.translate(-540, -640);
+    room.draw({
+      c,
+      s: this.s * k,
+      t,
+      ft: stage ? STYLE_REST + t : tb,
+      pal: this.pal,
+      art: this.logo(),
+      left: -this.ox / this.s - 40,
+      right: (this.W - this.ox) / this.s + 40,
+    });
+    c.restore();
+  }
+
+  /** The mandala's night (or an earlier film style's scene), with its effects. */
+  private drawNight(c: CanvasRenderingContext2D, t: number, tb: number) {
+    const stage = this.mode === "stage";
     const b = this.build(tb);
     const S = stage ? STAGE_T : T;
     const glowLevel = this.faded ? 0.25 : ease.out(seg(tb, S.dial));
@@ -1896,12 +1935,6 @@ export class MidnightRenderer implements FilmRenderer {
     this.drawMotes(c, t);
     c.restore();
     this.drawEmbers(c, t);
-    c.restore();
-
-    c.save();
-    if (stage) this.drawStageName(c);
-    else this.drawPlayText(c, tb);
-    c.restore();
   }
 }
 

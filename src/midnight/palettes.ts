@@ -1,14 +1,16 @@
 /**
  * Each business film style's own colours (the user's request, 9 Dec 2026: "all are in
  * blue colour only, I want it to be colourful"). The Midnight Mandala keeps the site's
- * indigo and champagne exactly, so every personal greeting looks as it always has; the
- * other nine get a sky, words, fireworks and confetti of their own: rosé, bronze, neon,
- * saffron dusk, aurora violet, emerald and ruby, crimson, fuchsia and moonlit teal.
+ * indigo and champagne exactly, so every personal greeting looks as it always has. The ten
+ * rooms each take their materials' colours: blueprint, travertine, opal, sienna plaster,
+ * green terrazzo, terracotta dusk, linen, oxblood, teal glass and twilight. The earlier
+ * styles keep theirs for greetings already shared: rosé, bronze, neon, saffron dusk, aurora
+ * violet, emerald and ruby, crimson, fuchsia and moonlit teal.
  *
  * A palette is read by the renderer (sky, words, glows, fireworks, confetti, the badge's
- * ring) and by the style scenes through `tint`, which turns the scenes' night-blue solids
- * (doors, buildings, calendar pages, the gift box, the window) into the style's own body
- * colour and their gold into its light. Every palette stays a dark sky with light words,
+ * ring), by the rooms, and by the earlier scenes through `tint`, which turns their night-blue
+ * solids (doors, buildings, calendar pages, the gift box, the window) into the style's own
+ * body colour and their gold into its light. Every palette stays a dark sky with light words,
  * because the fireworks and glows add light ("lighter") and would vanish on a pale one.
  * Text colours keep at least 4.5:1 against the foot of their sky (tests/filmStyles.test.ts).
  */
@@ -47,6 +49,8 @@ export interface FilmPalette {
   /** The fireworks' colours, taken in turn; null keeps the film's own champagne show. */
   fireworks: readonly Rgb[] | null;
   confetti: readonly Rgb[];
+  /** A room's brushed metal: its brass rims, pins and handles. */
+  metal?: Rgb;
 }
 
 const MIDNIGHT_PALETTE: FilmPalette = {
@@ -71,7 +75,82 @@ const MIDNIGHT_PALETTE: FilmPalette = {
   confetti: [CHAMPAGNE, AMBER, [246, 241, 231], [232, 199, 122]],
 };
 
+/** A room's palette: dark materials, light words, no fireworks and no confetti. */
+const room = (p: Omit<FilmPalette, "fireworks" | "confetti">): FilmPalette => ({ ...p, fireworks: null, confetti: [] });
+
 export const FILM_PALETTES: Record<FilmStyleId, FilmPalette> = {
+  // ——— The ten rooms ———
+  drawing: room({
+    sky: ["#050b14", "#0a1a2e", "#10294a", "#15345a"],
+    veil: [48, 92, 150], haze: [120, 170, 230], hazeA: 0.08, star: [220, 234, 255],
+    ink: "#eef5ff", inkDim: "#bcd0e8", shadow: "rgba(2,6,13,0.7)", name: "#ffd79a", nameHi: "#fff5e2",
+    glow: [255, 201, 130], edge: [255, 159, 90], white: [235, 244, 255], lit: [255, 201, 130], line: [190, 218, 250], pale: [225, 238, 255],
+    body: [20, 50, 86], metal: [196, 150, 84],
+  }),
+  threshold: room({
+    sky: ["#0d0906", "#1d140d", "#2e2015", "#3d2a1b"],
+    veil: [150, 108, 64], haze: [236, 190, 112], hazeA: 0.08, star: [255, 236, 204],
+    ink: "#fbf2e4", inkDim: "#dcc7a6", shadow: "rgba(10,6,3,0.7)", name: "#f5cf8a", nameHi: "#fff1cf",
+    glow: [236, 190, 112], edge: [214, 140, 70], white: [255, 241, 214], lit: [255, 206, 140], line: [222, 196, 150], pale: [255, 232, 196],
+    body: [196, 168, 128], metal: [188, 142, 78],
+  }),
+  pendant: room({
+    sky: ["#0b0709", "#171016", "#261a22", "#36242b"],
+    veil: [130, 88, 96], haze: [255, 214, 170], hazeA: 0.08, star: [255, 235, 220],
+    ink: "#f8efe9", inkDim: "#d8c3bd", shadow: "rgba(7,4,6,0.7)", name: "#ffd9b0", nameHi: "#fff4e6",
+    glow: [255, 214, 170], edge: [255, 160, 110], white: [255, 244, 230], lit: [255, 214, 170], line: [224, 196, 170], pale: [255, 236, 214],
+    body: [96, 72, 66], metal: [190, 138, 94],
+  }),
+  plaster: room({
+    sky: ["#160805", "#2b110a", "#431c10", "#56260f"],
+    veil: [180, 84, 48], haze: [255, 170, 110], hazeA: 0.08, star: [255, 222, 196],
+    ink: "#fff1e6", inkDim: "#ecccb8", shadow: "rgba(16,5,3,0.7)", name: "#ffd3a0", nameHi: "#fff0dc",
+    glow: [255, 190, 130], edge: [255, 128, 80], white: [255, 240, 225], lit: [255, 190, 130], line: [236, 192, 160], pale: [255, 226, 200],
+    body: [166, 82, 50], metal: [200, 146, 82],
+  }),
+  inlay: room({
+    sky: ["#020b08", "#05160f", "#0a241a", "#0e3023"],
+    veil: [40, 120, 88], haze: [120, 200, 160], hazeA: 0.08, star: [220, 246, 232],
+    ink: "#f2f7ef", inkDim: "#bdd3c3", shadow: "rgba(1,7,5,0.7)", name: "#f2cf7e", nameHi: "#fff2cc",
+    glow: [242, 207, 126], edge: [201, 160, 80], white: [255, 246, 214], lit: [250, 218, 145], line: [232, 208, 150], pale: [255, 240, 200],
+    body: [18, 74, 55], metal: [201, 160, 80],
+  }),
+  courtyard: room({
+    sky: ["#080a18", "#141530", "#2a1d33", "#3d2530"],
+    veil: [120, 80, 140], haze: [240, 150, 110], hazeA: 0.1, star: [236, 232, 255],
+    ink: "#fbf0e8", inkDim: "#d8c2c4", shadow: "rgba(5,6,15,0.7)", name: "#ffc99a", nameHi: "#fff0e0",
+    glow: [255, 182, 128], edge: [240, 130, 100], white: [255, 240, 228], lit: [255, 182, 128], line: [228, 196, 180], pale: [255, 224, 206],
+    body: [150, 74, 56], metal: [196, 144, 90],
+  }),
+  board: room({
+    sky: ["#121010", "#1e1a17", "#2a241f", "#352c25"],
+    veil: [120, 104, 86], haze: [220, 190, 150], hazeA: 0.06, star: [244, 232, 214],
+    ink: "#f7f1e7", inkDim: "#d3c5b0", shadow: "rgba(11,9,8,0.7)", name: "#eec08a", nameHi: "#fff0d8",
+    glow: [238, 192, 138], edge: [214, 150, 90], white: [255, 244, 224], lit: [246, 214, 164], line: [220, 200, 168], pale: [255, 236, 208],
+    body: [190, 168, 140], metal: [190, 146, 84],
+  }),
+  table: room({
+    sky: ["#100507", "#220a0e", "#341015", "#45171a"],
+    veil: [150, 50, 52], haze: [255, 160, 90], hazeA: 0.09, star: [255, 224, 210],
+    ink: "#fdf0e4", inkDim: "#e3c3b3", shadow: "rgba(10,2,3,0.7)", name: "#ffd08a", nameHi: "#fff1d2",
+    glow: [255, 188, 110], edge: [255, 130, 60], white: [255, 240, 220], lit: [255, 188, 110], line: [236, 196, 160], pale: [255, 228, 200],
+    body: [96, 34, 36], metal: [198, 150, 80],
+  }),
+  fluted: room({
+    sky: ["#031013", "#07212a", "#0b313b", "#0f3c46"],
+    veil: [40, 130, 140], haze: [120, 220, 220], hazeA: 0.07, star: [218, 250, 250],
+    ink: "#edf8f6", inkDim: "#b6d4d2", shadow: "rgba(2,9,11,0.7)", name: "#f4d39b", nameHi: "#fff3da",
+    glow: [244, 211, 155], edge: [110, 220, 210], white: [240, 255, 250], lit: [250, 220, 165], line: [190, 226, 222], pale: [232, 255, 251],
+    body: [20, 90, 100], metal: [198, 158, 92],
+  }),
+  stairs: room({
+    sky: ["#080a16", "#121532", "#1d2147", "#282c57"],
+    veil: [90, 90, 170], haze: [200, 190, 240], hazeA: 0.07, star: [232, 232, 255],
+    ink: "#f7f2ea", inkDim: "#c9c4dc", shadow: "rgba(5,6,14,0.7)", name: "#f4dcae", nameHi: "#fff5e0",
+    glow: [255, 214, 160], edge: [200, 170, 240], white: [255, 248, 236], lit: [255, 214, 160], line: [210, 200, 226], pale: [255, 238, 214],
+    body: [214, 200, 176], metal: [196, 156, 96],
+  }),
+  // ——— The earlier styles, for greetings already shared ———
   mandala: MIDNIGHT_PALETTE,
   // Rosé Bubbly: a mauve-rosé night, blush light, rose-gold name
   toast: {

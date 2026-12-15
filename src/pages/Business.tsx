@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight, Download, ImagePlus, Music2, PencilLi
 import { LIMITS, WISH_STYLES, cleanText, greetingPath, type Greeting, type WishStyle } from "../../shared/greeting.ts";
 import { AUDIENCES, BUSINESS_LIMITS, validateLeadInput, type LeadField } from "../../shared/business.ts";
 import { BUSINESS_WISHES } from "../../shared/businessWishes.ts";
-import { DEFAULT_FILM_STYLE, FILM_STYLES, filmStyleLine, filmStyleLook, isFilmStyleId } from "../../shared/filmStyles.ts";
+import { DEFAULT_FILM_STYLE, FILM_STYLES, filmStyleLine, filmStyleLook, isFilmStyleId, roomFor } from "../../shared/filmStyles.ts";
 import { MusicPlayer } from "../audio/player.ts";
 import { FilmPreview } from "../components/FilmPreview.tsx";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
@@ -28,12 +28,14 @@ import { midnightFilm } from "../midnight/film.ts";
 import { nightLook } from "../midnight/ambience.ts";
 import { ShareStep } from "./BusinessShare.tsx";
 
+/** Who the studio's wishes are for: the four wish styles, under the names a studio knows its people by. */
 const SHORT_STYLE: Record<WishStyle, string> = {
-  warm: "Warm",
-  cheerful: "Joyful",
-  family: "Clients",
-  playful: "Hopeful",
+  warm: "Homeowners",
+  family: "Architects & partners",
+  cheerful: "Site & craft",
+  playful: "Studio team",
 };
+const STUDIO_WISHES: readonly WishStyle[] = ["warm", "family", "cheerful", "playful"];
 
 const field = "w-full bg-transparent text-[1.2rem] font-medium leading-tight text-starlight placeholder:text-ink-faint focus:outline-none";
 
@@ -93,7 +95,8 @@ function loadDraft(team: boolean, lead: Lead | null, fromLink: string): Business
     d = null;
   }
   const draft = d && typeof d.message === "string" && WISH_STYLES.includes(d.style) ? { ...fallback, ...d } : fallback;
-  if (!isFilmStyleId(draft.filmStyle)) draft.filmStyle = DEFAULT_FILM_STYLE;
+  // a draft kept from an earlier style opens in the room that takes its place
+  draft.filmStyle = isFilmStyleId(draft.filmStyle) ? roomFor(draft.filmStyle) : DEFAULT_FILM_STYLE;
   // The business's name carries over from the gate until it is changed here.
   if (!draft.displayName) draft.displayName = cleanText(lead?.businessName ?? fromLink, BUSINESS_LIMITS.displayNameMax);
   if (!draft.email && lead?.email) draft.email = lead.email;
@@ -499,7 +502,7 @@ export default function Business({ team = false }: { team?: boolean }) {
     const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!by) return;
     e.preventDefault();
-    const next = WISH_STYLES[(WISH_STYLES.indexOf(style) + by + WISH_STYLES.length) % WISH_STYLES.length];
+    const next = STUDIO_WISHES[(STUDIO_WISHES.indexOf(style) + by + STUDIO_WISHES.length) % STUDIO_WISHES.length];
     chooseStyle(next);
     requestAnimationFrame(() => document.getElementById(`bstyle-${next}`)?.focus());
   };
@@ -987,7 +990,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                       {nameError}
                     </p>
                     <p className="mt-3 text-[0.9rem] text-ink-dim">For a Status or a whole list:</p>
-                    <div className="-mx-6 mt-1 flex gap-2 overflow-x-auto px-6 py-2 [scrollbar-width:none]">
+                    <div className="mt-1 flex flex-wrap gap-2 py-2">
                       {AUDIENCES.map((a) => {
                         const on = draft.name.trim() === a;
                         return (
@@ -1014,8 +1017,8 @@ export default function Business({ team = false }: { team?: boolean }) {
                     <label id="sec-wish" htmlFor="wish" className="text-[1.08rem] font-semibold text-ink">
                       Your wish
                     </label>
-                    <div role="radiogroup" aria-label="Wish style" className="-mx-6 mt-1.5 flex gap-2 overflow-x-auto px-6 py-2 [scrollbar-width:none]">
-                      {WISH_STYLES.map((style) => {
+                    <div role="radiogroup" aria-label="Who the wish is for" className="mt-1.5 flex flex-wrap gap-2 py-2">
+                      {STUDIO_WISHES.map((style) => {
                         const on = draft.style === style;
                         return (
                           <button
@@ -1051,7 +1054,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                       />
                     </div>
                     <div className="mt-2 flex items-start justify-between gap-3 text-[0.9rem] text-ink-dim">
-                      <span>{draft.message.trim() ? "Edit the wish to make it your own." : "Or pick a style above for one of ours."}</span>
+                      <span>{draft.message.trim() ? "Edit the wish to make it your own." : "Or pick a group above for one of ours."}</span>
                       <span className="shrink-0 tabular-nums" aria-live="polite">
                         {draft.message.length}/{LIMITS.messageMax}
                         <span className="sr-only">{msgLeft <= 20 ? `, ${msgLeft} left` : ""}</span>

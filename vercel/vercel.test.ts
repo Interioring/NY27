@@ -95,6 +95,7 @@ describe("the backend on Vercel", () => {
     };
     const branding = { leadToken: lead.token, businessName: "Lumen Homes" };
     expect(await look(greetingBody({ look: "sky:doors", branding }))).toEqual(["sky:doors", "sky:doors"]);
+    expect(await look(greetingBody({ look: "sky:threshold", branding }))).toEqual(["sky:threshold", "sky:threshold"]);
     expect(await look(greetingBody({ look: "sky:nonsense", branding }))).toEqual(["sky:midnight", "sky:midnight"]);
     expect(await look(greetingBody({ look: "sky:doors" }))).toEqual(["sky:midnight", "sky:midnight"]);
   });
