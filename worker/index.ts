@@ -1,5 +1,6 @@
 import { ID_PATTERN, MIDNIGHT_LOOK, greetingPath, isWishStyle, validateGreetingInput, videoFilename, type Greeting } from "../shared/greeting.ts";
 import { parseAgent } from "../shared/agent.ts";
+import { isFilmStyleLook } from "../shared/filmStyles.ts";
 import { authorised, istDay, recordVisit, saveFeedback, stats } from "./analytics.ts";
 import { createLead, listLeads, resolveBranding, serveLogo, teamAuthorised, uploadLogo, type ResolvedBranding } from "./business.ts";
 import { RETENTION_MS, allowed, error, json, newId, readJson, type RateLimiter } from "./http.ts";
@@ -97,7 +98,8 @@ async function getGreeting(env: Env, id: string): Promise<Greeting | null> {
     style: isWishStyle(row.style) ? row.style : "warm",
     seed: row.seed,
     createdAt: row.created_at,
-    ...(row.occasion === "newyear" ? { occasion: "newyear" as const, look: MIDNIGHT_LOOK } : {}),
+    // A business's greeting keeps the film style it chose; every other New Year greeting is the midnight film.
+    ...(row.occasion === "newyear" ? { occasion: "newyear" as const, look: business && isFilmStyleLook(row.look) ? row.look : MIDNIGHT_LOOK } : {}),
   };
 }
 
@@ -126,7 +128,8 @@ async function createGreeting(request: Request, env: Env): Promise<Response> {
     occasion = "newyear";
   }
   if (occasion === "newyear") {
-    look = MIDNIGHT_LOOK;
+    // A business picks one of the film styles in the studio; everyone else gets the midnight film.
+    look = brand && isFilmStyleLook(look) ? look : MIDNIGHT_LOOK;
   }
   const id = newId();
   await env.DB.prepare(
@@ -347,8 +350,44 @@ async function serveVideo(request: Request, env: Env, id: string): Promise<Respo
   return new Response(object.body, { headers });
 }
 
+/**
+ * Sites on other origins that use this API: the copy of the site on GitHub Pages (the user's
+ * request, 10 Dec 2026), whose pages are static and call the API here. Only /api/*. The API
+ * sets and reads no cookies, so allowing an origin lets its pages do only what any client can.
+ */
+export const CORS_ORIGINS: ReadonlySet<string> = new Set(["https://satya-sathvik.github.io"]);
+
+const PREFLIGHT = {
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type, x-lead-token, authorization",
+  "access-control-max-age": "86400",
+};
+
+/** The API answers an allowed origin's pages (CORS); every other path is the site's own. */
+async function withCors(request: Request, env: Env, route: (request: Request, env: Env) => Promise<Response>): Promise<Response> {
+  if (!new URL(request.url).pathname.startsWith("/api/")) return route(request, env);
+  const origin = request.headers.get("origin");
+  const allowed = origin !== null && CORS_ORIGINS.has(origin);
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: allowed ? { ...PREFLIGHT, "access-control-allow-origin": origin, vary: "Origin" } : { vary: "Origin" } });
+  }
+  const res = await route(request, env);
+  // A copy whose headers can change (a fetched or cached response's can't).
+  const out = new Response(res.body, res);
+  // The answer differs by origin, so no cache may hand one origin's copy to another (the logos are cached).
+  out.headers.append("vary", "Origin");
+  if (allowed) out.headers.set("access-control-allow-origin", origin);
+  return out;
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  fetch(request: Request, env: Env): Promise<Response> {
+    return withCors(request, env, route);
+  },
+} satisfies ExportedHandler<Env>;
+
+async function route(request: Request, env: Env): Promise<Response> {
+  {
     const url = new URL(request.url);
     const { pathname } = url;
     const method = request.method;
@@ -422,5 +461,5 @@ export default {
       if (pathname.startsWith("/api/")) return error(500, "Something went wrong on our side. Please try again.");
       return env.ASSETS.fetch(request);
     }
-  },
-} satisfies ExportedHandler<Env>;
+  }
+}

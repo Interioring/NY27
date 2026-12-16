@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-pages
 .wrangler
 .dev.vars
 *.local
@@ -12,3 +13,12 @@ dist
 bulk-out/
 contacts.csv
 *.contacts.csv
+
+# Vercel: the build output and pulled env vars (secrets)
+.vercel
+.env.vercel
+.env*.local
+
+.vercel
+.env*
+.vercel-keys.txt

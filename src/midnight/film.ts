@@ -1,7 +1,10 @@
 import type { Film } from "../greeting/film.ts";
 import { DURATION, MidnightRenderer, STAGE_SETTLE, STILL_FRAME } from "./renderer.ts";
 import { renderMidnightMusic } from "./score.ts";
+import { renderStyleMusic } from "./styleScores.ts";
 import { loadLogo } from "../greeting/logo.ts";
+import { fireworksFrom } from "./styles.ts";
+import { filmStyleOf } from "../../shared/filmStyles.ts";
 
 /** Faces wait at most this long; past it the film draws in whatever has arrived. */
 const FONT_WAIT_MS = 3000;
@@ -16,7 +19,7 @@ export const midnightFilm: Film = {
   async loadFonts(data) {
     if (typeof document === "undefined" || !("fonts" in document)) return;
     const brand = data.branding;
-    const words = `Happy New Year 2027 With love Warm wishes from Created with ${data.recipientName} ${data.senderName ?? ""} ${data.message} ${brand?.businessName ?? ""} ${brand?.businessEmail ?? ""}`;
+    const words = `Happy New Year 2027 With love Warm wishes from Created with 31 DECEMBER 1 JANUARY ${data.recipientName} ${data.senderName ?? ""} ${data.message} ${brand?.businessName ?? ""} ${brand?.businessEmail ?? ""}`;
     try {
       await Promise.race([
         Promise.all([
@@ -36,5 +39,10 @@ export const midnightFilm: Film = {
       // draw with whatever loaded
     }
   },
-  renderMusic: renderMidnightMusic,
+  // the mandala keeps the site's score; every other style has its own
+  renderMusic: (data) => {
+    const style = filmStyleOf(data?.look);
+    if (style !== "mandala") return renderStyleMusic(style);
+    return renderMidnightMusic(data ? fireworksFrom(style, Boolean(data.branding)) : 0);
+  },
 };

@@ -15,6 +15,10 @@ interface Props {
   reserveBottom?: number;
   /** Stage mode: element whose box the film's centrepiece and the name should occupy. */
   stageRef?: React.RefObject<HTMLElement | null>;
+  /** Stage mode: words set beside `stageRef`, which the backdrop's scene keeps out of (the studio's film step on a computer). */
+  asideRef?: React.RefObject<HTMLElement | null>;
+  /** Stage mode: change this when `stageRef` points at another element (or it moved), to follow it. */
+  stageKey?: unknown;
   /** Changing this restarts playback from t = 0. */
   playKey?: number;
   /** Changing this (to non-zero) jumps playback forward to `skipTo` seconds. */
@@ -22,7 +26,8 @@ interface Props {
   skipTo?: number;
   onTime?: (t: number) => void;
   className?: string;
-  label: string;
+  /** What the frame shows, for screen readers. Leave it out when the canvas is only a backdrop. */
+  label?: string;
   /** Which film to play: the site's New Year film unless told otherwise. */
   film?: Film;
 }
@@ -45,7 +50,7 @@ function clearEasing(canvas: HTMLCanvasElement, backdrop: HTMLCanvasElement | nu
  * Diwali floor on old links) extends to every edge while the greeting itself is
  * laid out in its frame.
  */
-export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, playKey = 0, skipKey = 0, skipTo = 0, onTime, className = "", label, film = midnightFilm }: Props) {
+export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, asideRef, stageKey, playKey = 0, skipKey = 0, skipTo = 0, onTime, className = "", label, film = midnightFilm }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<FilmRenderer | null>(null);
   const startRef = useRef(0);
@@ -54,6 +59,7 @@ export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, playKey =
   const lastTRef = useRef(0);
   const dataRef = useRef(data);
   const backdropRef = useRef<HTMLCanvasElement>(null);
+  const relayoutRef = useRef<(() => void) | null>(null);
   // The reserve the canvas is actually laid out for; trails `reserveBottom`
   // by the length of the easing when the frame has to make room.
   const [appliedReserve, setAppliedReserve] = useState(reserveBottom);
@@ -86,6 +92,10 @@ export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, playKey =
         region = { x: (b.left - box.left) * dpr, y: (b.top - box.top) * dpr, w: b.width * dpr, h: b.height * dpr };
       }
       renderer.resize(W, H, region);
+      if (mode === "stage") {
+        const a = asideRef?.current?.getBoundingClientRect();
+        renderer.keepClear?.(a && a.width > 0 ? { x: (a.left - box.left) * dpr, y: (a.top - box.top) * dpr, w: a.width * dpr, h: a.height * dpr } : null);
+      }
       renderer.setData(dataRef.current);
       // Resizing clears the canvas; repaint the last frame (still frames never tick again).
       if (readyRef.current) renderer.draw(lastTRef.current);
@@ -98,15 +108,31 @@ export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, playKey =
     window.addEventListener("resize", onResize);
     // Web fonts and late layout can move the stage box; follow it.
     const ro = typeof ResizeObserver !== "undefined" && stageRef?.current ? new ResizeObserver(onResize) : null;
-    if (ro && stageRef?.current) ro.observe(stageRef.current);
-    if (ro && mode === "stage") ro.observe(canvas);
+    const observe = () => {
+      if (!ro) return;
+      ro.disconnect();
+      if (stageRef?.current) ro.observe(stageRef.current);
+      if (asideRef?.current) ro.observe(asideRef.current);
+      if (mode === "stage") ro.observe(canvas);
+    };
+    observe();
+    relayoutRef.current = () => {
+      observe();
+      onResize();
+    };
     void document.fonts?.ready.then(onResize);
     return () => {
       window.removeEventListener("resize", onResize);
       ro?.disconnect();
       cancelAnimationFrame(raf);
+      relayoutRef.current = null;
     };
-  }, [mode, appliedReserve, stageRef, film]);
+  }, [mode, appliedReserve, stageRef, asideRef, film]);
+
+  // The stage box is another element now (or moved without resizing): measure it again.
+  useEffect(() => {
+    relayoutRef.current?.();
+  }, [stageKey]);
 
   // Making room for the actions: scale and lift the frame onto where the new
   // layout will put it, then lay it out for real. A blurred still of the floor
@@ -258,7 +284,7 @@ export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, playKey =
           className="pointer-events-none fixed inset-0 h-dvh w-full scale-110 opacity-0 [filter:blur(18px)]"
         />
       )}
-      <canvas ref={canvasRef} role="img" aria-label={label} className={`pointer-events-none ${position} ${className}`} />
+      <canvas ref={canvasRef} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={`pointer-events-none ${position} ${className}`} />
     </>
   );
 }

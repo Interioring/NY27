@@ -1,0 +1,16 @@
+# Only the app's own files. Everything else, keys and contact lists included, never reaches Docker.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!wrangler.jsonc
+!tsconfig*.json
+!src
+!shared
+!worker
+!sender
+!public
+!assets
+!migrations
+!docker/start.mjs

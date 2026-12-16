@@ -276,6 +276,9 @@ Controls are pills (9999px). Step numerals are 28px rings. Share actions and mes
 ### Step Numbers
 Bodoni numerals in 28px champagne rings. The step in focus (or step 1 while the name is empty) lights gold with a soft gold ring glow.
 
+### Business Studio Wizard
+`/business` and `/team` run as four steps: Film, Details (two screens: the business, then the greeting), Preview, Share. A step list sits at the top: the four step numerals joined by starlight hairlines (brighter once a step is done), the current one lit gold with its label beside it (on screens 400px and wider every label shows). Done steps are buttons back. Each screen opens with an uppercase Anek eyebrow ("Your details · 1 of 2") and a Bodoni title that takes focus. Each step has exactly one flame button. On the Film step it is "Choose this style", right under the style's name and line, with a faint "Next: your business details" beside it, so the gold action sits with the choice it makes and never reads as the style arrows' "next"; on a computer that step is two columns (heading, style and button on the left, the film between its arrows on the right, the style's scene fading in from the gap between them). The details and preview steps ("Next: your greeting", "Next: preview", "Save and share") put it beside a ring "Back", in a bar fixed to the foot of a phone screen (a night-950 fade behind it) and following the form on a computer. Step 4 has no bar: its flame action is "Send on WhatsApp" in the share drawer, with a quiet "Back to the preview" at the end. Behind the details screens the style's night is dimmed by a 50% night-950 veil so the fields read; on the other steps it frames the step's film. The preview's summary is a ringed 20px-radius panel of rows (faint term, ink value, a quiet "Change" link).
+
 ### Navigation
 No nav bar. The greeting page's two corner controls: "Play with music" is a ring pill that becomes quiet "Music off"; "Replay" is quiet.
 
@@ -291,9 +294,27 @@ The official Interioring mark (the unaltered `MARK_PATH` from `src/greeting/bran
 ### Midnight Film (signature)
 Seconds: sky 0–1.8; opening title out 0.7–1.4; dial 0.45–2.3, ticks 0.7–2.6, rosette 1.1–3.5, "2026" 2.4–3.3; the hour bead runs the dial 3.6–5.6, quickening; the 6 rolls to 7 at 5.3–5.72; midnight at 5.6 with a chime ring to 7.1; eleven seeded bursts 5.85–12.45 (peony, ring, willow, crackle), all out before 14s; name blooms 8.0–9.2 with a shimmer 8.45–9.75; wish 9.1–10.2; sender 10.1–10.8; gift-first closing 11.7–12.8, then "Happy New Year 2027 / May your lives and homes shine brighter.", the lockup, and in the video only the invitation. The maker preview runs a quicker stage timeline already in 2027, settling at 3.3s, with a quiet idle burst beside the dial every 3.2s. Reduced motion shows the still at 10.9s.
 
+**A business's film: each one its own.** A business's film has no chime ring and no confetti, and only the Firework Crown has fireworks (from 7.3s). Each film brings the logo in its own way and sets it in a holder from its own world (`src/midnight/holders.ts`):
+
+| Film | Midnight | The logo arrives in | The sky after |
+|---|---|---|---|
+| Midnight Mandala | the hour ring fills with gold, the hands meet at twelve | the petals fold shut over 2027 (6.0–6.5s) and bloom open (6.55–7.35s) round a medallion | golden motes circle the dial |
+| Champagne Toast | the flutes clink in a puff of fizz | a glass bubble rising from the clink to the year's place | bubbles through a rosé haze |
+| Golden Doors | the doors swing open, light spills over the floor | the doorway's light: a silhouette, then lit from the front | dust in the beam |
+| City Windows | every window dark for a heartbeat, then all lit at once | a rooftop neon sign, cyan outside and magenta in, flickering on | two searchlights |
+| Sky Lanterns | every flame swells and a flight is let go | a great paper lantern, the logo glowing through its paper | lanterns shrinking as they rise |
+| Constellation | a shooting star across the sky | the logo's own outline in stars, joined dot to dot, then a plate in starlight | a turning star-chart ring, an aurora |
+| Firework Crown | a rocket bursts into a crown of light | twelve embers settling as the jewels of a ring, a crown on top | ruby, emerald and gold bursts |
+| Calendar Flip | the 31 December page tears away | a wax seal pressed onto the new page's corner | old pages drifting down |
+| Gift Unwrap | the bow unties, the lid lifts | an ivory gift tag on a ribbon from the box, swinging to rest | ribbon curls |
+| Moon Arch | the clouds in the window part | the moon's face, waxing from a crescent to full | thin clouds, rippling water |
+
+Inside every holder the logo sits on a plate shaped to it: a medallion for a square mark, a long pill for a wordmark, an arch for a stacked logo. The plate is ivory for a dark logo, night blue for a light one, and the logo's own background colour for an opaque one. A hard plate (medallion, sign, chart, crown, seal, tag) fills from its centre; a soft one (bubble, doorway, lantern, moon) melts into what holds it. The logo is never cropped. Only the mandala's medallion keeps the engraved ticks, every fifth longer like the dial's, turning once a minute; every colour comes from the style's palette.
+
 ### Scoped exceptions (not the main system)
 - **`html.diwali`** (`src/greeting/diwali.css`): restores the Diwali 2026 palette (red-oxide grounds #140703–#86341f, rice-powder #f4efe4, flame gold #ffc95c, alert #ff9a7a), Eczar as display, a powder ring and no glint, for old Diwali greeting links until they expire. Do not extend it.
 - **`html.ny-night`** (`src/newyear/film/film.css`): the separate `/new-year` room-film maker's graphite-and-champagne look (#080a0f grounds, gold #f0d08c, Eczar display). It belongs to that surface only.
+- **Business film styles' palettes** (`src/midnight/palettes.ts`, 9 Dec 2026): each of the nine styles other than the mandala has its own night, so a business can choose by colour as well as by scene. They are Rosé Bubbly (mauve-rosé sky #26101f–#5a2640, rose-gold name #ffc4b0), Copper & Gilt (#241306–#5c3314, gilt #f6c35a), Neon Skyline (violet #0f0a26–#4a1552, cyan name #4de1ff, pink #ff5fa2), Saffron Dusk (plum to orange #25102c–#86372f, saffron #ffc47a), Aurora Violet (#130a29–#2c1f63, lilac #e3d4ff, aurora mint), Emerald & Ruby (#031a14–#0b3d2e, gold name, ruby #ff4d6d), Crimson & Ivory (#230607–#5a1212, ivory name #fff1e0), Fuchsia Ribbon (#260734–#601270, ribbon gold #ffcf5c) and Moonlit Teal (#05191c–#0f3e42, moonlight #f3ecd2). Each recolours the sky, the words, the fireworks, the confetti and the scene's solids (its doors, pages, box). Each is a dark sky with light words that keep 4.5:1. The mandala and every personal greeting keep the Midnight Champagne colours above. The studio page behind the picker takes the colours of the style being shown.
 
 ## Do's and Don'ts
 

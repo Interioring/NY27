@@ -6,6 +6,8 @@ export interface FilmRenderer {
   showInvite: boolean;
   setData(data: SceneData): void;
   resize(width: number, height: number, region?: Rect): void;
+  /** Stage mode: words set beside the stage (canvas pixels), which the page's backdrop scene keeps out of; null for none. */
+  keepClear?(aside: Rect | null): void;
   /** A pure function of the data and the time, so the page and the video are the same frames. */
   draw(t: number): void;
 }
@@ -26,5 +28,6 @@ export interface Film {
   stillFrame: number;
   create(canvas: HTMLCanvasElement, mode: RenderMode): FilmRenderer;
   loadFonts(data: SceneData): Promise<void>;
-  renderMusic(): Promise<AudioBuffer>;
+  /** The score for this greeting (a business's film may sound different: no fireworks). */
+  renderMusic(data?: SceneData): Promise<AudioBuffer>;
 }
