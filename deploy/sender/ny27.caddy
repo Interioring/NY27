@@ -1,0 +1,9 @@
+# The NY27 bulk sender (github.com/Interioring/NY27, deploy/sender/). Copied into the server's
+# caddy/sites folder; the container is on the compose network as ny27-sender.
+ny27.interioring.com {
+	import common
+	request_body {
+		max_size 30MB
+	}
+	reverse_proxy ny27-sender:8787
+}

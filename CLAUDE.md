@@ -184,7 +184,7 @@ Production: the Worker `diwali2026` serves https://diwali2026.interioring.com (a
 
 ## Send to many (`/send`, the user's request, 14 Dec 2026)
 
-Anyone can send their greeting to many people from their own WhatsApp (`src/pages/Send.tsx`): CSV or typed contacts, a QR or linking code, one video per name made in the browser, numbers not on WhatsApp skipped. It needs the separate always-on server in `sender/` (Baileys, unofficial; the user chose this knowing numbers can be banned) and shows only when the build sets `VITE_SENDER_URL`. Not deployed yet. This is the one place contacts are handled: they are never stored or logged. How it works, limits and hosting: `docs/sender.md`.
+Anyone can send their greeting to many people from their own WhatsApp (`src/pages/Send.tsx`): CSV or typed contacts, a QR or linking code, one video per name made in the browser, numbers not on WhatsApp skipped. It needs the separate always-on server in `sender/` (Baileys, unofficial; the user chose this knowing numbers can be banned). It runs in Docker on our server (150.241.247.124, the decorrocket QA box, behind its Caddy) at https://ny27.interioring.com, deployed by `.github/workflows/sender.yml` (the user's request, 16 Dec 2026). Production builds point at it by default, and the UI shows the feature only while its `/health` answers. This is the one place contacts are handled: they are never stored or logged. How it works, limits and hosting: `docs/sender.md`.
 
 ## Each room and film style has its own music (the user's request, 14 Dec 2026)
 

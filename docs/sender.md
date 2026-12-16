@@ -52,6 +52,29 @@ can't run it. Run one instance only (links live in memory): `npm ci`, then `npm 
 Then build the site with `VITE_SENDER_URL=https://<the server>`. Without it, `/send` and its
 buttons don't appear, so today's builds are unchanged.
 
+## Our server (ny27.interioring.com)
+
+The sender runs in Docker on our server, 150.241.247.124, behind that server's Caddy, at
+https://ny27.interioring.com. The site stays on Cloudflare. Production builds point at it by default
+(`vite.config.ts`; set `VITE_SENDER_URL=` empty to leave the feature out). The page offers
+"Send to many" only while `GET /health` answers within 3 s (`useSenderOnline`, `src/lib/senderProbe.ts`).
+`/send` says it isn't available otherwise.
+
+- Files: `deploy/sender/`, copied to `/opt/ny27` (owned by `deploy`): `compose.yaml` (the container
+  `ny27-sender` on the network `interioring_default`, no published port), `deploy.sh`, `.env` (mode 600,
+  from `env.example`: `SENDER_ORIGINS` and the other settings above). `ny27.caddy` sits in
+  `/opt/interioring/infra/compose/caddy/sites/` (kept across that stack's deploys). Run
+  `caddy validate` before a reload: a broken file stops every site on the server.
+- CI/CD: `.github/workflows/sender.yml`, on main when `sender/`, `shared/` or the lock file changes.
+  It runs the sender's tests, pushes `ghcr.io/interioring/ny27-sender:<sha>`, and runs `deploy.sh <image>`
+  over SSH as `deploy`. That script waits for the health check and puts the last good image back if it
+  fails. The secrets `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (a key used only for NY27) and `DEPLOY_KNOWN_HOSTS`
+  are in the GitHub environment `ny27-sender`. The server logs in to GHCR with the job's own token, in
+  `/opt/ny27/.docker`, never in `~/.docker` (the other stack's login).
+- By hand: `ssh deploy@150.241.247.124 /opt/ny27/deploy.sh rollback`, or `deploy.sh <image>`
+  (a `:local-*` tag built on the server is not pulled).
+- `.github/workflows/ci.yml` runs the type checks and tests on every PR and on main.
+
 ## Docker
 
 The image holds only the sender; the website is built and hosted as before. `.dockerignore` lets in
