@@ -52,10 +52,11 @@ can't run it. Run one instance only (links live in memory): `npm ci`, then `npm 
 Then build the site with `VITE_SENDER_URL=https://<the server>`. Without it, `/send` and its
 buttons don't appear, so today's builds are unchanged.
 
-## Our server (ny27.interioring.com)
+## Our server (ny27-sender.interioring.com)
 
 The sender runs in Docker on our server, 150.241.247.124, behind that server's Caddy, at
-https://ny27.interioring.com. The site stays on Cloudflare. Production builds point at it by default
+https://ny27-sender.interioring.com. The site stays on Cloudflare (https://ny27.interioring.com, and
+diwali2026.interioring.com for links already shared). Production builds point at it by default
 (`vite.config.ts`; set `VITE_SENDER_URL=` empty to leave the feature out). The page offers
 "Send to many" only while `GET /health` answers within 3 s (`useSenderOnline`, `src/lib/senderProbe.ts`).
 `/send` says it isn't available otherwise.

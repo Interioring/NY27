@@ -6,7 +6,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 // The bulk sender (sender/, docs/sender.md) runs on our own server. Production builds point at it
 // unless VITE_SENDER_URL is set (set it empty to leave the feature out). The page still offers
 // "Send to many" only while that server answers its health check.
-const SENDER_DEFAULT = "https://ny27.interioring.com";
+const SENDER_DEFAULT = "https://ny27-sender.interioring.com";
 
 export default defineConfig(({ command }) => {
   if (command === "build" && process.env.VITE_SENDER_URL === undefined) process.env.VITE_SENDER_URL = SENDER_DEFAULT;
