@@ -151,6 +151,8 @@ export default function Send() {
   const [canExport, setCanExport] = useState(true);
   const [leaving, setLeaving] = useState(false);
   const [loggedOut, setLoggedOut] = useState(false);
+  // The link ended without the Log out button: dropped, unlinked on the phone, or let go by the sender.
+  const [lost, setLost] = useState(false);
   const stopper = useRef<AbortController | null>(null);
   const running = useRef(false);
   // The send loop reads the list and progress as they are now: people can be added while it runs.
@@ -203,12 +205,21 @@ export default function Send() {
     if (!session) return;
     let over = false;
     let timer: ReturnType<typeof setTimeout>;
+    // A link that was linked and ends by itself takes the Log out button with it, so the page
+    // says so, and stops sending: nothing more can go from it.
+    let wasLinked = false;
+    const ended = () => {
+      stopper.current?.abort();
+      setLost(wasLinked);
+    };
     const tick = async () => {
       try {
         const next = await linkState(session);
         if (over) return;
         setLink(next);
+        if (next.state === "linked") wasLinked = true;
         if (next.state === "closed") {
+          ended();
           unlink(session);
           setSession(null);
           return;
@@ -217,6 +228,7 @@ export default function Send() {
       } catch (err) {
         if (over) return;
         if (err instanceof SenderError && err.status === 404) {
+          ended();
           setLink(null);
           setSession(null);
           return;
@@ -358,6 +370,7 @@ export default function Send() {
   const connect = async () => {
     setError("");
     setLoggedOut(false);
+    setLost(false);
     setLink({ state: "starting" });
     const digits = phone.replace(/\D/g, "");
     try {
@@ -432,6 +445,11 @@ export default function Send() {
         {loggedOut && (
           <p role="status" className={`${card} p-3.5 text-[0.92rem] text-ink-dim`}>
             <strong className="text-ink">Logged out.</strong> We can't send anything from your WhatsApp now. You can check this on your phone under Linked devices.
+          </p>
+        )}
+        {lost && !linked && !loggedOut && (
+          <p role="status" className={`${card} p-3.5 text-[0.92rem] text-ink-dim`}>
+            <strong className="text-ink">Your WhatsApp is unlinked.</strong> The link ended, so we can't send anything from it now. If your phone still lists it under Linked devices, you can log it out there.
           </p>
         )}
         {linked && error && step === "people" && (

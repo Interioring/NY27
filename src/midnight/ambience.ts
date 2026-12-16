@@ -1,11 +1,11 @@
 /**
  * The studio's backdrop (the user's request, 9 Dec 2026): behind /business the page's
  * night takes on the world of the film style being shown, so stepping through the
- * styles changes the whole page, not only the preview. A clockwork ring for the
- * Midnight Mandala, rising bubbles for Champagne Toast, light through the doorway for
- * Golden Doors, a lit skyline for City Windows, lanterns for Sky Lanterns, star
- * figures for Constellation, fireworks for Firework Crown, falling pages for Calendar
- * Flip, ribbon confetti for Gift Unwrap and a moon for Moon Arch.
+ * styles changes the whole page, not only the preview. Each of the ten rooms has its
+ * own: a drawing grid, a stone arch, pendant globes, trowelled plaster, a brass
+ * rosette, a courtyard's light, floating samples, candles, reeded glass and a flight
+ * of steps. The earlier styles keep theirs, for greetings already made in them (the
+ * send page wears them) and for personal greetings' mandala.
  *
  * Drawn in canvas pixels around the style picker (`region`, the row with the preview):
  * strongest beside it and fainter behind the form further down, so the fields stay
@@ -15,6 +15,7 @@
 import { mulberry32 } from "../greeting/random.ts";
 import type { Rect } from "../greeting/frame.ts";
 import { isFilmStyleId, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { paletteOf } from "./palettes.ts";
 import { AMBER, ROSE_GOLD, SILVER, WHITE_GOLD, clamp01, type Rgb } from "./timeline.ts";
 
 export interface AmbienceEnv {
@@ -535,7 +536,314 @@ function moon(b: Box, k: number) {
   }
 }
 
+// ——— The studio's rooms ———
+
+/** A soft oval glow: a round one squashed to `ry`. */
+function oval(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rgb: Rgb, a: number) {
+  if (a <= 0.002 || rx <= 1) return;
+  c.save();
+  c.translate(x, y);
+  c.scale(1, ry / rx);
+  glow(c, 0, 0, rx, rgb, a);
+  c.restore();
+}
+
+/** Drawing Set: a board's fine grid over the page, with compass arcs turning at its edges. */
+function drawing(b: Box, k: number) {
+  const { c, u, W, H, ph, t } = b;
+  const { line } = paletteOf("drawing");
+  const step = Math.max(8, 28 * u);
+  c.lineWidth = Math.max(1, u);
+  c.strokeStyle = rgba(line, 0.05 * k);
+  c.beginPath();
+  for (let x = (W / 2) % step; x < W; x += step) {
+    c.moveTo(x, 0);
+    c.lineTo(x, H);
+  }
+  c.stroke();
+  for (let y = step; y < H; y += step) {
+    c.strokeStyle = rgba(line, 0.08 * near(b, y) * k);
+    c.beginPath();
+    c.moveTo(0, y);
+    c.lineTo(W, y);
+    c.stroke();
+  }
+  c.lineWidth = Math.max(1, 1.2 * u);
+  for (let i = 0; i < 4; i++) {
+    const a = t * 0.1 + i * 1.7;
+    const x = i % 2 ? W : 0;
+    const y = b.top + ph * (i * 0.42 - 0.1);
+    const r = ph * (0.22 + 0.06 * i);
+    c.strokeStyle = rgba(line, 0.28 * near(b, y) * k);
+    c.beginPath();
+    c.arc(x, y, r, a, a + 2.2);
+    c.lineTo(x, y);
+    c.stroke();
+  }
+}
+
+/** Travertine Threshold: the stone's strata across the page, a brass arch round the preview. */
+function threshold(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, H, t } = b;
+  const p = paletteOf("threshold");
+  for (let i = 0; i < 26; i++) {
+    const y = (i * H) / 26 + Math.sin(i * 3) * 4 * u;
+    c.fillStyle = rgba(p.body ?? p.line, (0.03 + (i % 3) * 0.016) * near(b, y) * k);
+    c.fillRect(0, y, W, (3 + (i % 4) * 3) * u);
+  }
+  c.lineWidth = Math.max(1, 1.8 * u);
+  for (const [reach, a] of [
+    [0.46, 0.34],
+    [0.52, 0.16],
+  ] as const) {
+    const r = ph * reach;
+    const top = b.top - ph * (reach - 0.38);
+    c.strokeStyle = rgba(p.metal ?? p.lit, a * k);
+    c.beginPath();
+    c.moveTo(cx - r, b.bottom + ph * 0.5);
+    c.lineTo(cx - r, top + r);
+    c.arc(cx, top + r, r, Math.PI, 0);
+    c.lineTo(cx + r, b.bottom + ph * 0.5);
+    c.stroke();
+  }
+  c.globalCompositeOperation = "lighter";
+  oval(c, cx, cy, ph * 0.9, ph * 0.7, p.lit, (0.14 + 0.04 * Math.sin(t * 0.8)) * k);
+}
+
+/** Where the pendants hang: across the page, and down from the preview's top in its heights. */
+const PENDANTS: ReadonlyArray<readonly [number, number]> = [
+  [0.06, 0.14],
+  [0.17, 0.62],
+  [0.3, -0.08],
+  [0.72, -0.02],
+  [0.84, 0.66],
+  [0.95, 0.24],
+];
+
+/** Pendant Hour: opal globes on brass cords, swaying a little. */
+function pendant(b: Box, k: number) {
+  const { c, u, ph, W, t } = b;
+  const p = paletteOf("pendant");
+  c.lineWidth = Math.max(1, u);
+  PENDANTS.forEach(([fx, fy], i) => {
+    const x = W * fx + Math.sin(t * 0.8 + i) * 4 * u;
+    const y = b.top + ph * fy;
+    c.globalCompositeOperation = "source-over";
+    c.strokeStyle = rgba(p.metal ?? p.lit, 0.28 * k);
+    c.beginPath();
+    c.moveTo(W * fx, 0);
+    c.lineTo(x, y);
+    c.stroke();
+    c.globalCompositeOperation = "lighter";
+    // behind the words, so soft
+    glow(c, x, y, 56 * u, p.lit, 0.2 * near(b, y) * k);
+    c.fillStyle = rgba(CREAM, 0.3 * near(b, y) * k);
+    c.beginPath();
+    c.arc(x, y, 6 * u, 0, TAU);
+    c.fill();
+  });
+}
+
+/** Lime Plaster: the trowel's sweeps over the wall, and a raking light crossing it. */
+function limePlaster(b: Box, k: number) {
+  const { c, u, W, H, ph, t } = b;
+  const p = paletteOf("plaster");
+  const rand = mulberry32(404);
+  c.lineCap = "round";
+  for (let i = 0; i < 18; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const r = (60 + rand() * 120) * u;
+    const a = rand() * TAU;
+    c.lineWidth = (18 + rand() * 34) * u;
+    c.strokeStyle = i % 3 ? rgba(p.pale, 0.05 * near(b, y) * k) : rgba([30, 6, 0], 0.16 * k);
+    c.beginPath();
+    c.arc(x, y, r, a, a + 1.4);
+    c.stroke();
+  }
+  c.globalCompositeOperation = "lighter";
+  oval(c, W * (0.5 + 0.4 * Math.sin(t * 0.25)), b.top - ph * 0.2, W * 0.6, ph * 0.9, p.lit, 0.16 * k);
+}
+
+/** Brass Inlay: terrazzo chips, and a rosette in brass strip turning round the preview. */
+function inlay(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, H, t } = b;
+  const p = paletteOf("inlay");
+  const metal = p.metal ?? p.lit;
+  const chips = [metal, p.pale, p.body ?? p.line];
+  const rand = mulberry32(505);
+  for (let i = 0; i < 110; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const r = (2 + rand() * rand() * 9) * u;
+    const a = rand() * TAU;
+    c.fillStyle = rgba(chips[i % chips.length]!, 0.16 * near(b, y) * k);
+    c.beginPath();
+    c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    c.lineTo(x + Math.cos(a + 2.2) * r * 0.8, y + Math.sin(a + 2.2) * r * 0.8);
+    c.lineTo(x + Math.cos(a + 4.1) * r, y + Math.sin(a + 4.1) * r);
+    c.closePath();
+    c.fill();
+  }
+  c.translate(cx, cy);
+  c.rotate(t * 0.04);
+  c.strokeStyle = rgba(metal, 0.24 * k);
+  c.lineWidth = Math.max(1, 1.4 * u);
+  for (const reach of [0.72, 0.65, 0.4]) {
+    c.beginPath();
+    c.arc(0, 0, ph * reach, 0, TAU);
+    c.stroke();
+  }
+  const R = ph * 0.65;
+  for (let i = 0; i < 12; i++) {
+    const [a, m, z] = [i, i + 1, i + 2].map((n) => (n / 12) * TAU) as [number, number, number];
+    c.beginPath();
+    c.moveTo(Math.cos(a) * R, Math.sin(a) * R);
+    c.quadraticCurveTo(Math.cos(m) * R * 0.46, Math.sin(m) * R * 0.46, Math.cos(z) * R, Math.sin(z) * R);
+    c.stroke();
+  }
+}
+
+/** Courtyard Light: a shaft of evening light, and leaves at the sides of the page. */
+function courtyard(b: Box, k: number) {
+  const { c, u, W, H, ph, t } = b;
+  const p = paletteOf("courtyard");
+  c.globalCompositeOperation = "lighter";
+  const x = W * (0.55 + 0.2 * Math.sin(t * 0.2));
+  c.fillStyle = rgba(p.lit, 0.07 * k);
+  c.beginPath();
+  c.moveTo(x, 0);
+  c.lineTo(x + W * 0.3, 0);
+  c.lineTo(x - W * 0.3, H);
+  c.lineTo(x - W * 0.6, H);
+  c.closePath();
+  c.fill();
+  oval(c, b.cx, b.bottom, ph * 0.9, ph * 0.5, p.lit, 0.1 * k);
+  c.globalCompositeOperation = "source-over";
+  const rand = mulberry32(606);
+  for (let i = 0; i < 110; i++) {
+    const reach = rand() * rand() * W * 0.22;
+    const y = H * 0.08 + rand() * H * 0.92;
+    const rx = (11 + rand() * 11) * u;
+    const a = rand() * Math.PI;
+    c.fillStyle = i % 4 ? rgba([8, 14, 10], 0.6 * k) : rgba([150, 176, 140], 0.2 * near(b, y) * k);
+    c.beginPath();
+    c.ellipse((i % 2 ? W - reach : reach) + Math.sin(t * 0.7 + i) * 3 * u, y, rx, rx * 0.36, a, 0, TAU);
+    c.fill();
+  }
+}
+
+/** The samples floating by a Material Board: face, its grain, across the page, down in preview heights, size. */
+const SAMPLES: ReadonlyArray<readonly [string, string, number, number, number]> = [
+  ["#c4a47c", "#8d6f4b", 0, 0.1, 92],
+  ["#1d5a44", "#dcefe3", 1, 0.18, 100],
+  ["#6a3f22", "#2a1408", -0.01, 0.66, 76],
+  ["#b65f3c", "#e29a76", 1.01, 0.74, 92],
+  ["#d8ccb6", "#9d8b6c", -0.04, 1.26, 96],
+  ["#7c8a72", "#aab79c", 1.04, 1.32, 90],
+];
+
+/** Material Board: samples of stone, timber, clay and cloth drifting at the page's edges. */
+function board(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, t } = b;
+  c.globalCompositeOperation = "lighter";
+  oval(c, cx, cy, ph * 0.85, ph * 0.7, paletteOf("board").lit, 0.08 * k);
+  c.globalCompositeOperation = "source-over";
+  c.lineWidth = Math.max(1, 1.6 * u);
+  SAMPLES.forEach(([face, grain, fx, fy, size], i) => {
+    const y = b.top + ph * fy + Math.sin(t * 0.5 + i) * 6 * u;
+    const s = size * u;
+    c.save();
+    c.translate(W * fx, y);
+    c.rotate((i % 2 ? 1 : -1) * 0.12 + Math.sin(t * 0.3 + i) * 0.02);
+    c.globalAlpha = 0.42 * near(b, y) * k;
+    c.fillStyle = face;
+    c.fillRect(-s / 2, -s / 2, s, s);
+    c.strokeStyle = grain;
+    c.beginPath();
+    for (let j = 1; j < 6; j++) {
+      const d = -s / 2 + (j * s) / 6;
+      c.moveTo(-s / 2, d);
+      c.bezierCurveTo(-s / 6, d + 5 * u, s / 6, d - 7 * u, s / 2, d + 2 * u);
+    }
+    c.stroke();
+    c.restore();
+  });
+}
+
+/** Candlelit Table: a row of candles along the page's foot. */
+function table(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, H, t } = b;
+  const p = paletteOf("table");
+  c.globalCompositeOperation = "lighter";
+  oval(c, cx, cy, ph * 0.85, ph * 0.7, p.lit, 0.07 * k);
+  oval(c, W / 2, H, W * 0.7, ph * 0.5, p.lit, 0.14 * k);
+  for (let i = 0; i < 7; i++) {
+    const x = W * (0.06 + i * 0.147);
+    const top = H - (40 + (i % 3) * 22) * u;
+    const f = 1 + 0.1 * Math.sin(t * 9 + i * 2.3);
+    c.globalCompositeOperation = "source-over";
+    c.fillStyle = rgba(CREAM, 0.45 * k);
+    c.fillRect(x - 3 * u, top, 6 * u, H - top);
+    c.globalCompositeOperation = "lighter";
+    glow(c, x, top - 12 * u, 46 * u * f, p.lit, 0.45 * k);
+    c.fillStyle = rgba(PALE, 0.85 * k);
+    c.beginPath();
+    c.ellipse(x + Math.sin(t * 2.6 + i) * u, top - 11 * u, 4 * u, 10 * u * f, 0, 0, TAU);
+    c.fill();
+  }
+}
+
+/** Fluted Reveal: reeded glass over the whole page, a light moving behind it. */
+function fluted(b: Box, k: number) {
+  const { c, u, cy, ph, W, H, t } = b;
+  const fw = Math.max(10, 24 * u);
+  for (let x = 0; x < W; x += fw) {
+    const g = c.createLinearGradient(x, 0, x + fw, 0);
+    g.addColorStop(0, rgba([0, 0, 0], 0.2 * k));
+    g.addColorStop(0.35, rgba([220, 255, 250], 0.07 * k));
+    g.addColorStop(1, rgba([0, 0, 0], 0.16 * k));
+    c.fillStyle = g;
+    c.fillRect(x, 0, fw, H);
+  }
+  c.globalCompositeOperation = "lighter";
+  oval(c, W * (0.5 + 0.35 * Math.sin(t * 0.3)), cy, W * 0.45, ph * 0.7, paletteOf("fluted").lit, 0.15 * k);
+}
+
+/** Twelve Steps: a flight climbing the foot of the page, lit tread after tread. */
+function stairs(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, H, t } = b;
+  const p = paletteOf("stairs");
+  c.globalCompositeOperation = "lighter";
+  oval(c, cx, cy, ph * 0.85, ph * 0.75, p.lit, 0.07 * k);
+  c.lineWidth = Math.max(1, 1.6 * u);
+  const run = W / 12;
+  const rise = H * 0.038;
+  for (let i = 0; i < 12; i++) {
+    const x = i * run;
+    const y = H - (i + 1) * rise;
+    const lit = 0.5 + 0.5 * Math.sin(t * 1.4 - i * 0.55);
+    c.fillStyle = rgba(p.body ?? p.line, 0.06 * k);
+    c.fillRect(x, y, W - x, rise);
+    c.strokeStyle = rgba(p.lit, (0.16 + 0.5 * lit) * k);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + run, y);
+    c.stroke();
+  }
+}
+
 const SCENES: Record<FilmStyleId, (b: Box, k: number) => void> = {
+  drawing,
+  threshold,
+  pendant,
+  plaster: limePlaster,
+  inlay,
+  courtyard,
+  board,
+  table,
+  fluted,
+  stairs,
   mandala,
   toast,
   doors,

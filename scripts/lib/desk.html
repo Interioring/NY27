@@ -122,6 +122,9 @@
     </label>
     <div class="counts" id="counts" aria-live="polite"></div>
     <span class="pill off" id="wa">Starting…</span>
+    <a class="btn small quiet" id="wa-screen" target="_blank" rel="noopener" hidden>WhatsApp window</a>
+    <a class="btn small quiet" id="desk-files" target="_blank" rel="noopener" hidden>Files</a>
+    <a class="btn small quiet" id="desk-list" hidden>New contacts list</a>
   </header>
   <div class="banner" id="banner" hidden></div>
 
@@ -216,7 +219,8 @@ function toast(msg) {
 }
 
 async function api(path, body) {
-  const res = await fetch(path, {
+  // Relative to the page: /api/... here, /desk/api/... behind the Docker image's front door.
+  const res = await fetch(path.replace(/^\//, ""), {
     method: body ? "POST" : "GET",
     headers: { "x-desk-token": D.token, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -476,7 +480,11 @@ function renderSide() {
 
   const banner = $("banner");
   if (D.send && s?.whatsapp === "scan") {
-    banner.replaceChildren(el("span", {}, "WhatsApp needs you: scan the QR code in the Chrome window that opened (WhatsApp on your phone → Settings → Linked devices → Link a device)."));
+    // In the Docker image the window is on a screen of its own, watched in a browser tab (D.screen).
+    banner.replaceChildren(
+      el("span", {}, `WhatsApp needs you: scan the QR code in the ${D.screen ? "WhatsApp window" : "Chrome window that opened"} (WhatsApp on your phone → Settings → Linked devices → Link a device).`),
+      ...(D.screen ? [el("a", { class: "btn small primary", href: D.screen, target: "_blank", rel: "noopener" }, "Open the WhatsApp window")] : []),
+    );
     banner.hidden = false;
   } else if (!bot.running) {
     banner.replaceChildren(el("span", {}, "The sender has stopped, so nothing is being sent. Check the sender log, then restart it."), el("button", { class: "btn small primary", onclick: () => api("/api/restart", {}).then(refresh).catch((e) => toast(e.message)) }, "Restart sender"));
@@ -590,6 +598,19 @@ senderInput.addEventListener("input", () => {
   }
 });
 $("open-site").href = D.site;
+if (D.screen && D.send) {
+  $("wa-screen").href = D.screen;
+  $("wa-screen").hidden = false;
+}
+// In the Docker image: the records and kept videos to download, and a page to upload another contacts list.
+if (D.files) {
+  $("desk-files").href = D.files;
+  $("desk-files").hidden = false;
+}
+if (D.list) {
+  $("desk-list").href = D.list;
+  $("desk-list").hidden = false;
+}
 $("copy-group").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(groupMsg.value); toast("Group message copied"); }
   catch { groupMsg.select(); document.execCommand("copy"); toast("Group message copied"); }

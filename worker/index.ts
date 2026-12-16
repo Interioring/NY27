@@ -1,6 +1,6 @@
-import { ID_PATTERN, MIDNIGHT_LOOK, greetingPath, isWishStyle, validateGreetingInput, videoFilename, type Greeting } from "../shared/greeting.ts";
+import { ID_PATTERN, greetingPath, isWishStyle, validateGreetingInput, videoFilename, type Greeting } from "../shared/greeting.ts";
 import { parseAgent } from "../shared/agent.ts";
-import { isFilmStyleLook } from "../shared/filmStyles.ts";
+import { filmScene, filmStyleOf, keptLook } from "../shared/filmStyles.ts";
 import { authorised, istDay, recordVisit, saveFeedback, stats } from "./analytics.ts";
 import { createLead, listLeads, resolveBranding, serveLogo, teamAuthorised, uploadLogo, type ResolvedBranding } from "./business.ts";
 import { RETENTION_MS, allowed, error, json, newId, readJson, type RateLimiter } from "./http.ts";
@@ -98,8 +98,8 @@ async function getGreeting(env: Env, id: string): Promise<Greeting | null> {
     style: isWishStyle(row.style) ? row.style : "warm",
     seed: row.seed,
     createdAt: row.created_at,
-    // A business's greeting keeps the film style it chose; every other New Year greeting is the midnight film.
-    ...(row.occasion === "newyear" ? { occasion: "newyear" as const, look: business && isFilmStyleLook(row.look) ? row.look : MIDNIGHT_LOOK } : {}),
+    // A New Year greeting keeps the film it was made in (any of the twenty), or the midnight film.
+    ...(row.occasion === "newyear" ? { occasion: "newyear" as const, look: keptLook(row.look) } : {}),
   };
 }
 
@@ -128,8 +128,9 @@ async function createGreeting(request: Request, env: Env): Promise<Response> {
     occasion = "newyear";
   }
   if (occasion === "newyear") {
-    // A business picks one of the film styles in the studio; everyone else gets the midnight film.
-    look = brand && isFilmStyleLook(look) ? look : MIDNIGHT_LOOK;
+    // The studio and the maker each pick one of the twenty films; anything else (older clients,
+    // the bulk sender) gets the midnight film.
+    look = keptLook(look);
   }
   const id = newId();
   await env.DB.prepare(
@@ -232,9 +233,8 @@ async function greetingPage(request: Request, env: Env, id: string): Promise<Res
     : newYear
       ? `A New Year greeting for ${greeting.recipientName}`
       : `A Diwali greeting for ${greeting.recipientName}`;
-  const line = newYear
-    ? "midnight strikes, the sky fills with fireworks and your name lights up."
-    : "a kolam drawn and diyas lit for you.";
+  // What the film shows, in the words of its preview: the film's own scene, then the name and the wish.
+  const line = newYear ? `${filmScene(filmStyleOf(greeting.look))}, then your name and a wish.` : "a kolam drawn and diyas lit for you.";
   const site = newYear ? "New Year 2027" : "Diwali 2026";
   const description = escapeAttr(
     business

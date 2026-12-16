@@ -20,7 +20,7 @@ export const BUSINESS_DRAFT_KEY = "newyear2027:business-draft";
 export const TEAM_DRAFT_KEY = "newyear2027:team-draft";
 
 export interface BusinessDraft {
-  /** Who it's for: a person, or an audience such as "Valued Customers". */
+  /** Who it's for: a person, or an audience such as "Our Homeowners". */
   name: string;
   message: string;
   style: WishStyle;
@@ -35,7 +35,7 @@ export interface BusinessDraft {
   showEmail: boolean;
   logoId?: string;
   logoUrl?: string;
-  /** Which of the film styles the greeting plays (shared/filmStyles.ts). */
+  /** Which of the twenty films the greeting is set in (shared/filmStyles.ts). */
   filmStyle: FilmStyleId;
 }
 

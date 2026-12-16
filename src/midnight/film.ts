@@ -4,7 +4,8 @@ import { renderMidnightMusic } from "./score.ts";
 import { renderStyleMusic } from "./styleScores.ts";
 import { loadLogo } from "../greeting/logo.ts";
 import { fireworksFrom } from "./styles.ts";
-import { filmStyleOf } from "../../shared/filmStyles.ts";
+import { loadRooms } from "./roomLoader.ts";
+import { filmStyleOf, isRoomId } from "../../shared/filmStyles.ts";
 
 /** Faces wait at most this long; past it the film draws in whatever has arrived. */
 const FONT_WAIT_MS = 3000;
@@ -17,6 +18,8 @@ export const midnightFilm: Film = {
   stillFrame: STILL_FRAME,
   create: (canvas, mode) => new MidnightRenderer(canvas, mode),
   async loadFonts(data) {
+    // a studio's room is a chunk of its own: wait for it, so no frame is drawn without it
+    if (isRoomId(filmStyleOf(data.look))) await loadRooms().catch(() => undefined);
     if (typeof document === "undefined" || !("fonts" in document)) return;
     const brand = data.branding;
     const words = `Happy New Year 2027 With love Warm wishes from Created with 31 DECEMBER 1 JANUARY ${data.recipientName} ${data.senderName ?? ""} ${data.message} ${brand?.businessName ?? ""} ${brand?.businessEmail ?? ""}`;

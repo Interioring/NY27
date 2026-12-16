@@ -8,4 +8,6 @@ export default defineConfig({
   // Dev only: lets a temporary Cloudflare tunnel (npx cloudflared tunnel --url http://localhost:5173)
   // reach the dev server, to try the site on a phone over https.
   server: { allowedHosts: [".trycloudflare.com"] },
+  // The Docker test copy (docker/full.Dockerfile) is opened by its computer's name as well as by IP.
+  preview: { allowedHosts: true },
 });
