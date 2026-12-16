@@ -8,6 +8,9 @@ with their own name as a video. Numbers not on WhatsApp are skipped.
 
 - **Three steps:** People (name and number in separate fields, or a CSV), WhatsApp (link), Sending. It
   starts by itself once linked: each number is checked and, when found, sent. People can be added while it runs.
+- **Unlinking:** while linked, the top of the page reads "Your WhatsApp is linked" with **Log out**. The page
+  also unlinks by itself when the send finishes or the page closes. A link that ends any other way (idle, a
+  sender restart, logged out on the phone) stops the send, and the page says so in the card's place.
 - **The browser makes the videos**, one per name, so the page has to stay open. The server only sends.
 - **`sender/`** is a small Node server (`app.ts` the API, `link.ts` WhatsApp through Baileys,
   `server.ts` the entry). It keeps no database and logs no names or numbers. WhatsApp sign-in keys
