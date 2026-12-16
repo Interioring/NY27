@@ -1,0 +1,21 @@
+# The bulk sender on the server (docs/sender.md, "Our server"). It lives in /opt/ny27 and joins the
+# server's existing compose network, so the server's Caddy reaches it as ny27-sender:8787; no port
+# is published. One copy only: WhatsApp links live in its memory.
+name: ny27
+services:
+  ny27-sender:
+    image: ${SENDER_IMAGE:?}
+    container_name: ny27-sender
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SENDER_TRUST_PROXY: "1"
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks: [edge]
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-interioring_default}

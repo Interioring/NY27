@@ -1,8 +1,33 @@
 // The bulk sender's API (sender/app.ts). It is a separate, always-on server, so the
-// feature shows only when the build names one: VITE_SENDER_URL.
+// feature shows only when the build names one (VITE_SENDER_URL) and that server answers
+// its health check: when it is down, "Send to many" is simply not offered.
+import { useEffect, useState } from "react";
+import { probeSender } from "./senderProbe.ts";
 
 export const SENDER_URL = String(import.meta.env.VITE_SENDER_URL ?? "").replace(/\/$/, "");
 export const SEND_PATH = "/send";
+
+// One check per page load, shared by every button that asks.
+let online: Promise<boolean> | null = null;
+let known: boolean | null = SENDER_URL ? null : false;
+export function senderOnline(): Promise<boolean> {
+  online ??= probeSender(SENDER_URL).then((up) => (known = up));
+  return online;
+}
+
+/** null while checking, then whether the sender is up. Without a sender URL, always false. */
+export function useSenderOnline(): boolean | null {
+  const [up, setUp] = useState<boolean | null>(known);
+  useEffect(() => {
+    if (up !== null) return;
+    let live = true;
+    void senderOnline().then((v) => live && setUp(v));
+    return () => {
+      live = false;
+    };
+  }, [up]);
+  return up;
+}
 
 export interface SenderSession {
   id: string;

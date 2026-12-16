@@ -3,6 +3,7 @@ import { GreetingPage } from "./pages/GreetingPage.tsx";
 import { Create } from "./pages/Create.tsx";
 import { usePath } from "./lib/router.ts";
 import { SENDER_URL } from "./lib/sender.ts";
+import { SendGate } from "./components/SendGate.tsx";
 
 // The business studio (and the team's version) is its own chunk too.
 const Business = lazy(() => import("./pages/Business.tsx"));
@@ -19,12 +20,14 @@ export function App() {
       </Suspense>
     );
   }
-  // Sending one greeting to many, where this build has a sender server.
+  // Sending one greeting to many, where this build has a sender server and it is up.
   if (SENDER_URL && /^\/send\/?$/.test(path)) {
     return (
-      <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#080c1c" }} />}>
-        <Send />
-      </Suspense>
+      <SendGate>
+        <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#080c1c" }} />}>
+          <Send />
+        </Suspense>
+      </SendGate>
     );
   }
   // A business's greeting has its name after the id (/g/<id>/apex-studio); only the id matters.

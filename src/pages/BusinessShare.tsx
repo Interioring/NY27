@@ -11,7 +11,7 @@ import { greetingScene, greetingWords } from "../lib/greetingShare.ts";
 import { midnightKit } from "../lib/occasion.ts";
 import { copyText, videoFilename } from "../lib/share.ts";
 import { useVideoShare } from "../lib/useVideoShare.ts";
-import { SENDER_URL } from "../lib/sender.ts";
+import { useSenderOnline } from "../lib/sender.ts";
 import { SendManyButton } from "../components/SendManyButton.tsx";
 import { midnightFilm } from "../midnight/film.ts";
 
@@ -50,6 +50,7 @@ export function ShareStep({
   const scene = useMemo(() => greetingScene(greeting), [greeting]);
   const words = useMemo(() => greetingWords(greeting, midnightKit, true), [greeting]);
   const [toast, setToast] = useState("");
+  const sendMany = useSenderOnline() === true;
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [messageOpen, setMessageOpen] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
@@ -195,7 +196,7 @@ export function ShareStep({
               </div>
             )}
 
-            {SENDER_URL && view.kind !== "working" && <SendManyButton greeting={greeting} />}
+            {sendMany && view.kind !== "working" && <SendManyButton greeting={greeting} />}
 
             {view.kind === "failed" && <VideoProblem kind="failed" message={view.message} linkWhere="above" />}
             {view.kind === "unsupported" && <VideoProblem kind="unsupported" />}
