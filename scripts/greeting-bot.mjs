@@ -27,6 +27,8 @@
 //   --batch-pause 120    The break, in seconds (default 120)
 //   --ahead 40           Make videos up to this many people ahead of the sending (default 40)
 //   --no-send            Make videos and links only; never open WhatsApp
+//   --no-upload          Keep the videos on this computer instead of uploading them to R2 (no Cloudflare
+//                        sign-in needed): WhatsApp sends still carry the video, but there's no video link
 //   --once               Do the rows marked ready now, then exit (no watching)
 //   --base URL           The site (default https://diwali2026.interioring.com; localhost uploads to local R2)
 //   --bucket NAME        R2 bucket (default diwali2026-videos)
@@ -36,7 +38,7 @@
 // reverted: what was sent is remembered in <out>/bot-state.json.
 
 import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync, unlinkSync, appendFileSync } from "node:fs";
-import { resolve, join, dirname } from "node:path";
+import { resolve, join, dirname, basename } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -66,13 +68,14 @@ const opts = {
   bucket: "diwali2026-videos",
   out: "bulk-out",
 };
-const flags = { send: true, once: false };
+const flags = { send: true, once: false, upload: true };
 let csvPath = "";
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === "-h" || a === "--help") usage(0);
   else if (a === "--no-send") flags.send = false;
+  else if (a === "--no-upload") flags.upload = false;
   else if (a === "--once") flags.once = true;
   else if (a.startsWith("--")) {
     const key = a.slice(2);
@@ -235,7 +238,7 @@ function contextFor(v) {
       phone: phone ? `+${phone}` : v.phone,
       wish: input.message,
       from: input.senderName,
-      ...(id ? { greeting_link: `${opts.base}/g/${id}`, video_link: `${opts.base}/v/${id}.mp4` } : {}),
+      ...(id ? { greeting_link: `${opts.base}/g/${id}`, video_link: state.jobs[ref]?.uploaded ? `${opts.base}/v/${id}.mp4` : "" } : {}),
       ...extra,
     });
   };
@@ -249,7 +252,8 @@ function contextFor(v) {
   // The internal name isn't part of the key: editing it never makes or sends anything again.
   const job = (state.jobs[ref] ??= { key, occasion: OCCASION, name: check.value.recipientName, phone, createdAt: new Date().toISOString() });
   if (v.internal) job.internal = v.internal;
-  const links = () => ({ greeting_link: `${opts.base}/g/${job.id}`, video_link: `${opts.base}/v/${job.id}.mp4` });
+  // No video link for a video that stayed on this computer (--no-upload).
+  const links = () => ({ greeting_link: `${opts.base}/g/${job.id}`, video_link: job.uploaded ? `${opts.base}/v/${job.id}.mp4` : "" });
   if (job.sentAt) {
     set({ status: "sent", sent_at: job.sentAt, ...links(), note: "Already sent earlier, so not sent again." });
     return null;
@@ -259,8 +263,11 @@ function contextFor(v) {
 
 // Rows waiting on the bot. "working" rows are ones a stopped run left half-done.
 const queued = () => sheet.rows().filter((r) => (r.name || r.internal) && /^(ready|working)$/i.test(r.status));
-// Made, uploaded, and (when it's going on WhatsApp) on this computer, ready to attach.
-const isReady = (c) => Boolean(c.job.id && c.job.uploaded && (!c.wantsSend || (c.job.file && existsSync(c.job.file))));
+// Made, uploaded (or kept here, with --no-upload), and (when it's going on WhatsApp) on this computer, ready to attach.
+const isMade = (j) => Boolean(j.file && existsSync(j.file));
+const isReady = (c) => Boolean(c.job.id && (c.job.uploaded || (!flags.upload && isMade(c.job))) && (!c.wantsSend || isMade(c.job)));
+/** Where a kept video is, for the sheet: bulk-out/videos/<id>.mp4. */
+const keptAt = (job) => join(basename(outDir), "videos", basename(job.file ?? `${job.id}.mp4`));
 // Videos made for people still waiting to send. Finished people (sent, not on WhatsApp, no
 // number, failed) don't count, or a pile of them would stop the video maker for good.
 const waitingJob = (j) => !j.sentAt && !j.outcome;
@@ -311,29 +318,35 @@ async function prepare(c) {
         }
       } catch {}
     }
-    if (!job.uploaded || ((!job.file || !existsSync(job.file)) && c.wantsSend)) {
+    if (flags.upload ? !job.uploaded || (!isMade(job) && c.wantsSend) : !isMade(job)) {
       log(`… ${who}: making the video`);
       const file = join(videosDir, `${job.id}.mp4`);
       const { withMusic } = await videos.make(job.id, file);
       Object.assign(job, { file, withMusic });
       saveState();
     }
-    if (!job.uploaded) {
+    if (!job.uploaded && flags.upload) {
       log(`… ${who}: uploading the video`);
       await upload(job);
       job.uploaded = true;
       saveState();
     }
-    state.videos[videoKey] ??= { id: job.id, withMusic: job.withMusic, uploaded: true, for: v.internal || v.name };
+    const known = (state.videos[videoKey] ??= { id: job.id, withMusic: job.withMusic, uploaded: Boolean(job.uploaded), for: v.internal || v.name });
+    if (job.uploaded) known.uploaded = true;
     saveState();
     set(links());
     if (!c.wantsSend) {
-      const why = !c.phone ? `${c.problem[0].toUpperCase()}${c.problem.slice(1)}: share the video link yourself.` : "Made with --no-send: not sent.";
+      const share = job.uploaded ? "share the video link yourself." : `share the video yourself: it's saved as ${keptAt(job)}.`;
+      const why = !c.phone
+        ? `${c.problem[0].toUpperCase()}${c.problem.slice(1)}: ${share}`
+        : job.uploaded ? "Made with --no-send: not sent." : `Made with --no-send: not sent. Saved as ${keptAt(job)}.`;
       set({ status: "video ready", note: job.withMusic === false ? `${why} (Made without music.)` : why });
       logRecord("video ready", { note: why });
-      log(`✓ ${who}: video ready ${links().video_link}`);
+      log(`✓ ${who}: video ready ${links().video_link || keptAt(job)}`);
       job.outcome = "video ready";
-      releaseFile(job);
+      // A video that isn't online is kept: it's the only copy.
+      if (job.uploaded) releaseFile(job);
+      else saveState();
       return;
     }
     set({ status: "ready", note: "Video made: sends in turn." });
@@ -396,7 +409,9 @@ async function send(c) {
     set({ status: "working", note: "" });
     if ((await whatsapp.loginState()) !== "in") {
       set({ note: "Waiting for WhatsApp Web sign-in." });
-      await whatsapp.waitForLogin(onQr);
+      // Stopped while signed out: nothing is being sent, so there's nothing to finish. The row stays
+      // "working", which the next run picks up.
+      if (!(await whatsapp.waitForLogin(onQr, () => stopping))) return false;
       writeStatus({ whatsapp: "in" });
     }
     step("sending");
@@ -412,7 +427,7 @@ async function send(c) {
     let result = await whatsapp.sendVideo(phone, job.file, caption);
     if (result.status === "logged-out") {
       set({ note: "Waiting for WhatsApp Web sign-in." });
-      await whatsapp.waitForLogin(onQr);
+      if (!(await whatsapp.waitForLogin(onQr, () => stopping))) return false;
       writeStatus({ whatsapp: "in" });
       result = await whatsapp.sendVideo(phone, job.file, caption);
     }
@@ -433,7 +448,7 @@ async function send(c) {
       failuresInARow = 0;
       set({ status: "sent", sent_at: job.sentAt, note: result.note });
       logRecord("sent", { ...sentText, time: job.sentAt, note: result.note });
-      log(`✓ ${who}: sent. Video ${links().video_link}`);
+      log(`✓ ${who}: sent.${job.uploaded ? ` Video ${links().video_link}` : ""}`);
       const today = state.sentByDay[localDay()];
       if (batchPauseMs && today % batch === 0) {
         // Every `batch` sends, a longer rest; the video maker keeps going meanwhile.
@@ -443,11 +458,12 @@ async function send(c) {
       }
       releaseFile(job);
     } else if (result.status === "not-on-whatsapp") {
-      set({ status: "not on whatsapp", note: `${result.note} Share the video link instead.` });
+      set({ status: "not on whatsapp", note: job.uploaded ? `${result.note} Share the video link instead.` : `${result.note} Share the video another way: it's saved as ${keptAt(job)}.` });
       logRecord("not on whatsapp", { note: result.note });
       log(`✗ ${who}: +${phone} isn't on WhatsApp`);
       job.outcome = "not on whatsapp";
-      releaseFile(job);
+      if (job.uploaded) releaseFile(job);
+      else saveState();
     } else {
       failuresInARow++;
       set({ status: "failed", note: `${result.note} Set status to ready to try again.` });
@@ -518,7 +534,7 @@ try {
 }
 log(`Watching ${sheet.file}`);
 log(
-  `Site ${opts.base}${isLocal ? " (local R2)" : ""} · ${
+  `Site ${opts.base}${!flags.upload ? " (videos stay on this computer: no upload)" : isLocal ? " (local R2)" : ""} · ${
     flags.send
       ? `WhatsApp sends ${opts.gap} s apart, a ${Math.round(batchPauseMs / 1000)} s break every ${batch}, ${dailyLimit > 0 ? `at most ${dailyLimit} a day` : "no daily limit"}; videos are made up to ${ahead} ahead`
       : "videos and links only, no WhatsApp"
@@ -530,9 +546,11 @@ const making = prepareWorker();
 if (whatsapp) {
   log(`Opening WhatsApp Web (sign-in kept in ${PROFILE_DIR})`);
   await whatsapp.open();
-  await whatsapp.waitForLogin(onQr);
-  writeStatus({ whatsapp: "in" });
-  log("WhatsApp Web is signed in.");
+  // A stop while the QR code waits for a scan ends the wait: nothing can be mid-send yet.
+  if (await whatsapp.waitForLogin(onQr, () => stopping)) {
+    writeStatus({ whatsapp: "in" });
+    log("WhatsApp Web is signed in.");
+  }
 }
 if (flags.once) {
   await making;

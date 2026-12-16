@@ -21,6 +21,7 @@ const sender = createSender({
   gap: [min ?? 8, max ?? min ?? 15],
   dailyLimit: Number(env.SENDER_DAILY_LIMIT) || undefined,
   maxSessions: Number(env.SENDER_MAX_SESSIONS) || undefined,
+  startsPerHour: Number(env.SENDER_STARTS_PER_HOUR) || undefined,
   trustProxy: env.SENDER_TRUST_PROXY === "1",
 });
 

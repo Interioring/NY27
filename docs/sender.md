@@ -63,37 +63,10 @@ To move it to another server, push it to a registry (`docker tag`, `docker push`
 `docker save ny2027-sender -o sender.tar`, copy the file, then `docker load -i sender.tar`.
 Build with `--platform linux/arm64` for an ARM server. Put HTTPS in front, and run one copy.
 
-## The whole app in one image (to show someone)
+## The whole app in one image
 
-`docker/full.Dockerfile` holds the website, a local database and the sender. It is a test copy for one
-computer: greeting links and the links in captions point to `localhost`, so they open nowhere else.
-
-```bash
-docker build -f docker/full.Dockerfile -t ny2027-full .
-docker run -d --name ny2027 -p 127.0.0.1:5173:5173 -p 127.0.0.1:8787:8787 ny2027-full
-```
-
-It contains the app's source, so share it privately (`docker save`), never on a public repository.
-
-**If "Send to many" doesn't work in the container**, another program probably has port 5173 or 8787 (for
-example `npm run dev` or `npm run sender` on the same computer). Docker publishes on `127.0.0.1` only, while
-those programs listen on IPv6 (`[::1]`, `[::]`), so both run side by side and a browser's `localhost` goes to
-the one that isn't the container: the page you open, or the sender it calls, is not the image's. Check with
-`netstat -ano | findstr ":5173 :8787"` (Windows) or `lsof -i :5173 -i :8787`. Either stop those programs, or use
-free ports. The page's sender address is fixed when the image is built, and the sender only accepts the
-site's exact address, so give both:
-
-```bash
-docker build -f docker/full.Dockerfile --build-arg SENDER_URL=http://localhost:8788 -t ny2027-full .
-docker run -d --name ny2027 -p 127.0.0.1:5174:5173 -p 127.0.0.1:8788:8787 -e SENDER_ORIGINS=http://localhost:5174 ny2027-full
-# then open http://localhost:5174 (not 127.0.0.1: that is a different origin and the sender refuses it)
-```
-
-A wrong address shows "Couldn't reach the sender": the page can't tell a closed port from a refused origin.
-
-One file for Intel/AMD computers and Apple Silicon Macs alike:
-
-```bash
-docker build --platform linux/amd64,linux/arm64 -f docker/full.Dockerfile -t ny2027-full:all .
-docker save ny2027-full:all -o ny2027-full-all.tar
-```
+`docker/full.Dockerfile` holds the whole app: the website, a local database, this sender, and the bulk
+sender with its own Chrome. It is published as `ghcr.io/satya-sathvik/ny2027` (Intel/AMD and Apple Silicon)
+and runs with one command. Everything is on one port, 5173: "Send to many" calls this sender at `/sender/` on
+the same address (`SENDER_ORIGINS=local`), so another port on the computer's side (`-p 127.0.0.1:8080:5173`)
+needs no rebuild. How to run, update and rebuild it: [docker.md](docker.md).

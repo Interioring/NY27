@@ -130,6 +130,7 @@ To test without sending anything: `node scripts/send-desk.mjs --no-send` (videos
 | `--daily-limit 0` | 0 (none) | Most sends per day |
 | `--ahead 40` | 40 | How many people ahead videos are made |
 | `--no-send` | off | Make videos and links only |
+| `--no-upload` | off | Keep videos on this computer instead of uploading them to R2 (no Cloudflare sign-in needed). WhatsApp sends still carry the video, but there's no video link. |
 | `--port 5300` | 5300 | The desk's port |
 | `--base URL` | live site | Use `http://localhost:5199` with `npm run dev` to test locally (local R2) |
 
