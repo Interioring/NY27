@@ -6,7 +6,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   "workers_dev": true,
-  "routes": [{ "pattern": "diwali2026.interioring.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "diwali2026.interioring.com", "custom_domain": true },
+    { "pattern": "ny27.interioring.com", "custom_domain": true }
+  ],
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
