@@ -1,0 +1,28 @@
+# The whole app on one computer (docs/docker.md). The same as the one docker run command, with settings
+# to fill in. From this folder:  docker compose up -d   Then open http://localhost:5173 and /desk/.
+name: ny2027
+services:
+  app:
+    image: ghcr.io/satya-sathvik/ny2027:latest
+    ports:
+      # This computer only. The website, "Send to many", the send desk (/desk/) and its WhatsApp window (/screen/).
+      - "127.0.0.1:5173:5173"
+    volumes:
+      # Everything it keeps: greetings, the WhatsApp sign-in, the contacts sheet and the records.
+      - ny2027:/data
+    environment:
+      # The default "With love, …" name (the desk's "Sending as" box can change it).
+      DESK_FROM: ""
+      # To also put each video online (a video link in the sheet), a Cloudflare API token with R2 edit rights.
+      # Without it, the videos still go out on WhatsApp.
+      CLOUDFLARE_API_TOKEN: ""
+      CLOUDFLARE_ACCOUNT_ID: ""
+      # off: make videos only, never open WhatsApp.
+      BULK_SEND: "on"
+      # More of the bulk sender's options, e.g. "--gap 30-75 --batch 25" to send more slowly.
+      BULK_ARGS: ""
+    # A WhatsApp send in progress finishes before it stops.
+    stop_grace_period: 60s
+    restart: unless-stopped
+volumes:
+  ny2027:

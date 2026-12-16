@@ -14,3 +14,7 @@
 !assets
 !migrations
 !docker/start.mjs
+# The bulk sender: its code only, never a contacts sheet.
+!scripts/*.mjs
+!scripts/lib/*.mjs
+!scripts/lib/desk.html

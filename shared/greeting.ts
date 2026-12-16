@@ -24,9 +24,10 @@ export function isOccasion(value: unknown): value is Occasion {
 export const LOOK_PATTERN = /^[a-z][a-z-]{0,23}:[a-z]{1,16}$/;
 
 /**
- * The look of the site's own New Year 2027 film (made at `/` and by the bulk sender):
- * the night sky, the midnight dial and the fireworks. Any other New Year look is a
- * room from `/new-year`.
+ * The look of the mandala film: the night sky, the midnight dial and the fireworks. It is
+ * what the bulk sender makes and what greetings made at `/` before 15 Dec 2026 play; the
+ * maker now sets its greetings in the Drawing Set (`PERSONAL_LOOK`, shared/filmStyles.ts).
+ * Any other "sky:<room>" look is a room, and any other New Year look is from `/new-year`.
  */
 export const MIDNIGHT_LOOK = "sky:midnight";
 

@@ -16,7 +16,7 @@
  * free-running clock for loops that keep going on the held last frame.
  */
 import { mulberry32 } from "../greeting/random.ts";
-import type { FilmStyleId } from "../../shared/filmStyles.ts";
+import { isRoomId, type FilmStyleId } from "../../shared/filmStyles.ts";
 import { MIDNIGHT, clamp01, hourTimes, seg, type Rgb } from "./timeline.ts";
 import type { PlateRoom } from "./plate.ts";
 
@@ -139,6 +139,7 @@ export interface FilmStyle {
  * plays a burst's thump only where it is drawn.
  */
 export function fireworksFrom(style: FilmStyleId, business: boolean): number | null {
+  if (isRoomId(style)) return null;
   const st = FILM_STYLE_SCENES[style];
   if (st) return st.fireworksFrom ?? null;
   return business ? null : 0;

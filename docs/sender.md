@@ -8,6 +8,9 @@ with their own name as a video. Numbers not on WhatsApp are skipped.
 
 - **Three steps:** People (name and number in separate fields, or a CSV), WhatsApp (link), Sending. It
   starts by itself once linked: each number is checked and, when found, sent. People can be added while it runs.
+- **Unlinking:** while linked, the top of the page reads "Your WhatsApp is linked" with **Log out**. The page
+  also unlinks by itself when the send finishes or the page closes. A link that ends any other way (idle, a
+  sender restart, logged out on the phone) stops the send, and the page says so in the card's place.
 - **The browser makes the videos**, one per name, so the page has to stay open. The server only sends.
 - **`sender/`** is a small Node server (`app.ts` the API, `link.ts` WhatsApp through Baileys,
   `server.ts` the entry). It keeps no database and logs no names or numbers. WhatsApp sign-in keys
@@ -86,21 +89,10 @@ To move it to another server, push it to a registry (`docker tag`, `docker push`
 `docker save ny2027-sender -o sender.tar`, copy the file, then `docker load -i sender.tar`.
 Build with `--platform linux/arm64` for an ARM server. Put HTTPS in front, and run one copy.
 
-## The whole app in one image (to show someone)
+## The whole app in one image
 
-`docker/full.Dockerfile` holds the website, a local database and the sender. It is a test copy for one
-computer: greeting links and the links in captions point to `localhost`, so they open nowhere else.
-
-```bash
-docker build -f docker/full.Dockerfile -t ny2027-full .
-docker run -d --name ny2027 -p 127.0.0.1:5173:5173 -p 127.0.0.1:8787:8787 ny2027-full
-```
-
-It contains the app's source, so share it privately (`docker save`), never on a public repository.
-
-One file for Intel/AMD computers and Apple Silicon Macs alike:
-
-```bash
-docker build --platform linux/amd64,linux/arm64 -f docker/full.Dockerfile -t ny2027-full:all .
-docker save ny2027-full:all -o ny2027-full-all.tar
-```
+`docker/full.Dockerfile` holds the whole app: the website, a local database, this sender, and the bulk
+sender with its own Chrome. It is published as `ghcr.io/satya-sathvik/ny2027` (Intel/AMD and Apple Silicon)
+and runs with one command. Everything is on one port, 5173: "Send to many" calls this sender at `/sender/` on
+the same address (`SENDER_ORIGINS=local`), so another port on the computer's side (`-p 127.0.0.1:8080:5173`)
+needs no rebuild. How to run, update and rebuild it: [docker.md](docker.md).

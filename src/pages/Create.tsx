@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, PencilLine } from "lucide-react";
-import { LIMITS, MIDNIGHT_LOOK, STYLE_LABELS, WISH_STYLES, cleanText, type WishStyle } from "../../shared/greeting.ts";
+import { LIMITS, STYLE_LABELS, WISH_STYLES, cleanText, type WishStyle } from "../../shared/greeting.ts";
+import { PERSONAL_STYLE, filmEntry, filmStyleLook, isFilmStyleId, type FilmStyleId } from "../../shared/filmStyles.ts";
 import { CURATED_WISHES } from "../../shared/wishes.ts";
+import { FilmStage } from "../components/FilmPicker.tsx";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
 import { Button, MakerMark, StepNumber } from "../components/ui.tsx";
 import { createGreeting } from "../lib/api.ts";
 import { recordVisit, track } from "../lib/analytics.ts";
 import { href, navigate } from "../lib/router.ts";
 import { BUSINESS_PATH } from "../lib/business.ts";
+import { pageTheme } from "../lib/pageTheme.ts";
 import { randomSeed } from "../greeting/random.ts";
 import { rememberMine } from "../lib/mine.ts";
 import type { MakerDraft } from "../lib/occasion.ts";
@@ -26,12 +29,13 @@ function loadDraft(): Draft {
   } catch {
     // storage unavailable
   }
-  const fallback: Draft = { name: "", sender, message: CURATED_WISHES.warm[0], style: "warm", seed: randomSeed(), edited: false };
+  const fallback: Draft = { name: "", sender, message: CURATED_WISHES.warm[0], style: "warm", seed: randomSeed(), edited: false, film: PERSONAL_STYLE };
   try {
     const raw = sessionStorage.getItem(DRAFT_KEY) ?? sessionStorage.getItem("newyear2027:draft");
     const fromNav = (history.state as { draft?: Draft } | null)?.draft;
     const d = fromNav ?? (raw ? (JSON.parse(raw) as Draft) : null);
-    if (d && typeof d.name === "string" && typeof d.message === "string" && WISH_STYLES.includes(d.style)) return { ...fallback, ...d };
+    // a draft from before the films could be chosen has none: it opens on the Drawing Set
+    if (d && typeof d.name === "string" && typeof d.message === "string" && WISH_STYLES.includes(d.style)) return { ...fallback, ...d, film: isFilmStyleId(d.film) ? d.film : PERSONAL_STYLE };
   } catch {
     // ignore unreadable drafts
   }
@@ -94,9 +98,10 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
     return () => window.removeEventListener("resize", fit);
   }, [draft.message]);
 
+  const film = filmEntry(draft.film ?? PERSONAL_STYLE);
   const sceneData = useMemo(
-    () => ({ recipientName: cleanText(draft.name, LIMITS.nameMax), message: draft.message, seed: draft.seed, look: MIDNIGHT_LOOK }),
-    [draft.name, draft.message, draft.seed],
+    () => ({ recipientName: cleanText(draft.name, LIMITS.nameMax), message: draft.message, seed: draft.seed, look: filmStyleLook(film.id) }),
+    [draft.name, draft.message, draft.seed, film.id],
   );
   const senderLeft = LIMITS.senderMax - draft.sender.length;
 
@@ -106,6 +111,14 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
       track("create_start", { once: true });
     }
     setDraft((d) => ({ ...d, ...patch }));
+  };
+
+  // Another film plays from its start on the stage, so each one is seen being made.
+  const [playKey, setPlayKey] = useState(0);
+  const chooseFilm = (id: FilmStyleId) => {
+    if (id === film.id) return;
+    update({ film: id });
+    setPlayKey((k) => k + 1);
   };
 
   // A typed wish set aside by "Another wish" or a style change, so it can come back.
@@ -180,7 +193,7 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
         style: draft.style,
         seed: draft.seed,
         occasion: "newyear",
-        look: MIDNIGHT_LOOK,
+        look: filmStyleLook(film.id),
         ...(senderName ? { senderName } : {}),
       });
       track("greeting_created");
@@ -197,17 +210,15 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
   const typedName = sceneData.recipientName;
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip bg-night-950">
+    // The page wears the chosen film's colours (the card, its text, rings and the gold button), as the stage does.
+    <div className="style-themed relative min-h-dvh overflow-x-clip bg-night-950 text-ink" style={pageTheme(film.id)}>
       <SceneCanvas
         mode="stage"
         film={midnightFilm}
         data={sceneData}
         stageRef={stageRef}
-        label={
-          typedName
-            ? `A clockwork mandala of starlight around the year 2027, and the name ${typedName} glowing beneath it`
-            : "A clockwork mandala of starlight around the year 2027, under a night sky"
-        }
+        playKey={playKey}
+        label={`The ${film.name} film: ${film.scene}${typedName ? `, and the name ${typedName} glowing in it` : ""}`}
       />
 
       <main className="card-studio card-studio--midnight">
@@ -220,12 +231,12 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
             Ring in 2027
           </h1>
           <p className="mt-3 max-w-[34ch] text-[1.04rem] leading-snug text-ink-dim text-pretty">
-            Turn your New Year wish into a short film of starlight and fireworks.
+            Turn your New Year wish into a short film. Pick one of twenty, then add a name and a wish.
           </p>
         </header>
 
-        {/* The canvas draws the mandala and the name inside this box. */}
-        <div ref={stageRef} aria-hidden="true" className="card-studio-stage h-[min(23rem,46svh)] w-full sm:h-[min(30rem,58svh)]" />
+        {/* The canvas draws the chosen film (the Drawing Set to start with) and the name inside this box; the picker steps through the films. */}
+        <FilmStage stageRef={stageRef} film={film.id} onChange={chooseFilm} />
 
         <form onSubmit={submit} noValidate className="card-studio-form">
           <section aria-labelledby="step-name" {...stepProps(1)} className="rise-in [animation-delay:120ms]">
@@ -287,8 +298,8 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
                     onKeyDown={(e) => onStyleKey(e, style)}
                     className={`min-h-11 shrink-0 rounded-full px-4 text-[0.95rem] font-medium transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] active:scale-95 active:duration-100 ${
                       on
-                        ? "bg-starlight text-night-950 shadow-[0_8px_22px_-12px_rgba(255,216,107,0.7)]"
-                        : "star-ring text-ink-dim hover:scale-[1.05] hover:text-starlight hover:shadow-[0_8px_20px_-12px_rgba(255,216,107,0.6)]"
+                        ? "bg-starlight text-night-950 shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--color-gold)_70%,transparent)]"
+                        : "star-ring text-ink-dim hover:scale-[1.05] hover:text-starlight hover:shadow-[0_8px_20px_-12px_color-mix(in_srgb,var(--color-gold)_60%,transparent)]"
                     }`}
                   >
                     {SHORT_STYLE[style]}
@@ -364,7 +375,7 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
             </p>
           </section>
 
-          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_top,rgba(8,12,28,0.97)_42%,rgba(8,12,28,0))] px-6 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] md:pointer-events-auto md:static md:bg-none md:p-0 [&_button]:pointer-events-auto [&_p]:pointer-events-auto">
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_top,color-mix(in_srgb,var(--color-night-950)_97%,transparent)_42%,transparent)] px-6 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] md:pointer-events-auto md:static md:bg-none md:p-0 [&_button]:pointer-events-auto [&_p]:pointer-events-auto">
             <div className="rise-in mx-auto flex w-full max-w-[30rem] flex-col gap-2 [animation-delay:360ms] md:max-w-none">
               {saveError && (
                 <p role="alert" className="text-center text-[0.92rem] text-alert">

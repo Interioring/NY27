@@ -14,7 +14,11 @@
 //   bulk-out/bot-state.json   what was made and sent, so nobody gets the same video twice
 // bulk-out/ is git-ignored and stays on this computer.
 //
-// Options passed on to the bot: --base, --gap, --daily-limit, --batch, --batch-pause, --ahead, --country, --wish, --no-send, --out.
+// Options passed on to the bot: --base, --gap, --daily-limit, --batch, --batch-pause, --ahead, --country, --wish, --no-send, --no-upload, --out.
+// --host 0.0.0.0 listens beyond this computer's loopback: for the Docker image (docker/full.Dockerfile), whose
+// port is published on 127.0.0.1 only. The page still answers only to localhost and 127.0.0.1 on --port.
+// DESK_SCREEN_URL: where to watch the WhatsApp window when it isn't on this screen (the Docker image's noVNC).
+// DESK_FILES_URL, DESK_LIST_URL: the Docker image's pages for downloading the records and uploading a new list.
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { readFileSync, existsSync, mkdirSync, copyFileSync } from "node:fs";
@@ -30,8 +34,9 @@ import { Sheet, BOT_COLUMNS, CAPTION_COLUMN, DEFAULT_CAPTION, viewOf } from "./l
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // --- arguments ---------------------------------------------------------------
-const opts = { from: "", port: "5300", base: "https://diwali2026.interioring.com", out: "bulk-out", country: "91", gap: "4-6", "daily-limit": "0", batch: "30", "batch-pause": "120", ahead: "40", wish: CURATED_WISHES.warm[0] };
+const opts = { from: "", port: "5300", host: "127.0.0.1", base: "https://diwali2026.interioring.com", out: "bulk-out", country: "91", gap: "4-6", "daily-limit": "0", batch: "30", "batch-pause": "120", ahead: "40", wish: CURATED_WISHES.warm[0] };
 let send = true;
+let upload = true;
 // The Desktop, or on a Windows PC that keeps it in OneDrive, that one: wherever the sheet already is.
 const desktops = [join(homedir(), "Desktop"), join(homedir(), "OneDrive", "Desktop")];
 let csvPath = join(desktops.find((d) => existsSync(join(d, "diwali-contacts.csv"))) ?? desktops.find((d) => existsSync(d)) ?? desktops[0], "diwali-contacts.csv");
@@ -39,6 +44,7 @@ const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === "--no-send") send = false;
+  else if (a === "--no-upload") upload = false;
   else if (a.startsWith("--")) {
     const key = a.slice(2);
     if (!(key in opts) || i + 1 >= argv.length) {
@@ -70,6 +76,7 @@ sheet.prepare({ ...BOT_COLUMNS, ...CAPTION_COLUMN }, { refs: true });
 const botArgs = [csv, "--base", opts.base, "--out", opts.out, "--country", opts.country, "--gap", opts.gap, "--daily-limit", opts["daily-limit"], "--batch", opts.batch, "--batch-pause", opts["batch-pause"], "--ahead", opts.ahead, "--wish", opts.wish];
 if (opts.from) botArgs.push("--from", opts.from);
 if (!send) botArgs.push("--no-send");
+if (!upload) botArgs.push("--no-upload");
 let bot = null;
 let botExit = null;
 const botLog = [];
@@ -187,6 +194,10 @@ const page = () =>
       wishes: Object.values(CURATED_WISHES).flat(),
       caption: DEFAULT_CAPTION,
       send,
+      upload,
+      screen: process.env.DESK_SCREEN_URL || "",
+      files: process.env.DESK_FILES_URL || "",
+      list: process.env.DESK_LIST_URL || "",
     }).replace(/</g, "\\u003c")};`,
   );
 
@@ -247,10 +258,11 @@ process.on("SIGINT", () => {
 });
 process.on("exit", () => bot?.kill("SIGINT")); // never leave the sender running on its own
 
-server.listen(port, "127.0.0.1", () => {
+server.listen(port, opts.host, () => {
   console.log(`\nSend desk: http://localhost:${port}`);
   console.log(`Sheet:     ${csv}`);
   console.log(`Records:   ${join(outDir, "sent-log.csv")} (backup of the sheet: ${backup})`);
-  console.log(send ? "WhatsApp:  a Chrome window opens for WhatsApp Web; scan the QR code the first time.\n" : "WhatsApp:  off (--no-send): videos and links only.\n");
+  const where = process.env.DESK_SCREEN_URL ? `opens for WhatsApp Web; see it at ${process.env.DESK_SCREEN_URL} and` : "opens for WhatsApp Web;";
+  console.log(send ? `WhatsApp:  a Chrome window ${where} scan the QR code the first time.\n` : "WhatsApp:  off (--no-send): videos and links only.\n");
   startBot();
 });

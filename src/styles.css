@@ -163,9 +163,10 @@ textarea {
   filter: none;
 }
 
-/* A fine champagne ring: controls are drawn as rings, never as cards. */
+/* A fine champagne ring: controls are drawn as rings, never as cards. A page in a film's
+   colours (pageTheme) sets --star-ring to that film's lit colour. */
 .star-ring {
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #f0d6a0 42%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--star-ring, #f0d6a0) 42%, transparent);
 }
 
 .text-balance {
@@ -339,6 +340,40 @@ textarea {
   .card-studio footer {
     grid-column: 1 / -1;
   }
+}
+
+/*
+ * The colours a film can swap (src/lib/pageTheme.ts) are registered as colours, so a page that
+ * changes film (the maker, the send screens) fades its card, text, rings and gold button over
+ * 0.6 s instead of snapping, with no rule on any element: everything under the page reads
+ * these tokens. A browser without @property changes at once. Reduced motion shortens the
+ * transition to nothing (the rule above). The values are the site's own.
+ */
+@property --color-night-950 { syntax: "<color>"; inherits: true; initial-value: #080c1c; }
+@property --color-night-900 { syntax: "<color>"; inherits: true; initial-value: #0f1633; }
+@property --color-night-800 { syntax: "<color>"; inherits: true; initial-value: #1a234a; }
+@property --color-night-700 { syntax: "<color>"; inherits: true; initial-value: #26305e; }
+@property --color-night-500 { syntax: "<color>"; inherits: true; initial-value: #3b4785; }
+@property --color-starlight { syntax: "<color>"; inherits: true; initial-value: #fbf8f1; }
+@property --color-ink { syntax: "<color>"; inherits: true; initial-value: #f6f1e7; }
+@property --color-ink-dim { syntax: "<color>"; inherits: true; initial-value: #cfc8da; }
+@property --color-ink-faint { syntax: "<color>"; inherits: true; initial-value: #9d95b0; }
+@property --color-gold { syntax: "<color>"; inherits: true; initial-value: #ffd86b; }
+@property --star-ring { syntax: "<color>"; inherits: true; initial-value: #f0d6a0; }
+
+.style-themed {
+  transition:
+    --color-night-950 0.6s ease,
+    --color-night-900 0.6s ease,
+    --color-night-800 0.6s ease,
+    --color-night-700 0.6s ease,
+    --color-night-500 0.6s ease,
+    --color-starlight 0.6s ease,
+    --color-ink 0.6s ease,
+    --color-ink-dim 0.6s ease,
+    --color-ink-faint 0.6s ease,
+    --color-gold 0.6s ease,
+    --star-ring 0.6s ease;
 }
 
 /* A page in a film style's colours (src/lib/pageTheme.ts): the lit button keeps to that style when hovered. */

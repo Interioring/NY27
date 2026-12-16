@@ -14,7 +14,8 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { CHROME } from "./video.mjs";
 import { sleep } from "./contacts.mjs";
 
-export const PROFILE_DIR = join(homedir(), ".diwali2026-whatsapp");
+// WHATSAPP_PROFILE_DIR: the Docker image keeps it with the rest of its data, in /data.
+export const PROFILE_DIR = process.env.WHATSAPP_PROFILE_DIR || join(homedir(), ".diwali2026-whatsapp");
 
 // In-page: the conversation's message rows (old data-id rows, or role=row), newest last,
 // and the names of the icons inside an element (svg <title>, data-icon, aria-label).
@@ -92,12 +93,14 @@ export class WhatsApp {
       .catch(() => "loading");
   }
 
-  async waitForLogin(onQr) {
+  /** Waits until WhatsApp Web is signed in (true), or until stopped() says to give up (false). */
+  async waitForLogin(onQr, stopped = () => false) {
     await this.ensurePage();
     let told = false;
     for (;;) {
       const s = await this.loginState();
-      if (s === "in") return;
+      if (s === "in") return true;
+      if (stopped()) return false;
       if (s === "qr" && !told) {
         told = true;
         onQr?.();
@@ -377,7 +380,9 @@ export class WhatsApp {
  */
 export class FakeWhatsApp {
   async open() {}
-  async waitForLogin() {}
+  async waitForLogin() {
+    return true;
+  }
   async loginState() {
     return "in";
   }

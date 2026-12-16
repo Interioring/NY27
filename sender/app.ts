@@ -12,7 +12,7 @@ export interface SenderOptions {
   open: OpenLink;
   /** Where sign-in keys live while a link is open. */
   dir: string;
-  /** Sites allowed to call this server. */
+  /** Sites allowed to call this server. "local" also allows any page opened from this computer or its network (isLocalOrigin). */
   origins: string[];
   /** Seconds between two videos from one WhatsApp, picked at random in this range. */
   gap?: [number, number];
@@ -75,6 +75,28 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
     if (err instanceof Refused) throw err;
   }
   throw new Refused(400, "Expected a JSON object.");
+}
+
+/**
+ * A page opened from this computer or its own network: localhost, 127.x, a private address
+ * (10.x, 172.16-31.x, 192.168.x) or a machine name on the network. A site on the internet
+ * (or a page that rebinds its name to one of these) always has a dotted public name, so it never matches.
+ */
+export function isLocalOrigin(origin: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  const host = url.hostname;
+  if (host === "localhost" || host === "[::1]" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
+  if (!host.includes(".") && !host.includes(":")) return true;
+  const octets = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  if (!octets) return false;
+  const [a, b] = [Number(octets[1]), Number(octets[2])];
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 
 export function createSender(options: SenderOptions) {
@@ -214,7 +236,7 @@ export function createSender(options: SenderOptions) {
   async function route(req: IncomingMessage, res: ServerResponse) {
     const origin = req.headers.origin;
     if (origin) {
-      if (!origins.includes(origin)) throw new Refused(403, "This site can't use the sender.");
+      if (!origins.includes(origin) && !(origins.includes("local") && isLocalOrigin(origin))) throw new Refused(403, "This site can't use the sender.");
       res.setHeader("access-control-allow-origin", origin);
       res.setHeader("vary", "Origin");
     }

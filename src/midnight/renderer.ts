@@ -38,7 +38,9 @@ import {
   type Burst,
   type Rgb,
 } from "./timeline.ts";
-import { filmStyleOf, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { DEFAULT_FILM_STYLE, filmStyleOf, isRoomId, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { roomNow } from "./roomLoader.ts";
+import type { Room } from "./rooms/index.ts";
 import { drawAmbience, isNightLook, nightStyleOf } from "./ambience.ts";
 import { FILM_STYLE_SCENES, MANDALA_REVEAL, STYLE_REST, fireworksFrom, scaleIn, CHAMP as SCENE_CHAMP, GOLD as SCENE_GOLD, PALE as SCENE_PALE, type BadgePose, type FilmStyle, type Paint, type Reveal } from "./styles.ts";
 import { plateFor, type Plate } from "./plate.ts";
@@ -96,6 +98,23 @@ const TURN = 0.05;
 const STAGE_BOX = { x: 90, y: 262, w: 900, h: 1030 };
 const STAGE_ROOM_EASE = 0.7;
 const STAGE_NAME_Y = 1250;
+
+/**
+ * What the stage fits into the page's box: the dial (the mandala film) or a room (the maker's
+ * Drawing Set, whose sheet runs from y 150 to 1090) and the name under it, and the frame's y
+ * that sits at the box's centre while no name is typed.
+ */
+export interface StageGeom {
+  box: Rect;
+  middle: number;
+}
+export const DIAL_STAGE: StageGeom = { box: STAGE_BOX, middle: C.y };
+export const ROOM_STAGE: StageGeom = { box: { x: 40, y: 130, w: 1000, h: 1150 }, middle: 620 };
+/** The stage stands for the dial, or for a room when the look is one (the maker's Drawing Set). */
+export const stageGeomOf = (look: string | null | undefined): StageGeom => (isRoomId(filmStyleOf(look)) ? ROOM_STAGE : DIAL_STAGE);
+/** On the stage a room builds at three times the film's pace, then rests as it is after its events. */
+const ROOM_BUILD = 3;
+export const roomClock = (t: number) => Math.min(DURATION, t < ROOM_BUILD ? (t * STYLE_REST) / ROOM_BUILD : STYLE_REST + (t - ROOM_BUILD));
 
 const ease = {
   out: (x: number) => 1 - Math.pow(1 - x, 3),
@@ -177,11 +196,13 @@ export class MidnightRenderer implements FilmRenderer {
   private asideLayer: HTMLCanvasElement | null = null;
   /** In stage mode, the dial's offset centred alone (`bare`) and with the name under it (`named`). */
   private stageOy = { bare: 0, named: 0 };
+  /** In stage mode, what the box is fitted for: the dial, or a room. */
+  private geom: StageGeom = DIAL_STAGE;
   /** The move between them: 1 makes room for the name; it eases from `from` since `at`. */
   private nameRoom = { target: 0, from: 0, at: 0, drawn: false };
   /** The backdrop's style, and the one it is fading from since `at` (set on the next frame). */
   private ambience: { style: FilmStyleId; from: FilmStyleId | null; at: number; pending: boolean; drawn: boolean } = {
-    style: "mandala",
+    style: DEFAULT_FILM_STYLE,
     from: null,
     at: 0,
     pending: false,
@@ -265,6 +286,8 @@ export class MidnightRenderer implements FilmRenderer {
       this.tint = makeTint(this.pal, SCENE_GOLD, SCENE_CHAMP, SCENE_PALE);
     }
     if (seedChanged || palChanged) this.bursts = filmBursts(data.seed).map((b, i) => this.colourBurst(b, i));
+    // the page sized the stage before it said which film this is: a room needs a taller box than the dial
+    if (this.mode === "stage" && this.W > 4 && stageGeomOf(data.look) !== this.geom) this.fitStage();
     if (seedChanged) this.buildStars();
     this.layoutText();
   }
@@ -291,21 +314,29 @@ export class MidnightRenderer implements FilmRenderer {
       this.ox = r.x;
       this.oy = r.y;
     } else {
-      const r = region && region.w > 4 && region.h > 4 ? region : { x: 0, y: 0, w: this.W, h: this.H };
       this.region = region && region.w > 4 && region.h > 4 ? region : { x: 0, y: 0, w: 0, h: 0 };
-      this.s = Math.min(r.w / STAGE_BOX.w, r.h / STAGE_BOX.h);
-      this.ox = r.x + (r.w - STAGE_BOX.w * this.s) / 2 - STAGE_BOX.x * this.s;
-      this.stageOy = {
-        named: r.y + (r.h - STAGE_BOX.h * this.s) / 2 - STAGE_BOX.y * this.s,
-        bare: r.y + r.h / 2 - C.y * this.s,
-      };
-      const n = this.nameRoom;
-      this.oy = this.stageOy.bare + (this.stageOy.named - this.stageOy.bare) * n.target;
+      this.fitStage();
     }
     this.skies.clear();
     this.dialSprite = this.roseSprite = this.orbitSprite = null;
     this.buildStars();
     this.layoutText();
+  }
+
+  /** Stage mode: fit what the stage shows into the page's box (the whole canvas when the page gave none). */
+  private fitStage() {
+    const geom = (this.geom = stageGeomOf(this.data.look));
+    const { box, middle } = geom;
+    const reg = this.region;
+    const r = reg.w > 4 && reg.h > 4 ? reg : { x: 0, y: 0, w: this.W, h: this.H };
+    this.s = Math.min(r.w / box.w, r.h / box.h);
+    this.ox = r.x + (r.w - box.w * this.s) / 2 - box.x * this.s;
+    this.stageOy = {
+      named: r.y + (r.h - box.h * this.s) / 2 - box.y * this.s,
+      bare: r.y + r.h / 2 - middle * this.s,
+    };
+    const n = this.nameRoom;
+    this.oy = this.stageOy.bare + (this.stageOy.named - this.stageOy.bare) * n.target;
   }
 
   private X(x: number) {
@@ -400,7 +431,9 @@ export class MidnightRenderer implements FilmRenderer {
     });
   }
 
-  private drawStars(c: CanvasRenderingContext2D, t: number) {
+  /** `only`: a room shows a share of the stars, and only in the sky above it. */
+  private drawStars(c: CanvasRenderingContext2D, t: number, only?: Room["stars"]) {
+    if (only && only.share <= 0) return;
     const { H, s } = this;
     const stage = this.mode === "stage";
     const dim = this.faded ? 0.55 : 1;
@@ -410,9 +443,10 @@ export class MidnightRenderer implements FilmRenderer {
     if (fade <= 0) return;
     c.save();
     c.globalCompositeOperation = "lighter";
-    for (const st of this.stars) {
+    for (const [i, st] of this.stars.entries()) {
       let y = (st.y + travel * st.v * s) % H;
       if (y < 0) y += H;
+      if (only && (y > this.Y(only.to) || (i * 0.618034) % 1 >= only.share)) continue;
       const tw = 0.62 + 0.38 * Math.sin(t * st.w * (this.faded ? 0.5 : 1) + st.ph);
       const a = st.a * tw * fade * dim;
       const r = Math.max(0.55, st.r * s);
@@ -1836,10 +1870,44 @@ export class MidnightRenderer implements FilmRenderer {
       c.restore();
       return;
     }
+    const room = this.faded ? null : roomNow(filmStyleOf(this.data.look));
     c.drawImage(this.skyFor(this.palStyle), 0, 0);
-    this.drawStars(c, t);
+    this.drawStars(c, t, room?.stars);
     if (stage) this.placeStage(t);
+    if (room) this.drawRoom(c, room, t, tb);
+    else this.drawNight(c, t, tb);
 
+    c.save();
+    if (stage) this.drawStageName(c);
+    else this.drawPlayText(c, tb);
+    c.restore();
+    c.restore();
+  }
+
+  /** A studio's room (rooms/), drawn in frame units in the dial's place, settling in as the film opens. */
+  private drawRoom(c: CanvasRenderingContext2D, room: Room, t: number, tb: number) {
+    const stage = this.mode === "stage";
+    const k = stage ? 1 : 1 + 0.045 * (1 - ease.inOut(seg(tb, T.camera)));
+    c.save();
+    c.translate(this.X(540), this.Y(640));
+    c.scale(this.s * k, this.s * k);
+    c.translate(-540, -640);
+    room.draw({
+      c,
+      s: this.s * k,
+      t,
+      ft: stage ? roomClock(t) : tb,
+      pal: this.pal,
+      art: this.logo(),
+      left: -this.ox / this.s - 40,
+      right: (this.W - this.ox) / this.s + 40,
+    });
+    c.restore();
+  }
+
+  /** The mandala's night (or an earlier film style's scene), with its effects. */
+  private drawNight(c: CanvasRenderingContext2D, t: number, tb: number) {
+    const stage = this.mode === "stage";
     const b = this.build(tb);
     const S = stage ? STAGE_T : T;
     const glowLevel = this.faded ? 0.25 : ease.out(seg(tb, S.dial));
@@ -1896,12 +1964,6 @@ export class MidnightRenderer implements FilmRenderer {
     this.drawMotes(c, t);
     c.restore();
     this.drawEmbers(c, t);
-    c.restore();
-
-    c.save();
-    if (stage) this.drawStageName(c);
-    else this.drawPlayText(c, tb);
-    c.restore();
   }
 }
 
