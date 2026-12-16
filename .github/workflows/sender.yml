@@ -5,7 +5,7 @@
 name: Sender
 on:
   push:
-    branches: [main, ny27-sender-server]  # TEMP: first run from the branch
+    branches: [main]
     paths: ["sender/**", "shared/**", "package.json", "package-lock.json", "deploy/sender/**", ".github/workflows/sender.yml"]
   workflow_dispatch:
 concurrency:
