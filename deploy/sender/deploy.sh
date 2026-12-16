@@ -32,7 +32,8 @@ fi
 
 image=${1:?usage: deploy.sh <image> | rollback}
 [[ $image =~ ^[a-z0-9./_-]+(:[A-Za-z0-9_.-]+)?(@sha256:[a-f0-9]{64})?$ ]] || { echo "deploy: bad image: $image" >&2; exit 1; }
-docker pull -q "$image"
+# An image built on the server (tag local-*) is used as is.
+[[ $image == *:local-* ]] || docker pull -q "$image"
 last=$(cat current 2>/dev/null || true)
 if up "$image" && healthy; then
   [[ -n $last && $last != "$image" ]] && echo "$last" > previous
