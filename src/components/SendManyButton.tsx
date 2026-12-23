@@ -11,7 +11,7 @@ export function SendManyButton({ greeting }: { greeting: Greeting }) {
   return (
     <button
       type="button"
-      onClick={() => navigate(SEND_PATH, { greeting })}
+      onClick={() => navigate(SEND_PATH, { greeting, cameFrom: true })}
       className="group flex min-h-14 w-full items-center gap-3 rounded-2xl bg-starlight/10 py-2 pl-2.5 pr-3 text-left transition-[transform,background-color] duration-300 hover:bg-starlight/15 active:scale-[0.98]"
     >
       <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold">

@@ -1,9 +1,9 @@
 /**
  * Each business film style's own music (the user's request, 14 Dec 2026: "each style its
- * own"): the ten rooms, and the earlier styles for greetings already made in them. The
- * Midnight Mandala keeps the site's score (score.ts). Like it, these are
- * original, synthesised in the browser, seeded, and keyed to the film's timeline, so the
- * page and the exported MP4 carry the same sound.
+ * own"): the rooms (the project films of 21 Dec 2026 and Interioring's own three among them), and the earlier
+ * styles for greetings already made in them. The Midnight Mandala keeps the site's score
+ * (score.ts). Like it, these are original, synthesised in the browser, seeded, and keyed to
+ * the film's timeline, so the page and the exported MP4 carry the same sound.
  *
  * Every score has the same shape as the film: a quiet opening that counts towards
  * midnight, a midnight sound of its own, then its tune and rhythm, a flourish as the
@@ -33,8 +33,10 @@ export interface StyleScore {
   /** How loud and how bright the pad is. */
   pad: [number, number];
   room: number;
+  /** When the opening's notes stop, for a film that holds its breath before the first hour; without, they run on into the hours. */
+  hush?: number;
   /** The twelve hours as they light, each with its own sound and note (semitones above the key); without, five quiet ticks. */
-  hours?: { voice: Instrument | "tick" | "water" | "match" | "taps"; notes: number[] };
+  hours?: { voice: Instrument | "tick" | "water" | "match" | "taps" | "pencil" | "fit" | "lamp"; notes: number[] };
 }
 
 export const STYLE_SCORES: Record<Exclude<FilmStyleId, "mandala">, StyleScore> = {
@@ -98,6 +100,69 @@ export const STYLE_SCORES: Record<Exclude<FilmStyleId, "mandala">, StyleScore> =
     key: 60, bpm: 76, lead: "piano", beat: "none", bass: "long", pad: [0.11, 1700], room: 0.38, hours: { voice: "piano", notes: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19] },
     chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 7], [0, 4, 7, 11]],
     tune: [[0, 12, 0.5], [0.5, 14, 0.5], [1, 16, 0.5], [1.5, 19, 1.5], [3, 21, 0.5], [3.5, 23, 0.5], [4, 24, 2], [6, 19, 1]],
+  },
+  // ——— The six project films (21 Dec 2026) ———
+  // Concept Sketch: a toy piano over brushed shading, a marker dab tapped for each hour, in G
+  sketch: {
+    key: 67, bpm: 88, lead: "toy", beat: "brush", bass: "walk", pad: [0.08, 1600], room: 0.28, hours: { voice: "taps", notes: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26] },
+    chords: [[0, 4, 7, 12], [-3, 0, 4, 9], [-7, -3, 0, 5], [-5, -1, 2, 7], [0, 4, 7, 12]],
+    tune: [[0, 12, 0.5], [0.5, 14, 0.5], [1, 16, 1], [2, 19, 0.5], [2.5, 16, 0.5], [3, 14, 1], [4, 12, 0.5], [4.5, 16, 0.5], [5, 19, 1], [6, 24, 1.5]],
+  },
+  // Floor Plan: a celesta over a soft pulse, each ceiling light a glass note, in A
+  plan: {
+    key: 69, bpm: 78, lead: "celesta", beat: "none", bass: "pulse", pad: [0.12, 2000], room: 0.45, hours: { voice: "glass", notes: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26] },
+    chords: [[0, 4, 7, 11], [2, 5, 9, 12], [-3, 0, 4, 7], [-5, -1, 2, 7], [0, 4, 7, 11]],
+    tune: [[0, 16, 1], [1, 19, 0.5], [1.5, 21, 1], [2.5, 23, 0.5], [3, 24, 1.5], [4.5, 21, 0.5], [5, 19, 1], [6, 16, 1]],
+  },
+  // Colour of the Year: a bright marimba, a note up the scale for each shade, in D
+  fandeck: {
+    key: 62, bpm: 100, lead: "marimba", beat: "pop", bass: "walk", pad: [0.08, 1800], room: 0.25, hours: { voice: "marimba", notes: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19] },
+    chords: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17], [0, 4, 7, 12]],
+    tune: [[0, 12, 0.5], [0.5, 16, 0.5], [1, 19, 0.5], [1.5, 21, 1], [2.5, 19, 0.5], [3, 16, 0.5], [3.5, 14, 0.5], [4, 16, 1], [5, 19, 0.5], [5.5, 23, 0.5], [6, 24, 1], [7, 19, 0.5], [7.5, 21, 1], [8.5, 24, 0.5]],
+  },
+  // The Model: glass over a wide pad, each piece set down with a pluck, in E flat
+  model: {
+    key: 63, bpm: 70, lead: "glass", beat: "none", bass: "long", pad: [0.13, 2200], room: 0.5, hours: { voice: "pluck", notes: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26] },
+    chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [5, 9, 12, 16], [-5, -1, 2, 7], [0, 4, 7, 14]],
+    tune: [[0, 19, 1], [1, 16, 0.5], [1.5, 19, 0.5], [2, 24, 1.5], [3.5, 23, 0.5], [4, 21, 1], [5, 19, 1], [6, 16, 1]],
+  },
+  // Lit Shelf: an electric piano with brushes, a vibraphone note as each niche lights, in F
+  shelf: {
+    key: 65, bpm: 74, lead: "epiano", beat: "brush", bass: "walk", pad: [0.12, 1800], room: 0.4, hours: { voice: "vibe", notes: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26] },
+    chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [2, 5, 9, 12], [-5, -1, 2, 7], [0, 4, 7, 11]],
+    tune: [[0, 16, 1.5], [1.5, 14, 0.5], [2, 12, 1], [3, 16, 0.5], [3.5, 19, 1], [4.5, 21, 0.5], [5, 19, 1], [6, 16, 0.75]],
+  },
+  // Before & After: a bright piano over a light beat, a celesta glint at every swipe, in E
+  reveal: {
+    key: 64, bpm: 96, lead: "piano", beat: "pop", bass: "pulse", pad: [0.1, 2600], room: 0.3, hours: { voice: "celesta", notes: [0, 2, 4, 7, 9, 11, 12, 14, 16, 19, 21, 23] },
+    chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 7], [0, 4, 7, 12]],
+    tune: [[0, 12, 0.5], [0.5, 16, 0.5], [1, 19, 1], [2, 21, 0.5], [2.5, 19, 0.5], [3, 16, 1], [4, 14, 0.5], [4.5, 16, 0.5], [5, 19, 1], [6, 23, 1], [7, 24, 1.5]],
+  },
+  // ——— Interioring's own three (23 Dec 2026) ———
+  // 2027 mm: a marimba with a carpenter's snap to it, a pencil tick and a note up the scale for each hour, in D
+  measure: {
+    key: 62, bpm: 100, lead: "marimba", beat: "brush", bass: "walk", pad: [0.1, 1900], room: 0.28, hours: { voice: "pencil", notes: [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19] },
+    chords: [[0, 4, 7, 9], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5], [0, 4, 7, 9]],
+    tune: [[0, 12, 0.5], [0.5, 16, 0.5], [1, 19, 0.75], [1.75, 21, 0.25], [2, 19, 0.5], [2.5, 16, 0.5], [3, 14, 1], [4, 12, 0.5], [4.5, 14, 0.5], [5, 16, 0.5], [5.5, 21, 1], [6.5, 19, 0.5], [7, 24, 1]],
+  },
+  // Modular Kitchen: a warm vibraphone over a light, clapping beat, a cabinet knocked home with each hour, in B flat
+  kitchen: {
+    key: 58, bpm: 96, lead: "vibe", beat: "clap", bass: "walk", pad: [0.12, 2100], room: 0.34, hours: { voice: "fit", notes: [0, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28] },
+    chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [2, 5, 9, 12], [-5, -1, 2, 5], [0, 4, 7, 11]],
+    tune: [[0, 19, 0.75], [0.75, 21, 0.25], [1, 23, 1], [2, 19, 0.5], [2.5, 16, 0.5], [3, 14, 1], [4, 16, 0.5], [4.5, 19, 1], [5.5, 21, 0.5], [6, 24, 1], [7, 23, 1]],
+  },
+  // Handover Day: a quiet piano, a hush, then a switch and a warm note for each light, climbing to a bell as 2027 is lit, in E flat
+  // (at this tempo a chord lasts two beats, so the tune turns with the harmony)
+  handover: {
+    key: 63, bpm: 84.2, lead: "piano", beat: "none", bass: "long", pad: [0.13, 2100], room: 0.5, hush: 2.7, hours: { voice: "lamp", notes: [0, 4, 7, 11, 9, 7, 9, 14, 16, 19, 23, 24] },
+    chords: [[0, 4, 7, 14], [-3, 0, 4, 11], [-7, -3, 0, 7], [-5, 0, 2, 7], [0, 4, 7, 14]],
+    tune: [[0, 16, 1], [1, 14, 0.5], [1.5, 19, 1.5], [3, 23, 0.5], [3.5, 21, 0.5], [4, 19, 1.5], [5.5, 14, 0.5], [6, 16, 1], [7, 14, 1]],
+  },
+  // The Full House: an electric piano over a soft frame drum, a celesta note as each roof light comes on, in G
+  milestones: {
+    key: 67, bpm: 92, lead: "epiano", beat: "frame", bass: "long", pad: [0.13, 2000], room: 0.4, hours: { voice: "celesta", notes: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26] },
+    chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [5, 9, 12, 16], [-5, -1, 2, 7], [0, 4, 7, 12]],
+    tune: [[0, 12, 0.5], [0.5, 16, 0.5], [1, 19, 1], [2, 21, 0.5], [2.5, 19, 1], [3.5, 16, 0.5], [4, 14, 0.5], [4.5, 16, 0.5], [5, 19, 1], [6, 23, 1], [7, 24, 1]],
   },
   // ——— The earlier styles, for greetings already made in them ———
   // Champagne Toast: a swinging lounge piano with brushes and a walking bass, in F
@@ -191,6 +256,40 @@ function hiss(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, dur: numb
   src.connect(filter).connect(g).connect(out);
   src.start(t, (t * 0.37) % 2);
   src.stop(t + dur + 0.02);
+}
+
+/**
+ * Linen on the move: the air it pushes and the rustle of its folds (`rustle`, how much of it), as loud and as
+ * bright as it is fast (`speed`, 0 to 1 over its way), crossing the room from one side to the other (`pan`).
+ */
+function linen(ctx: Ctx, out: AudioNode, noise: AudioBuffer, t: number, dur: number, gain: number, rustle: number, speed: (k: number) => number, pan: readonly [number, number]) {
+  const side = ctx.createStereoPanner();
+  side.pan.setValueAtTime(pan[0], t);
+  side.pan.linearRampToValueAtTime(pan[1], t + dur);
+  side.connect(out);
+  const folds = mulberry32(Math.round(t * 100));
+  const steps = Math.round(dur * 28);
+  for (const [low, high, share, ruffle] of [[300, 1200, 1, 0.25], [1900, 5200, rustle, 0.85]] as const) {
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = 0.7;
+    band.frequency.setValueAtTime(low, t);
+    const g = ctx.createGain();
+    g.gain.value = 0; // silent until it moves, as in `hiss`
+    g.gain.setValueAtTime(0, t);
+    for (let i = 1; i <= steps; i++) {
+      const v = i < steps ? speed(i / steps) : 0;
+      const at = t + (dur * i) / steps;
+      band.frequency.linearRampToValueAtTime(low + (high - low) * v, at);
+      g.gain.linearRampToValueAtTime(gain * share * v * (1 - ruffle / 2 + ruffle * folds()), at);
+    }
+    src.connect(band).connect(g).connect(side);
+    src.start(t, (t * 0.37 + low / 1000) % 2);
+    src.stop(t + dur + 0.02);
+  }
 }
 
 /** A low drum: a sine dropping in pitch. */
@@ -361,6 +460,56 @@ function scenery(ctx: Ctx, out: AudioNode, noise: AudioBuffer, id: keyof typeof 
       bell(ctx, out, M, hz(key + 12), 0.15, 3.4, 2.0);
       shimmer(M + 0.12);
       break;
+    case "measure": // the blade run out of its case and brought up short, the laser, the blade let go, the console sliding home
+      hiss(ctx, out, noise, 0.3, 1.67, 0.05, "bandpass", 1500, 4300, 2.6, 0.25);
+      for (let i = 0; i < 18; i++) hiss(ctx, out, noise, 0.36 + i * 0.09, 0.02, 0.018, "bandpass", 4200, 3600, 3, 0.001);
+      drum(ctx, out, 1.97, 420, 160, 0.12, 0.08);
+      // the steel rings as it stops
+      for (let i = 0; i < 4; i++) tone(ctx, out, 1.99 + i * 0.13, 640 - i * 30, 0.012 / (i + 1), 0.004, 0.12, "triangle");
+      hiss(ctx, out, noise, 5.5, 0.03, 0.09, "bandpass", 3200, 2600, 3, 0.001);
+      bell(ctx, out, M, hz(key + 12), 0.12, 3.2, 2.0);
+      shimmer(M + 0.06);
+      hiss(ctx, out, noise, 5.78, 0.2, 0.09, "bandpass", 1800, 6200, 2.2, 0.03);
+      drum(ctx, out, 5.98, 520, 180, 0.2, 0.09);
+      drum(ctx, out, 6.44, 120, 58, 0.13, 0.3);
+      drum(ctx, out, 6.56, 300, 150, 0.07, 0.07); // the tape set down
+      hiss(ctx, out, noise, 6.84, 0.022, 0.08, "bandpass", 3600, 2800, 2, 0.001); // the lamp's switch
+      break;
+    case "kitchen": // the fitter's driver now and then, the tile turning over, the strip light running along
+      for (const [t, d] of [[0.7, 0.32], [1.5, 0.24], [2.3, 0.38], [3.05, 0.22]] as const) tone(ctx, out, t, 180, 0.016, 0.03, d, "sawtooth").frequency.linearRampToValueAtTime(310, t + d);
+      drum(ctx, out, 2.5, 150, 70, 0.14, 0.16); // the first unit seats
+      hiss(ctx, out, noise, 5.34, 0.28, 0.06, "bandpass", 700, 1900, 1.2, 0.08);
+      hiss(ctx, out, noise, M, 0.025, 0.1, "bandpass", 3400, 2600, 2, 0.001);
+      hiss(ctx, out, noise, M, 0.44, 0.035, "bandpass", 1400, 5200, 1.2, 0.2); // the strip light runs along
+      for (const [t, g] of [[6.15, 0.05], [6.32, 0.035]] as const) hiss(ctx, out, noise, t, 0.02, g, "bandpass", 3600, 2800, 2, 0.001); // the cabinet's light, then the kickboard's
+      bell(ctx, out, M, hz(key + 24), 0.1, 2.8, 2.0);
+      [0, 7, 11, 14, 19, 23].forEach((n, i) => play(ctx, out, noise, "vibe", M + 0.06 + i * 0.1, key + 12 + n, 0.7, 0.026));
+      break;
+    case "handover": // the key and the front door, the linen drawn off the sofa; at midnight the linen let go from the wall, the light coming up behind 2027, and the keys
+      hiss(ctx, out, noise, 0.34, 0.03, 0.06, "bandpass", 4200, 3000, 3, 0.001); // the key goes in
+      hiss(ctx, out, noise, 0.42, 0.035, 0.1, "bandpass", 2600, 1900, 2.5, 0.001); // and turns, and the bolt draws back
+      drum(ctx, out, 0.42, 420, 170, 0.09, 0.06);
+      drum(ctx, out, 0.5, 200, 92, 0.15, 0.13);
+      hiss(ctx, out, noise, 0.5, 1.6, 0.05, "bandpass", 300, 950, 0.7, 0.5); // the hall's air
+      linen(ctx, out, noise, 1.45, 1.2, 0.165, 0.55, (k) => Math.pow(k, 0.9) * (1 - Math.pow(k, 7)), [0.1, 0.7]); // slow over the arm, then quick
+      hiss(ctx, out, noise, 2.54, 0.1, 0.08, "bandpass", 1700, 5200, 1.1, 0.02); // its end flicks free
+      drum(ctx, out, 2.57, 170, 78, 0.05, 0.1);
+      hiss(ctx, out, noise, M, 0.06, 0.05, "bandpass", 1500, 2700, 1.4, 0.006);
+      linen(ctx, out, noise, M, 0.67, 0.13, 0.22, (k) => Math.pow(k, 1.2), [0, 0]);
+      drum(ctx, out, 6.27, 92, 44, 0.2, 0.5); // and lands behind the sofa
+      hiss(ctx, out, noise, 6.25, 0.36, 0.09, "lowpass", 900, 170, 0.7, 0.03);
+      pad(ctx, out, 5.66, 1.475, [key - 12, key - 5, key, key + 4], 0.18, [260, 1900]); // the light behind 2027
+      tone(ctx, out, 5.66, hz(key - 17), 0.07, 0.59, 2.6, "sine");
+      bell(ctx, out, M, hz(key + 12), 0.13, 3.8, 2.0);
+      shimmer(M + 0.12);
+      for (const [t, f, g] of [[6.35, 4978, 0.03], [6.41, 6272, 0.021], [6.5, 5588, 0.015]] as const) for (const h of [1, 1.51]) tone(ctx, out, t, f * h, g / h, 0.001, 0.5, "sine"); // the keys, ringing once
+      break;
+    case "milestones": // a soft count ticking up through the rooms, then the main switch thrown
+      for (let i = 0; 0.35 + i * 0.125 < 4.3; i++) hiss(ctx, out, noise, 0.35 + i * 0.125, 0.03, 0.016 + 0.012 * (i % 3 === 0 ? 1 : 0), "bandpass", 3400 + (i % 4) * 260, 2600, 2.4, 0.002);
+      drum(ctx, out, M - 0.03, 260, 70, 0.4, 0.12);
+      bell(ctx, out, M, hz(key + 12), 0.12, 3.2, 2.0);
+      shimmer(M + 0.08);
+      break;
     case "toast": // glasses filling, then the cork, the clink and the fizz
       for (let t = 1; t < M - 0.3; t += 0.09 + rand() * 0.22) tone(ctx, out, t, 1500 + rand() * 2200, 0.014, 0.002, 0.05, "sine");
       drum(ctx, out, M - 0.02, 700, 160, 0.4, 0.12);
@@ -409,6 +558,26 @@ function scenery(ctx: Ctx, out: AudioNode, noise: AudioBuffer, id: keyof typeof 
   }
 }
 
+/**
+ * Handover Day's lights in the order they come on: where each stands across the room (-1 to 1), how high
+ * its switch clicks (0 for none), what sounds its note and how strongly. They grow towards midnight, whose
+ * own light, the twelfth, is the one behind 2027.
+ */
+const LAMPS: ReadonlyArray<readonly [across: number, click: number, voice: Instrument | "swell", strength: number]> = [
+  [-0.55, 2200, "piano", 1.35], // the floor lamp
+  [0.5, 4600, "vibe", 1.1], // the shelves
+  [0.5, 4200, "vibe", 1.15],
+  [0.5, 3800, "vibe", 1.2],
+  [0.6, 2800, "pluck", 1.3], // the uplighter behind the plant
+  [-0.45, 0, "swell", 1.2], // the ceiling's two coves have no switch: they swell
+  [0.45, 0, "swell", 1.25],
+  [0.1, 3600, "glass", 1.25], // the spot over the table
+  [-0.35, 3000, "piano", 1.4], // the three that rake down the linen
+  [0, 3000, "piano", 1.5],
+  [0.35, 3000, "piano", 1.65],
+  [0, 0, "piano", 1.6],
+];
+
 /** The twelve hours as they light: each with a note of the style's own, or five quiet ticks. */
 function hourly(ctx: Ctx, out: AudioNode, noise: AudioBuffer, s: StyleScore) {
   const times = hourTimes();
@@ -432,6 +601,31 @@ function hourly(ctx: Ctx, out: AudioNode, noise: AudioBuffer, s: StyleScore) {
         hiss(ctx, out, noise, t, 0.2, 0.045, "bandpass", 2800, 6400, 1.2, 0.01);
         play(ctx, out, noise, "pluck", t + 0.05, s.key + (hours.notes[i] ?? 0), 0.3, gain * 0.7);
         break;
+      case "pencil": // two quick strokes of a carpenter's pencil, and the note
+        for (const d of [0, 0.045]) hiss(ctx, out, noise, t + d, 0.035, 0.05, "bandpass", 3000, 4400, 1.8, 0.004);
+        play(ctx, out, noise, "marimba", t, s.key + (hours.notes[i] ?? 0), 0.25, gain);
+        break;
+      case "fit": // a cabinet seated against the wall: a wooden knock, its catch, and the note
+        drum(ctx, out, t, 230, 96, 0.17, 0.13);
+        hiss(ctx, out, noise, t + 0.03, 0.02, 0.05, "bandpass", 2600, 2000, 2, 0.001);
+        play(ctx, out, noise, "vibe", t + 0.01, s.key + (hours.notes[i] ?? 0), 0.3, gain * 0.9);
+        break;
+      case "lamp": { // the light's own switch and a warm note, from where it stands
+        const [across, click, voice, strength] = LAMPS[i]!;
+        const note = s.key + (hours.notes[i] ?? 0);
+        const side = ctx.createStereoPanner();
+        side.pan.value = across;
+        side.connect(out);
+        if (click) {
+          hiss(ctx, side, noise, t, 0.022, 0.09 + i * 0.004, "bandpass", click, click * 0.78, 2, 0.001);
+          drum(ctx, side, t, 330, 170, 0.045, 0.04);
+        }
+        if (voice === "swell") for (const n of [note, note + 7]) tone(ctx, side, t, hz(n), gain * strength, 0.26, 1.5, "triangle");
+        else play(ctx, side, noise, voice, t, note, 0.5, gain * strength);
+        // the first is the one a room is lived by, the last ones fill the wall: an octave under each
+        if (voice === "piano") play(ctx, side, noise, voice, t, note - 12, 0.6, gain * strength * 0.55);
+        break;
+      }
       case "taps":
         if (i % 2) hiss(ctx, out, noise, t, 0.07, 0.09, "bandpass", 1100, 700, 1.6);
         else play(ctx, out, noise, "marimba", t, s.key + (hours.notes[i] ?? 0), 0.3, gain);
@@ -469,7 +663,7 @@ function compose(ctx: Ctx, id: keyof typeof STYLE_SCORES) {
 
   // The opening: the home chord, held back, its notes picked out one by one.
   pad(ctx, bus, 0.1, MIDNIGHT - 0.2, home.slice(0, 3), padGain * 0.9, [bright * 0.3, bright * 0.7]);
-  for (let i = 0; 0.5 + i * beat < MIDNIGHT - 1; i++) play(ctx, bus, noise, s.lead, 0.5 + i * beat, home[i % home.length]! + 12, beat * 0.6, 0.035);
+  for (let i = 0; 0.5 + i * beat < (s.hush ?? MIDNIGHT - 1); i++) play(ctx, bus, noise, s.lead, 0.5 + i * beat, home[i % home.length]! + 12, beat * 0.6, 0.035);
   hourly(ctx, bus, noise, s);
 
   scenery(ctx, bus, noise, id, s.key);

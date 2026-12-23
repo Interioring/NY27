@@ -5,8 +5,11 @@ import {
   FILMS,
   FILM_GROUP_NAMES,
   FILM_STYLES,
+  NUMBERS_LOOK,
+  NUMBERS_STYLE,
   PERSONAL_LOOK,
   PERSONAL_STYLE,
+  RETIRED_FILMS,
   filmEntry,
   filmScene,
   filmStyleLine,
@@ -14,8 +17,11 @@ import {
   filmStyleOf,
   isFilmStyleId,
   isFilmStyleLook,
+  isOfferedFilm,
   isRoomId,
   keptLook,
+  offeredFilm,
+  studioFilm,
 } from "../shared/filmStyles.ts";
 import { MIDNIGHT_LOOK, isMidnightLook, validateGreetingInput } from "../shared/greeting.ts";
 import { CHAMP, FILM_STYLE_SCENES, GOLD, LOGO_IN, PALE, fireworksFrom } from "../src/midnight/styles.ts";
@@ -24,11 +30,11 @@ import { drawAmbience, isNightLook, nightLook, nightStyleOf } from "../src/midni
 import { DURATION, MIDNIGHT, T } from "../src/midnight/timeline.ts";
 import { STYLE_SCORES } from "../src/midnight/styleScores.ts";
 
-/** Every film a greeting can carry: the ten rooms and the ten celebrations. */
+/** Every film a greeting can carry: the twenty rooms and the ten celebrations, offered or retired. */
 const ALL = [...FILM_STYLES, ...EARLIER_STYLES];
 
 describe("the business film styles", () => {
-  it("are the ten rooms the user approved, in order, the travertine threshold first chosen", () => {
+  it("are the ten rooms the user approved, the six project films, Interioring's own three and the numbers film last, the travertine threshold first chosen", () => {
     expect(FILM_STYLES.map((s) => s.name)).toEqual([
       "Drawing Set",
       "Travertine Threshold",
@@ -40,14 +46,48 @@ describe("the business film styles", () => {
       "Candlelit Table",
       "Fluted Reveal",
       "Twelve Steps",
+      "Concept Sketch",
+      "Floor Plan",
+      "Colour of the Year",
+      "The Model",
+      "Lit Shelf",
+      "Before & After",
+      "2027 mm",
+      "Modular Kitchen",
+      "Handover Day",
+      "The Full House",
     ]);
     expect(DEFAULT_FILM_STYLE).toBe("threshold");
   });
 
-  it("are offered with the ten celebrations after them: twenty films, every one the pickers step through", () => {
-    expect(FILMS).toHaveLength(20);
-    expect(FILMS.slice(0, 10).map((f) => f.id)).toEqual(FILM_STYLES.map((s) => s.id));
-    expect(FILMS.slice(10).map((f) => f.id)).toEqual(EARLIER_STYLES.map((s) => s.id));
+  it("are offered as twenty-three films: the six project films in the places of the six they replaced, and Interioring's own three at the end", () => {
+    // the user's choice, 21 Dec 2026: "5,8,11,16,19,20 in place of these films implement the new 6 films"
+    expect(FILMS.map((f) => f.name)).toEqual([
+      "Drawing Set",
+      "Travertine Threshold",
+      "Pendant Hour",
+      "Lime Plaster",
+      "Concept Sketch",
+      "Courtyard Light",
+      "Material Board",
+      "Floor Plan",
+      "Fluted Reveal",
+      "Twelve Steps",
+      "Colour of the Year",
+      "Champagne Toast",
+      "Golden Doors",
+      "City Windows",
+      "Sky Lanterns",
+      "The Model",
+      "Firework Crown",
+      "Calendar Flip",
+      "Lit Shelf",
+      "Before & After",
+      // the user's request, 23 Dec 2026: three films of our own, added after the twenty
+      "2027 mm",
+      "Modular Kitchen",
+      "Handover Day",
+    ]);
     expect(EARLIER_STYLES.map((s) => s.name)).toEqual([
       "Midnight Mandala",
       "Champagne Toast",
@@ -60,8 +100,8 @@ describe("the business film styles", () => {
       "Gift Unwrap",
       "Moon Arch",
     ]);
-    expect(new Set(FILMS.map((f) => f.id)).size).toBe(20);
-    expect(new Set(FILMS.map((f) => f.name)).size).toBe(20);
+    expect(new Set(FILMS.map((f) => f.id)).size).toBe(23);
+    expect(new Set(FILMS.map((f) => f.name)).size).toBe(23);
     for (const f of FILMS) {
       expect(isFilmStyleId(f.id), f.id).toBe(true);
       expect(f.group, f.id).toBe(isRoomId(f.id) ? "rooms" : "celebrations");
@@ -71,8 +111,39 @@ describe("the business film styles", () => {
     expect(filmEntry("bogus" as never).id).toBe("mandala");
   });
 
+  it("retire the six they replaced: still playable, no longer offered, and a draft in one opens on the film in its place", () => {
+    const before: string[] = [...FILM_STYLES.slice(0, 10), ...EARLIER_STYLES].map((s) => s.id);
+    expect(Object.keys(RETIRED_FILMS).sort()).toEqual(["gift", "inlay", "mandala", "moon", "stars", "table"]);
+    for (const [old, now] of Object.entries(RETIRED_FILMS)) {
+      // the new film stands where the old one stood
+      expect(FILMS.findIndex((f) => f.id === now), old).toBe(before.indexOf(old));
+      expect(isOfferedFilm(old), old).toBe(false);
+      expect(isOfferedFilm(now), now).toBe(true);
+      expect(offeredFilm(old, "drawing"), old).toBe(now);
+      // a greeting made in it keeps its film and its words
+      expect(isFilmStyleId(old), old).toBe(true);
+      expect(keptLook(filmStyleLook(old as never)), old).toBe(filmStyleLook(old as never));
+      expect(filmEntry(old as never).id, old).toBe(old);
+    }
+    for (const f of FILMS) expect(offeredFilm(f.id, "drawing"), f.id).toBe(f.id);
+    for (const id of ["bogus", "", null, undefined, 7]) expect(offeredFilm(id, "threshold"), String(id)).toBe("threshold");
+    // an old greeting in the mandala (the bulk sender's) is edited in Colour of the Year, the 11th film
+    expect(offeredFilm(filmStyleOf(MIDNIGHT_LOOK), PERSONAL_STYLE)).toBe("fandeck");
+  });
+
+  it("offer the film of a studio's own numbers apart from the others, and only in the business studio (22 Dec 2026)", () => {
+    expect(NUMBERS_LOOK).toBe(filmStyleLook(NUMBERS_STYLE));
+    expect(keptLook(NUMBERS_LOOK)).toBe(NUMBERS_LOOK);
+    expect(FILMS.some((f) => f.id === NUMBERS_STYLE)).toBe(false);
+    // the personal maker never opens on it; the studio does
+    expect(offeredFilm(NUMBERS_STYLE, PERSONAL_STYLE)).toBe(PERSONAL_STYLE);
+    expect(studioFilm(NUMBERS_STYLE, DEFAULT_FILM_STYLE)).toBe(NUMBERS_STYLE);
+    expect(studioFilm("moon", DEFAULT_FILM_STYLE)).toBe("reveal");
+    expect(studioFilm("bogus", DEFAULT_FILM_STYLE)).toBe(DEFAULT_FILM_STYLE);
+  });
+
   it("each carry a caption and a scene that need no logo, so the maker can use them as they are", () => {
-    for (const f of FILMS) {
+    for (const f of ALL) {
       expect(f.line.length, f.id).toBeGreaterThan(10);
       expect(f.line.length, f.id).toBeLessThanOrEqual(60);
       expect(f.line, f.id).not.toMatch(/logo/i);
@@ -176,7 +247,7 @@ describe("the maker's films (the user's requests, 15 Dec 2026: the Drawing Set t
     expect(r.ok && r.value.look).toBe(PERSONAL_LOOK);
   });
 
-  it("keep any of the twenty films a greeting was made in, and everything else falls back to the mandala", () => {
+  it("keep any film a greeting was made in, offered or retired, and everything else falls back to the mandala", () => {
     for (const { id } of ALL) {
       expect(keptLook(filmStyleLook(id)), id).toBe(filmStyleLook(id));
       expect(isFilmStyleLook(keptLook(filmStyleLook(id))), id).toBe(true);
@@ -286,10 +357,10 @@ describe("the film styles' palettes", () => {
     }
   });
 
-  it("keep the words readable on the lower sky, where they sit", () => {
+  it("keep the words readable on the lower sky, where they sit (on a paper film, on its paper)", () => {
     for (const s of ALL) {
       const p = FILM_PALETTES[s.id];
-      for (const bg of p.sky.slice(1)) {
+      for (const bg of p.ground ? [p.ground] : p.sky.slice(1)) {
         for (const fg of [p.ink, p.inkDim, p.name]) expect(contrast(fg, bg), `${s.id} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     }

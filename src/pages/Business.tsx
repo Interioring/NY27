@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Download, ImagePlus, Music2, PencilLine, RefreshCw, RotateCcw, Trash2, Upload, VolumeX } from "lucide-react";
-import { LIMITS, WISH_STYLES, cleanText, greetingPath, type Greeting, type WishStyle } from "../../shared/greeting.ts";
-import { AUDIENCES, BUSINESS_LIMITS, validateLeadInput, type LeadField } from "../../shared/business.ts";
-import { BUSINESS_WISHES } from "../../shared/businessWishes.ts";
-import { DEFAULT_FILM_STYLE, FILMS, FILM_GROUP_NAMES, filmStyleLine, filmStyleLook, isFilmStyleId } from "../../shared/filmStyles.ts";
-import { MusicPlayer } from "../audio/player.ts";
+import { Check, Download, ImagePlus, Eraser, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
+import { LIMITS, WISH_STYLES, cleanText, greetingPath, type Greeting } from "../../shared/greeting.ts";
+import { AUDIENCES, AUDIENCE_WISHES, BUSINESS_LIMITS, validateLeadInput, type LeadField } from "../../shared/business.ts";
+import { WISH_GROUPS, groupOfWish, wishGroup, type WishGroupId } from "../../shared/businessWishes.ts";
+import { DEFAULT_FILM_STYLE, FILMS, FILM_GROUP_NAMES, NUMBERS_STYLE, filmEntry, filmStyleLine, filmStyleLook, studioFilm, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { MILESTONE_LIMITS, SAMPLE_MILESTONES, validateMilestones } from "../../shared/milestones.ts";
 import { FilmPreview } from "../components/FilmPreview.tsx";
 import { StyleArrow } from "../components/FilmPicker.tsx";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
@@ -17,54 +17,53 @@ import {
   TEAM_DRAFT_KEY,
   TEAM_KEY_KEY,
   blankBusinessDraft,
+  draftMilestones,
+  isNumbersFilm,
   loadLead,
+  numberRows,
   saveLead,
   type BusinessDraft,
 } from "../lib/business.ts";
 import { prefersReducedMotion } from "../lib/fonts.ts";
 import { LOGO_ACCEPT, LogoError, prepareLogo } from "../lib/logoFile.ts";
 import { rememberMine } from "../lib/mine.ts";
-import { href, navigate } from "../lib/router.ts";
+import { href, navigate, slipHomeUnder } from "../lib/router.ts";
 import { midnightFilm } from "../midnight/film.ts";
 import { nightLook } from "../midnight/ambience.ts";
-import { ShareStep } from "./BusinessShare.tsx";
+import { ShareStep, type RecapPart } from "./BusinessShare.tsx";
+import { BackButton, GoButton } from "../components/StudioButtons.tsx";
+import { pageTheme } from "../lib/pageTheme.ts";
+import { usePageChrome } from "../lib/usePageChrome.ts";
+import { DraftField, fieldInput } from "../components/DraftField.tsx";
+import { HouseNumbers, type NumbersError } from "../components/HouseNumbers.tsx";
 
-/** Who the studio's wishes are for: the four wish styles, under the names a studio knows its people by. */
-const SHORT_STYLE: Record<WishStyle, string> = {
-  warm: "Homeowners",
-  family: "Architects & partners",
-  cheerful: "Site & craft",
-  playful: "Studio team",
-};
-const STUDIO_WISHES: readonly WishStyle[] = ["warm", "family", "cheerful", "playful"];
+/** A field's own text inside its drafting frame. */
 
-const field = "w-full bg-transparent text-[1.2rem] font-medium leading-tight text-starlight placeholder:text-ink-faint focus:outline-none";
-
-/** The style picker's film box; the night behind the page is drawn round a box this size on every step. */
-const PICK_BOX = "w-[min(13.5rem,calc(100vw-10.75rem))] sm:w-[15rem]";
 /**
  * The film step's preview: as large as fits with the style's words and its gold button on one
  * screen (shorter screens get a smaller film); beside the words on a computer.
  */
 const FILM_BOX =
-  "w-[max(8rem,min(13.5rem,calc(100vw-10.75rem),calc((100dvh-29.5rem)*9/16)))] sm:w-[max(7rem,min(15rem,calc((100dvh-31rem)*9/16)))] lg:w-[max(9rem,min(15rem,calc((100dvh-11rem)*9/16)))]";
-/** The preview step's film: as large as the phone allows with the heading above and the buttons below. */
-const BIG_BOX = "w-[max(10rem,min(18rem,calc(100vw-3rem),calc((100dvh-25rem)*9/16)))]";
-const FILM_FRAME = "relative aspect-[9/16] shrink-0 overflow-hidden bg-night-950 [box-shadow:0_22px_44px_-20px_rgba(3,5,16,0.9)]";
+  "w-[max(8rem,min(13.5rem,calc(100vw-10.75rem),calc((100dvh-32rem)*9/16)))] sm:w-[max(7rem,min(15rem,calc((100dvh-34.5rem)*9/16)))] lg:w-[max(9rem,min(15rem,calc((100dvh-11rem)*9/16)))]";
+/** The live film beside the details on a computer: as tall as the window allows. */
+const LIVE_BOX = "w-[max(11rem,min(17rem,calc((100dvh-9rem)*9/16)))]";
+const FILM_FRAME = "relative aspect-[9/16] shrink-0 overflow-hidden bg-night-950 [box-shadow:0_22px_44px_-20px_color-mix(in_srgb,var(--color-night-950)_60%,black)]";
 
 /**
- * The wizard's screens, in order. Step 2 (the details) has two: the business, then the greeting.
- * Each lives in its own history entry, so the phone's Back button steps back through them.
+ * The wizard's screens, in order: one per step (the user's request, 21 Dec 2026: fewer steps,
+ * and no step that seemed to repeat). Each lives in its own history entry, so the phone's
+ * Back button steps back through them.
  */
-type Screen = "film" | "business" | "greeting" | "preview" | "share";
-const SCREENS: readonly Screen[] = ["film", "business", "greeting", "preview", "share"];
-const STEPS: readonly { n: 1 | 2 | 3 | 4; label: string; screen: Screen }[] = [
+type Screen = "film" | "details" | "share";
+const SCREENS: readonly Screen[] = ["film", "details", "share"];
+/** History entries left by the four-step studio, before 21 Dec 2026. */
+const OLD_SCREENS: Record<string, Screen> = { business: "details", greeting: "details", preview: "details" };
+const STEPS: readonly { n: 1 | 2 | 3; label: string; screen: Screen }[] = [
   { n: 1, label: "Film", screen: "film" },
-  { n: 2, label: "Details", screen: "business" },
-  { n: 3, label: "Preview", screen: "preview" },
-  { n: 4, label: "Share", screen: "share" },
+  { n: 2, label: "Details", screen: "details" },
+  { n: 3, label: "Send", screen: "share" },
 ];
-const STEP_OF: Record<Screen, 1 | 2 | 3 | 4> = { film: 1, business: 2, greeting: 2, preview: 3, share: 4 };
+const STEP_OF: Record<Screen, 1 | 2 | 3> = { film: 1, details: 2, share: 3 };
 
 /** Where the wizard is, in the history entry. The last step keeps its greeting, so Back from /g/:id returns to it. */
 interface WizardEntry {
@@ -74,18 +73,20 @@ interface WizardEntry {
 }
 
 function readEntry(): WizardEntry | null {
-  const s = history.state as Partial<WizardEntry> | null;
-  return s && SCREENS.includes(s.screen as Screen) && typeof s.wi === "number" ? (s as WizardEntry) : null;
+  const s = history.state as (Partial<WizardEntry> & { screen?: string }) | null;
+  if (!s || typeof s.wi !== "number" || typeof s.screen !== "string") return null;
+  const screen = SCREENS.includes(s.screen as Screen) ? (s.screen as Screen) : OLD_SCREENS[s.screen];
+  return screen ? ({ ...s, screen } as WizardEntry) : null;
 }
 
 const LEAD_FIELD_ID: Record<LeadField, string> = { businessName: "lead-name", email: "lead-email", phone: "lead-phone" };
 
 /** What a greeting is made from: going back and on again without changing anything doesn't make a second one. */
 function draftKey(d: BusinessDraft): string {
-  return JSON.stringify([cleanText(d.name, LIMITS.nameMax), d.message, d.style, d.sender, d.seed, d.filmStyle, d.displayName, d.email, d.showEmail, d.logoId ?? ""]);
+  return JSON.stringify([cleanText(d.name, LIMITS.nameMax), d.message, d.style, d.sender, d.seed, d.filmStyle, d.displayName, d.email, d.showEmail, d.logoId ?? "", isNumbersFilm(d) ? [d.numbers, d.numbersNote] : ""]);
 }
 
-function loadDraft(team: boolean, lead: Lead | null, fromLink: string): BusinessDraft {
+function loadDraft(team: boolean, lead: Lead | null, fromLink: string, wantsNumbers: boolean): BusinessDraft {
   const fallback = blankBusinessDraft();
   let d: BusinessDraft | null = null;
   try {
@@ -96,26 +97,48 @@ function loadDraft(team: boolean, lead: Lead | null, fromLink: string): Business
     d = null;
   }
   const draft = d && typeof d.message === "string" && WISH_STYLES.includes(d.style) ? { ...fallback, ...d } : fallback;
-  draft.filmStyle = isFilmStyleId(draft.filmStyle) ? draft.filmStyle : DEFAULT_FILM_STYLE;
-  // The business's name carries over from the gate until it is changed here.
+  // a greeting in a retired film is edited in the film now in its place
+  draft.filmStyle = studioFilm(draft.filmStyle, DEFAULT_FILM_STYLE);
+  if (wantsNumbers) draft.filmStyle = NUMBERS_STYLE;
+  // a draft kept from before the studio had numbers gets its four empty rooms
+  draft.numbers = numberRows(Array.isArray(d?.numbers) ? d.numbers : []);
+  draft.wishGroup = d?.wishGroup ? wishGroup(d.wishGroup).id : groupOfWish(draft.message, draft.style).id;
+  // The business's name carries over from the saved details, or from the link that brought them.
   if (!draft.displayName) draft.displayName = cleanText(lead?.businessName ?? fromLink, BUSINESS_LIMITS.displayNameMax);
   if (!draft.email && lead?.email) draft.email = lead.email;
   if (!draft.senderTouched) draft.sender = cleanText(draft.displayName, LIMITS.senderMax);
   return draft;
 }
 
+/** Is the window wide enough for the details and the live film side by side? */
+function useWide(): boolean {
+  const query = "(min-width: 64rem)";
+  const [wide, setWide] = useState(() => typeof matchMedia !== "undefined" && matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
 type GateErrors = Partial<Record<LeadField, string>>;
 
 /**
- * The business studio (/business), and the team's version of it (/team): a wizard in four steps.
+ * The business studio (/business), and the team's version of it (/team): a wizard in three steps
+ * (the user's request, 21 Dec 2026: fewer steps, simpler to start and to finish).
  *
- * 1. Film: the twenty films (ten rooms, ten celebrations), each playing in the picker, with the page's night dressed for the one shown.
- * 2. Details, in two screens. The business: the lead gate (name, email and phone, kept for the tab's
- *    session so one business can make many greetings), the logo, and the name and email on the film.
- *    Then the greeting: who it's for, the wish, and who it's from.
- * 3. Preview: the greeting as it stands, large, with replay and music. "Save and share" saves the lead,
- *    uploads the logo and makes the greeting (the Worker checks the lead's token, so the gate can't be skipped).
- * 4. Share: the greeting just made, its link, and the same send actions as its own page.
+ * 1. Film: a New Year film (the twenty-three, each playing in the picker, with the page's night dressed for the
+ *    one shown), or the film made of the studio's own numbers (the Full House; the user's request, 22 Dec 2026).
+ * 2. Details, on one screen: the numbers, when the film is made of them; the business (name, email and phone, kept for the tab's session so one
+ *    business can make many greetings; the logo; whether the email shows), then the greeting (who
+ *    it's for, the wish, who signs it). On a computer the film plays beside the form as it is typed.
+ *    "Make my film" saves the details, uploads the logo and makes the greeting (the Worker checks the
+ *    lead's token, so the details can't be skipped).
+ * 3. Send: the film, every way to send it, and its details as a drawing's title block, each part
+ *    a way back to change it.
  *
  * On /team, a team key (the TEAM_KEY secret) opens the page; the team makes greetings on a business's
  * behalf (email and phone optional) and lists and exports the leads.
@@ -124,6 +147,9 @@ export default function Business({ team = false }: { team?: boolean }) {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const refId = params.get("ref") ?? "";
   const linkBusiness = cleanText(params.get("business") ?? "", BUSINESS_LIMITS.leadNameMax);
+  /** "/business?film=numbers": straight to the film made of the studio's own numbers. */
+  const linkNumbers = params.get("film") === "numbers" && !(history.state as { draft?: unknown } | null)?.draft && !readEntry();
+  const wide = useWide();
 
   const [teamKey, setTeamKey] = useState(() => {
     try {
@@ -133,12 +159,16 @@ export default function Business({ team = false }: { team?: boolean }) {
     }
   });
   const [lead, setLead] = useState<Lead | null>(() => loadLead(team));
-  const [draft, setDraft] = useState<BusinessDraft>(() => loadDraft(team, loadLead(team), linkBusiness));
-  /** What "Save and share" is doing: saving the details, uploading the logo, making the greeting. */
+  const [draft, setDraft] = useState<BusinessDraft>(() => loadDraft(team, loadLead(team), linkBusiness, linkNumbers));
+  /** What "Make my film" is doing: saving the details, uploading the logo, making the greeting. */
   const [stage, setStage] = useState<"idle" | "lead" | "logo" | "greeting">("idle");
 
-  // the gate
-  const [gate, setGate] = useState(() => ({ businessName: lead?.businessName ?? linkBusiness, email: lead?.email ?? "", phone: lead?.phone ?? "" }));
+  // The business's contact details, until they are saved for the session.
+  const [gate, setGate] = useState(() => ({
+    businessName: lead?.businessName ?? (draft.displayName || linkBusiness),
+    email: lead?.email ?? draft.email,
+    phone: lead?.phone ?? "",
+  }));
   const [gateErrors, setGateErrors] = useState<GateErrors>({});
 
   // the logo
@@ -153,7 +183,9 @@ export default function Business({ team = false }: { team?: boolean }) {
   const [nameError, setNameError] = useState("");
   const [displayError, setDisplayError] = useState("");
   const [saveError, setSaveError] = useState("");
-  const [wishIndex, setWishIndex] = useState(() => Math.max(0, BUSINESS_WISHES[draft.style].indexOf(draft.message)));
+  const [numbersError, setNumbersError] = useState<NumbersError | null>(null);
+  const group = wishGroup(draft.wishGroup);
+  const [wishIndex, setWishIndex] = useState(() => Math.max(0, group.wishes.indexOf(draft.message)));
 
   const stageRef = useRef<HTMLDivElement>(null);
   // The film step's words, beside the picker on a computer: the night's scene keeps out of them.
@@ -166,39 +198,34 @@ export default function Business({ team = false }: { team?: boolean }) {
 
   // ——— The wizard ———
 
-  /** The greeting made at step 3, shown at step 4 (and kept in its history entry). */
+  /** The greeting made at step 2, shown at step 3 (and kept in its history entry). */
   const [created, setCreated] = useState<Greeting | null>(() => readEntry()?.greeting ?? null);
   const createdKey = useRef<string | null>(null);
   // Back from the greeting page: the greeting shown is the one this draft made, unless the draft has moved on.
   if (createdKey.current === null && created && created.seed === draft.seed && created.recipientName === recipient) createdKey.current = draftKey(draft);
 
-  const okBusiness = (lead !== null || validateLeadInput(gate, { team }).ok) && Boolean(displayName);
-  const okGreeting = Boolean(recipient);
-  /** The screen asked for, or the first one before it that still needs filling in. */
-  const settle = (want: Screen, made: Greeting | null): Screen => {
-    if (want === "share") return made ? "share" : settle("preview", made);
-    if (want === "preview" && !(okBusiness && okGreeting)) return okBusiness ? "greeting" : "business";
-    if (want === "greeting" && !okBusiness) return "business";
-    return want;
-  };
+  /** The screen asked for, or the details when there is no greeting to send yet. */
+  const settle = (want: Screen, made: Greeting | null): Screen => (want === "share" && !made ? "details" : want);
   const [screen, setScreen] = useState<Screen>(() => {
     const entry = readEntry();
-    const nav = history.state as { draft?: unknown; another?: boolean } | null;
-    // Edit from a greeting goes to the details; "Make one for someone else" straight to who it's for.
-    const want: Screen = entry ? entry.screen : nav?.draft ? (nav.another ? "greeting" : "business") : "film";
+    const nav = history.state as { draft?: unknown } | null;
+    // Edit, or "Make one for someone else", from a greeting: straight to the details.
+    const want: Screen = entry ? entry.screen : nav?.draft ? "details" : "film";
     return settle(want, created);
   });
   const step = STEP_OF[screen];
 
   const posRef = useRef(readEntry()?.wi ?? 0);
   const trailRef = useRef<Record<number, Screen>>({});
-  const pendingFocus = useRef<string | null>(repeatRef.current && screen === "greeting" ? "recipient" : null);
+  const pendingFocus = useRef<string | null>(repeatRef.current && screen === "details" ? "recipient" : null);
   const [focusTick, setFocusTick] = useState(0);
   const entryFor = (s: Screen, wi: number, made: Greeting | null) => ({ screen: s, wi, ...(s === "share" && made ? { greeting: made } : {}) });
   const here = () => window.location.pathname + window.location.search;
 
   // This entry now says where the wizard is (and lets go of the draft it brought, which is in the session now).
   useEffect(() => {
+    // Opened straight from a link: Back goes to the maker, not off the site.
+    if (!team) slipHomeUnder();
     trailRef.current[posRef.current] = screen;
     history.replaceState(entryFor(screen, posRef.current, created), "", here());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -284,7 +311,7 @@ export default function Business({ team = false }: { team?: boolean }) {
       clearTimeout(lift);
       clearTimeout(settleSoon);
     };
-  }, [screen]);
+  }, [screen, wide]);
 
   useEffect(() => {
     if (team) return;
@@ -333,14 +360,24 @@ export default function Business({ team = false }: { team?: boolean }) {
     }),
     [recipient, draft.message, draft.seed, draft.sender, draft.showEmail, draft.email, draft.filmStyle, displayName, logoUrl],
   );
-  // The style picker's film: the greeting as it stands, with stand-ins until a name and a business are typed.
+  // The film made of the studio's numbers: until there is one, the preview shows samples and says so.
+  const numbersFilm = isNumbersFilm(draft);
+  usePageChrome(draft.filmStyle);
+  const milestones = useMemo(() => draftMilestones({ numbers: draft.numbers, numbersNote: draft.numbersNote }), [draft.numbers, draft.numbersNote]);
+  const sampled = numbersFilm && !milestones;
+  // The pickers' film: the greeting as it stands, with stand-ins until a name and a business are typed.
   const previewData = useMemo(
     () => ({
       ...sceneData,
       recipientName: sceneData.recipientName || AUDIENCES[0],
-      branding: { businessName: displayName || "Your business", ...(sceneData.branding?.businessEmail ? { businessEmail: sceneData.branding.businessEmail } : {}), ...(logoUrl ? { logoUrl } : {}) },
+      branding: {
+        businessName: displayName || "Your business",
+        ...(sceneData.branding?.businessEmail ? { businessEmail: sceneData.branding.businessEmail } : {}),
+        ...(logoUrl ? { logoUrl } : {}),
+        ...(numbersFilm ? { milestones: milestones ?? SAMPLE_MILESTONES } : {}),
+      },
     }),
-    [sceneData, displayName, logoUrl],
+    [sceneData, displayName, logoUrl, numbersFilm, milestones],
   );
 
   // The page behind the wizard takes on the world of the chosen style (midnight/ambience.ts).
@@ -350,50 +387,80 @@ export default function Business({ team = false }: { team?: boolean }) {
 
   // ——— Step 1: the film style ———
   const styleIndex = Math.max(0, FILMS.findIndex((s) => s.id === draft.filmStyle));
-  const filmStyle = FILMS[styleIndex];
+  const filmStyle = filmEntry(draft.filmStyle);
   const stepStyle = (by: number) => update({ filmStyle: FILMS[(styleIndex + by + FILMS.length) % FILMS.length].id });
+  /** The New Year film last shown, to come back to from the numbers film. */
+  const lastStyle = useRef<FilmStyleId>(numbersFilm ? DEFAULT_FILM_STYLE : draft.filmStyle);
+  if (!numbersFilm) lastStyle.current = draft.filmStyle;
+  const chooseKind = (numbers: boolean) => {
+    setNumbersError(null);
+    update({ filmStyle: numbers ? NUMBERS_STYLE : lastStyle.current });
+  };
+  const [livePlay, setLivePlay] = useState(0);
+
+  // ——— Step 2: the studio's numbers ———
+
+  /** The numbers, when the film is made of them; else the field to fix (with its error shown). */
+  const checkNumbers = (): string | null => {
+    if (!numbersFilm) return null;
+    const check = validateMilestones({ items: draft.numbers, note: draft.numbersNote });
+    if (check.ok) return null;
+    if (check.field === "note") return "numbers-note";
+    const at = { index: check.index ?? 0, field: check.field === "label" ? ("label" as const) : ("value" as const) };
+    setNumbersError({ ...at, message: check.error });
+    return at.field === "label" ? `number-label-${at.index}` : `number-${at.index}`;
+  };
+  /** Leaving a room's number: an empty room is fine, one that can't be read is said now. */
+  const checkRoom = (index: number) => {
+    const check = validateMilestones({ items: [draft.numbers[index]] });
+    if (!check.ok && check.field === "value" && draft.numbers[index]?.value.trim()) setNumbersError({ index, field: "value", message: check.error });
+    else setNumbersError((e) => (e?.index === index && e.field === "value" ? null : e));
+  };
 
   // ——— Step 2: the business ———
 
-  /** The gate's name and email flow into "On the greeting" until those are changed there. */
+  /** Until the details are saved, the business's name and email are also what the film shows. */
   const setGateField = (key: LeadField, value: string) => {
-    const before = gate[key];
     setGate((g) => ({ ...g, [key]: value }));
     setGateErrors((e) => ({ ...e, [key]: undefined }));
     if (key === "businessName") {
-      setDisplayError("");
-      setDraft((d) => {
-        if (d.displayName && d.displayName !== cleanText(before, BUSINESS_LIMITS.displayNameMax)) return d;
-        const displayName = cleanText(value, BUSINESS_LIMITS.displayNameMax);
-        return { ...d, displayName, ...(d.senderTouched ? {} : { sender: cleanText(displayName, LIMITS.senderMax) }) };
-      });
+      const displayName = cleanText(value, BUSINESS_LIMITS.displayNameMax);
+      setDraft((d) => ({ ...d, displayName, ...(d.senderTouched ? {} : { sender: cleanText(displayName, LIMITS.senderMax) }) }));
     }
-    if (key === "email") setDraft((d) => (d.email && d.email !== before.trim() ? d : { ...d, email: value.trim() }));
+    if (key === "email") update({ email: value.trim() });
   };
 
-  type Problem = { screen: Screen; focus: string };
+  /** Once the details are saved, the name on the film can still change. */
+  const setDisplayName = (value: string) => {
+    setDisplayError("");
+    setDraft((d) => ({ ...d, displayName: value, ...(d.senderTouched ? {} : { sender: cleanText(value, LIMITS.senderMax) }) }));
+  };
 
-  /** Step 2's first screen: the business's details and the name on the film. Shows the first error. */
-  const checkBusiness = (): Problem | null => {
+  /** The business's part of the form, else the field to fix (with its error shown). */
+  const checkBusiness = (): string | null => {
     if (!lead) {
       const check = validateLeadInput(gate, { team });
       if (!check.ok) {
         setGateErrors({ [check.field]: check.error });
-        return { screen: "business", focus: LEAD_FIELD_ID[check.field] };
+        return LEAD_FIELD_ID[check.field];
       }
     }
     if (!displayName) {
-      setDisplayError("Add the name to show on the greeting.");
-      return { screen: "business", focus: "display-name" };
+      if (lead) {
+        setDisplayError("Add the name to show on the film.");
+        return "display-name";
+      }
+      setGateErrors({ businessName: "Add your business name." });
+      return "lead-name";
     }
     return null;
   };
 
-  /** Step 2's second screen: who it's for. */
-  const checkGreeting = (): Problem | null => {
+  /** Who it's for. */
+  const checkGreeting = (): string | null => {
     if (!recipient) {
       setNameError("Add who it's for, or pick one of the groups below.");
-      return { screen: "greeting", focus: "recipient" };
+      return "recipient";
     }
     return null;
   };
@@ -404,15 +471,7 @@ export default function Business({ team = false }: { team?: boolean }) {
     el?.focus({ preventScroll: true });
   };
 
-  /** On to the next screen, unless something before it needs fixing: then that field, with its error. */
-  const advance = (next: Screen) => {
-    const problem = next === "greeting" ? checkBusiness() : next === "preview" ? (checkBusiness() ?? checkGreeting()) : null;
-    if (!problem) go(next);
-    else if (problem.screen === screen) focusField(problem.focus);
-    else go(problem.screen, problem.focus);
-  };
-
-  /** The lead for this session: the one already saved, or a new one from step 2; else the field to fix. */
+  /** The lead for this session: the one already saved, or a new one from the details; else the field to fix. */
   const ensureLead = async (): Promise<Lead | { field: LeadField }> => {
     if (lead) return lead;
     const result = validateLeadInput({ ...gate, ...(refId ? { sourceGreetingId: refId } : {}) }, { team });
@@ -441,12 +500,16 @@ export default function Business({ team = false }: { team?: boolean }) {
   const dropLead = () => {
     saveLead(team, null);
     setLead(null);
+    setGate((g) => ({ ...g, businessName: g.businessName || draft.displayName, email: g.email || draft.email }));
   };
 
   const startOver = () => {
-    dropLead();
+    saveLead(team, null);
+    setLead(null);
     setGate({ businessName: "", email: "", phone: "" });
     setDraft((d) => ({ ...blankBusinessDraft(), filmStyle: d.filmStyle }));
+    setNumbersError(null);
+    setWishIndex(0);
     setLogoPreview(null);
     setPendingLogo(null);
     setCreated(null);
@@ -492,92 +555,55 @@ export default function Business({ team = false }: { team?: boolean }) {
     setLogoError("");
   };
 
-  // ——— The wish ———
+  // ——— Who it's for, and the wish ———
 
-  const chooseStyle = (style: WishStyle) => {
-    setWishIndex(0);
-    update({ style, message: BUSINESS_WISHES[style][0], edited: false });
+  const wishesFor = (id: WishGroupId): Partial<BusinessDraft> => {
+    const g = wishGroup(id);
+    return { wishGroup: g.id, style: g.style, message: g.wishes[0], edited: false };
   };
-  const onStyleKey = (e: React.KeyboardEvent, style: WishStyle) => {
+  const chooseGroup = (id: WishGroupId) => {
+    setWishIndex(0);
+    update(wishesFor(id));
+  };
+  const onGroupKey = (e: React.KeyboardEvent, id: WishGroupId) => {
     const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!by) return;
     e.preventDefault();
-    const next = STUDIO_WISHES[(STUDIO_WISHES.indexOf(style) + by + STUDIO_WISHES.length) % STUDIO_WISHES.length];
-    chooseStyle(next);
-    requestAnimationFrame(() => document.getElementById(`bstyle-${next}`)?.focus());
+    const at = WISH_GROUPS.findIndex((g) => g.id === id);
+    const next = WISH_GROUPS[(at + by + WISH_GROUPS.length) % WISH_GROUPS.length].id;
+    chooseGroup(next);
+    requestAnimationFrame(() => document.getElementById(`wgroup-${next}`)?.focus());
   };
   const anotherWish = () => {
-    const wishes = BUSINESS_WISHES[draft.style];
-    const next = (wishIndex + 1) % wishes.length;
+    const next = (wishIndex + 1) % group.wishes.length;
     setWishIndex(next);
-    update({ message: wishes[next], edited: false });
+    update({ message: group.wishes[next], edited: false });
   };
-
-  // ——— Step 3: the preview, with its music ———
-
-  const [previewKey, setPreviewKey] = useState(0);
-  const musicRef = useRef<MusicPlayer | null>(null);
-  const [music, setMusic] = useState<"off" | "loading" | "on">("off");
-  // the score follows the film as it stands (a style without fireworks plays none)
-  const sceneRef = useRef(sceneData);
-  sceneRef.current = sceneData;
-  // Compose the score ahead of time so "Play with music" starts at once; it stops when the preview is left.
-  useEffect(() => {
-    if (screen !== "preview") return;
-    const idle = setTimeout(() => void midnightFilm.renderMusic(sceneRef.current).catch(() => undefined), 1500);
-    return () => {
-      clearTimeout(idle);
-      musicRef.current?.stop();
-      setMusic("off");
-    };
-  }, [screen]);
-  useEffect(
-    () => () => {
-      musicRef.current?.close();
-      musicRef.current = null;
-    },
-    [],
-  );
-
-  const replay = () => {
-    setPreviewKey((k) => k + 1);
-    if (music === "on") void musicRef.current?.play(0);
-  };
-
-  const toggleMusic = async () => {
-    if (music === "on") {
-      musicRef.current?.stop();
-      setMusic("off");
-      return;
-    }
-    if (!musicRef.current) musicRef.current = new MusicPlayer(() => midnightFilm.renderMusic(sceneRef.current));
-    musicRef.current.unlock(); // inside the tap, before any await
-    setMusic("loading");
-    try {
-      await midnightFilm.renderMusic(sceneRef.current);
-      setMusic("on");
-      setPreviewKey((k) => k + 1);
-      void musicRef.current?.play(0);
-    } catch {
-      setMusic("off");
+  /** A ready-made audience; its own wishes come with it, unless the wish has been written by hand. */
+  const pickAudience = (a: (typeof AUDIENCES)[number]) => {
+    setNameError("");
+    if (draft.edited) update({ name: a });
+    else {
+      setWishIndex(0);
+      update({ name: a, ...wishesFor(AUDIENCE_WISHES[a]) });
     }
   };
 
-  // ——— Step 3 → 4: save the details, upload the logo, make the greeting ———
+  // ——— Step 2 → 3: save the details, upload the logo, make the greeting ———
 
   const create = async () => {
     if (stage !== "idle" || logoBusy) return;
-    const problem = checkBusiness() ?? checkGreeting();
+    const problem = checkNumbers() ?? checkBusiness() ?? checkGreeting();
     if (problem) {
-      go(problem.screen, problem.focus);
+      focusField(problem);
       return;
     }
-    // Back from step 4 with nothing changed: the same greeting, not a second one.
+    // Back from step 3 with nothing changed: the same greeting, not a second one.
     if (created && !pendingLogo && createdKey.current === draftKey(draft)) {
       go("share");
       return;
     }
-    const message = cleanText(draft.message, LIMITS.messageMax) || BUSINESS_WISHES[draft.style][0];
+    const message = cleanText(draft.message, LIMITS.messageMax) || group.wishes[0];
     const senderName = cleanText(draft.sender, LIMITS.senderMax);
     const email = draft.email.trim();
     setSaveError("");
@@ -585,7 +611,7 @@ export default function Business({ team = false }: { team?: boolean }) {
       const theLead = await ensureLead();
       if ("field" in theLead) {
         setStage("idle");
-        go("business", LEAD_FIELD_ID[theLead.field]);
+        focusField(LEAD_FIELD_ID[theLead.field]);
         return;
       }
       let logoId = draft.logoId;
@@ -612,6 +638,7 @@ export default function Business({ team = false }: { team?: boolean }) {
           ...(email ? { businessEmail: email } : {}),
           showEmail: draft.showEmail && Boolean(email),
           ...(logoId ? { logoId } : {}),
+          ...(numbersFilm && milestones ? { milestones } : {}),
         },
       });
       if (!team) track("business_created");
@@ -625,21 +652,21 @@ export default function Business({ team = false }: { team?: boolean }) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         // The saved details are gone (another tab started over): the business's fields show again, filled in.
         dropLead();
-        go("business", "lead-name");
         setSaveError("Check your business details, then try again.");
+        requestAnimationFrame(() => focusField("lead-name"));
         return;
       }
       if (err instanceof ApiError && /logo/i.test(err.message)) {
         removeLogo();
         setLogoError(err.message);
-        go("business", "logo-pick");
+        focusField("logo-pick");
         return;
       }
-      setSaveError(err instanceof Error ? err.message : "We couldn't make the greeting. Please try again.");
+      setSaveError(err instanceof Error ? err.message : "We couldn't make the film. Please try again.");
     }
   };
 
-  // ——— Step 4 ———
+  // ——— Step 3 ———
 
   const openGreeting = () => {
     if (!created) return;
@@ -652,40 +679,44 @@ export default function Business({ team = false }: { team?: boolean }) {
     repeatRef.current = true;
     update({ name: "", seed: randomSeed() });
     setNameError("");
-    go("greeting", "recipient");
+    go("details", "recipient");
+  };
+
+  /** A part of the title block on step 3: back to where it is changed. */
+  const changePart = (part: RecapPart) => {
+    if (part === "film") go("film");
+    else go("details", part === "recipient" ? "recipient" : part === "wish" ? "wish" : lead ? "display-name" : "lead-name");
   };
 
   /** Enter in a field, or the step's gold button. */
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (screen === "film") go("business");
-    else if (screen === "business") advance("greeting");
-    else if (screen === "greeting") advance("preview");
-    else if (screen === "preview") void create();
+    if (screen === "film") go("details");
+    else if (screen === "details") void create();
   };
 
   if (team && !teamKey) return <TeamKeyGate onKey={setTeamKey} />;
 
-  const msgLeft = LIMITS.messageMax - draft.message.length;
   const showEmailOn = draft.showEmail && Boolean(draft.email.trim());
   const from = cleanText(draft.sender, LIMITS.senderMax);
   // The film signs off with the business's name; a "From" that only repeats it isn't drawn twice.
   const signed = Boolean(from) && from.toLowerCase() !== displayName.trim().toLowerCase();
-  const forms = screen === "business" || screen === "greeting";
+  const busy = stage !== "idle" || logoBusy;
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip bg-night-950">
+    // The page wears the chosen film's colours (pageTheme, as the maker does; the user's request, 21 Dec 2026),
+    // so its fields, chips, words and buttons belong to each film and fade when the film changes.
+    <div className="style-themed relative min-h-dvh overflow-x-clip bg-night-950 text-ink" style={pageTheme(draft.filmStyle)}>
       {/* The night behind the page, dressed for the chosen film style; the films play in their own frames. */}
       <div className={`pointer-events-none absolute inset-0 transition-opacity ${skyDip ? "opacity-30 duration-150" : "opacity-100 duration-500"}`}>
         <SceneCanvas mode="stage" film={midnightFilm} data={skyData} stageRef={stageRef} asideRef={asideRef} stageKey={stageKey} />
       </div>
-      {/* Behind the forms the night steps back, so the fields read clearly. */}
-      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-night-950 transition-opacity duration-500 ${forms ? "opacity-50" : "opacity-0"}`} />
+      {/* Behind the form the night steps back, so the fields read clearly. */}
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-night-950 transition-opacity duration-500 ${screen === "details" ? "opacity-50" : "opacity-0"}`} />
 
       <main
-        className={`relative mx-auto flex w-full max-w-[30rem] flex-col px-6 pt-[max(1rem,env(safe-area-inset-top))] md:max-w-[34rem] ${screen === "film" ? "lg:max-w-[64rem]" : ""} ${screen === "share" || screen === "film" ? "pb-16" : "pb-40 md:pb-16"}`}
+        className={`relative mx-auto flex w-full max-w-[30rem] flex-col px-6 pt-[max(1rem,env(safe-area-inset-top))] md:max-w-[34rem] lg:max-w-[64rem] pb-16`}
       >
-        {/* On a computer the film step is wider; the step list keeps its width, in line with the heading. */}
         <div className="lg:max-w-[31rem]">
           <StepRail step={step} onGo={(s) => go(s)} />
         </div>
@@ -698,539 +729,471 @@ export default function Business({ team = false }: { team?: boolean }) {
               // centred in the window's height below the step list (up to a point on very tall screens).
               <div className="flex flex-col lg:grid lg:min-h-[min(calc(100dvh-6.5rem),44rem)] lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-16">
                 <div className="lg:col-start-1 lg:row-start-2">
-                  <ScreenHead hero eyebrow={team ? "Team · on a business's behalf" : "For businesses · free"} title={team ? "A business's New Year film" : "Your New Year film, with your logo"}>
-                    Pick a style. Every one turns 2026 into 2027, then shows your logo.
+                  <ScreenHead hero title={team ? "A business's New Year film" : "Your New Year film, with your logo"}>
+                    {team ? (
+                      "Pick a style, add the business's details, send."
+                    ) : (
+                      // the step list above already names the steps; a phone keeps its height for the film
+                      <>
+                        Free, in three quick steps<span className="lg:hidden">.</span>
+                        <span className="hidden lg:inline">: pick a style, add your details, send it on WhatsApp.</span>
+                      </>
+                    )}
                   </ScreenHead>
+                  <FilmKinds numbers={numbersFilm} onChoose={chooseKind} />
                 </div>
 
-                {/* Twenty ways for 2026 to turn into 2027 before the logo; Previous and Next play each one. */}
-                <section aria-label="Film style" className="mt-5 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:self-center">
+                {/* Twenty-three ways for 2026 to turn into 2027 before the logo; Previous and Next play each one. The numbers film is one of a kind. */}
+                <section aria-label={numbersFilm ? "The film of your numbers" : "Film style"} className="mt-5 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:self-center">
                   <div ref={stageRef} className="flex items-center justify-center gap-3">
-                    <StyleArrow dir={-1} label={`Previous style: ${FILMS[(styleIndex + FILMS.length - 1) % FILMS.length].name}`} onClick={() => stepStyle(-1)} />
+                    {!numbersFilm && <StyleArrow dir={-1} label={`Previous style: ${FILMS[(styleIndex + FILMS.length - 1) % FILMS.length].name}`} onClick={() => stepStyle(-1)} />}
                     <div className={`${FILM_FRAME} rounded-[1rem] ${FILM_BOX}`}>
-                      <FilmPreview data={previewData} playKey={styleIndex} label={`The ${filmStyle.name} film: ${filmStyleLine(filmStyle.id, previewData.branding.businessName)}`} />
+                      <FilmPreview data={previewData} playKey={numbersFilm ? -1 : styleIndex} label={`The ${filmStyle.name} film: ${filmStyleLine(filmStyle.id, previewData.branding.businessName)}`} />
                       <span aria-hidden="true" className="star-ring pointer-events-none absolute inset-0 rounded-[1rem]" />
                     </div>
-                    <StyleArrow dir={1} label={`Next style: ${FILMS[(styleIndex + 1) % FILMS.length].name}`} onClick={() => stepStyle(1)} />
+                    {!numbersFilm && <StyleArrow dir={1} label={`Next style: ${FILMS[(styleIndex + 1) % FILMS.length].name}`} onClick={() => stepStyle(1)} />}
                   </div>
                 </section>
 
                 {/* The style being shown, and the button that chooses it: one gold action, beside what it acts on. */}
-                <div ref={asideRef} className="mt-3 flex flex-col items-center text-center lg:col-start-1 lg:row-start-3 lg:mt-8 lg:max-w-[31rem] lg:items-start lg:border-t lg:border-starlight/15 lg:pt-7 lg:text-left">
+                <div ref={asideRef} className="mt-3 flex flex-col items-center text-center lg:col-start-1 lg:row-start-3 lg:mt-9 lg:max-w-[31rem] lg:items-start lg:text-left">
                   <div aria-live="polite" className="flex flex-col items-center lg:items-start">
                     <p className="text-[0.85rem] tabular-nums text-ink-faint">
-                      Style {styleIndex + 1} of {FILMS.length} · {FILM_GROUP_NAMES[filmStyle.group]}
+                      {!numbersFilm ? `Style ${styleIndex + 1} of ${FILMS.length} · ${FILM_GROUP_NAMES[filmStyle.group]}` : sampled ? "Playing with sample numbers" : "Playing with your numbers"}
                     </p>
                     <p className="mt-0.5 font-display text-[1.5rem] font-semibold leading-tight text-starlight lg:text-[2rem]">{filmStyle.name}</p>
                     <p className="mt-1 max-w-[34ch] text-[0.95rem] leading-snug text-ink-dim text-pretty lg:max-w-[40ch] lg:text-[1rem]">{filmStyle.line}</p>
                   </div>
                   <div className="mt-4 flex w-full flex-col items-center gap-2 lg:mt-6 lg:w-auto lg:flex-row lg:gap-4">
-                    <Button type="submit" variant="flame" className="w-full max-w-[24rem] lg:w-auto">
-                      Choose this style
-                      <ChevronRight className="size-5" strokeWidth={2} aria-hidden="true" />
-                    </Button>
-                    <p className="text-[0.88rem] text-ink-faint">{team ? "Next: the business's details" : "Next: your business details"}</p>
+                    <GoButton type="submit" className="w-full max-w-[24rem] lg:w-auto">
+                      {numbersFilm ? "Choose this film" : "Choose this style"}
+                    </GoButton>
+                    <p className="text-[0.88rem] text-ink-faint">Next: {numbersFilm ? (team ? "the studio's numbers" : "add your numbers") : team ? "the business's details" : "your details"}</p>
                   </div>
                 </div>
               </div>
             )}
 
-            {screen === "business" && (
-              <>
-                <ScreenHead eyebrow="Your details · 1 of 2" title="Your business">
-                  {team ? "The business's details, its logo, and how its name shows on the film." : "Who the film is from, and how your name shows on it."}
-                </ScreenHead>
+            {screen === "details" && (
+              // A phone: one column, the gold button riding at the foot of the screen.
+              // A computer: the form, and beside it the film playing as it is typed.
+              <div className="lg:grid lg:grid-cols-[minmax(0,34rem)_auto] lg:justify-between lg:gap-x-16">
+                {/* The numbers film's street of houses keeps to the preview's side: its lines ran behind the house the numbers are typed into */}
+                <div ref={numbersFilm ? asideRef : undefined} className="relative min-w-0">
+                  <ScreenHead title={team ? "The details" : "Your details"}>
+                    {numbersFilm
+                      ? team
+                        ? "The studio's numbers, the business, and who the film is for."
+                        : "Your numbers, your business, and who the film is for. About two minutes."
+                      : team
+                        ? "The business, and who the film is for."
+                        : "Your business, and who the film is for. About a minute."}
+                  </ScreenHead>
 
-                <div className="relative mt-8 flex flex-col gap-9">
-                  <StageMark stageRef={stageRef} />
+                  <div className="relative mt-8 flex flex-col gap-11">
+                    {!wide && !numbersFilm && <StageMark stageRef={stageRef} />}
 
-                  {/* The lead gate */}
-                  <section aria-labelledby="sec-business">
-                    <h2 id="sec-business" className="text-[1.08rem] font-semibold text-ink">
-                      {team ? "The business" : "Tell us about your business"}
-                    </h2>
-                    {lead ? (
-                      <div className="swap-in mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                        <p className="flex min-w-0 items-center gap-2 text-[1rem] text-ink">
-                          <Check className="size-4 shrink-0 text-gold" strokeWidth={2.2} aria-hidden="true" />
-                          <span className="min-w-0 truncate">
-                            <span className="font-semibold">{lead.businessName}</span>
-                            {lead.email ? <span className="text-ink-dim"> · {lead.email}</span> : null}
-                          </span>
-                        </p>
-                        <button type="button" onClick={startOver} className="-my-2 py-2 text-[0.9rem] text-ink-dim underline underline-offset-4 hover:text-starlight">
-                          {team ? "Another business" : "Not your business? Start again"}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="mt-2 flex flex-col gap-5">
-                        <p className="text-[0.95rem] leading-snug text-ink-dim">
-                          {team ? "The business's name. Email and phone if you have them." : "So we know who the film is from, and can reach you about it."}
-                        </p>
-                        <GateField
-                          id="lead-name"
-                          label="Business name"
-                          value={gate.businessName}
-                          max={BUSINESS_LIMITS.leadNameMax}
-                          error={gateErrors.businessName}
-                          autoComplete="organization"
-                          placeholder="Apex Studio"
-                          onChange={(v) => setGateField("businessName", v)}
+                    {/* The numbers the film is made of, typed into the house they will stand in */}
+                    {numbersFilm && (
+                      <section aria-labelledby="sec-numbers" className="flex flex-col gap-5">
+                        <SectionHead id="sec-numbers">{team ? "The studio's numbers" : "Your numbers"}</SectionHead>
+                        <HouseNumbers
+                          rows={draft.numbers}
+                          error={numbersError}
+                          onChange={(numbers) => {
+                            update({ numbers });
+                            setNumbersError(null);
+                          }}
+                          onCheck={checkRoom}
                         />
-                        <GateField
-                          id="lead-email"
-                          label={team ? "Email (optional)" : "Email"}
-                          type="email"
-                          inputMode="email"
-                          value={gate.email}
-                          max={BUSINESS_LIMITS.emailMax}
-                          error={gateErrors.email}
-                          autoComplete="email"
-                          placeholder="hello@apexstudio.in"
-                          required={!team}
-                          onChange={(v) => setGateField("email", v)}
-                        />
-                        <GateField
-                          id="lead-phone"
-                          label={team ? "Phone (optional)" : "Phone"}
-                          type="tel"
-                          inputMode="tel"
-                          value={gate.phone}
-                          max={BUSINESS_LIMITS.phoneMax}
-                          error={gateErrors.phone}
-                          autoComplete="tel"
-                          placeholder="+91 98765 43210"
-                          required={!team}
-                          onChange={(v) => setGateField("phone", v)}
-                        />
-                        {!team && (
-                          <p className="text-[0.8rem] leading-snug text-ink-faint">
-                            Interioring keeps these to talk to you about your film and our work. We don't share them.
-                          </p>
-                        )}
-                      </div>
+                        <DraftField id="numbers-note" label="A line about your studio · optional" hint="Set into the ground under the house.">
+                          <input
+                            id="numbers-note"
+                            value={draft.numbersNote}
+                            maxLength={MILESTONE_LIMITS.noteMax}
+                            autoComplete="off"
+                            enterKeyHint="next"
+                            placeholder="e.g. Hyderabad · Since 2014"
+                            onChange={(e) => update({ numbersNote: e.target.value })}
+                            className={fieldInput}
+                          />
+                        </DraftField>
+                      </section>
                     )}
-                  </section>
 
-                  <section aria-labelledby="sec-logo">
-                    <h2 id="sec-logo" className="text-[1.08rem] font-semibold text-ink">
-                      Your logo <span className="font-normal text-ink-faint">(optional)</span>
-                    </h2>
-                    <div
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setDragging(true);
-                      }}
-                      onDragLeave={() => setDragging(false)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setDragging(false);
-                        void pickLogo(e.dataTransfer.files[0]);
-                      }}
-                      className={`mt-3 flex items-center gap-4 rounded-[1.25rem] p-3 transition-[background-color,box-shadow] duration-300 ${
-                        dragging ? "bg-night-700/60 [box-shadow:inset_0_0_0_1.5px_var(--color-gold)]" : "star-ring bg-night-900/40"
-                      }`}
-                    >
-                      <div
-                        className={`grid size-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-full ${
-                          logoUrl ? "bg-[#f6f1e7] [box-shadow:0_0_0_2.5px_var(--color-gold),0_0_18px_-2px_color-mix(in_srgb,var(--color-gold)_55%,transparent)]" : "logo-well"
-                        }`}
-                      >
-                        {logoUrl ? (
-                          <img src={logoUrl} alt="Your logo" className="size-[70%] object-contain" />
-                        ) : (
-                          <ImagePlus className="size-6 text-ink-dim" strokeWidth={1.6} aria-hidden="true" />
-                        )}
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                        <div className="flex flex-wrap gap-x-1">
-                          <button
-                            id="logo-pick"
-                            type="button"
-                            disabled={logoBusy}
-                            onClick={() => fileRef.current?.click()}
-                            className="-mx-1 inline-flex min-h-10 items-center gap-1.5 rounded-full px-1 text-[1rem] font-semibold text-ink underline-offset-4 hover:text-starlight hover:underline disabled:opacity-60"
-                          >
-                            <Upload className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                            {logoBusy ? "Preparing your logo…" : logoUrl ? "Replace logo" : "Choose a file"}
-                          </button>
-                          {logoUrl && !logoBusy && (
-                            <button
-                              type="button"
-                              onClick={removeLogo}
-                              className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-[0.92rem] text-ink-dim underline-offset-4 hover:text-starlight hover:underline"
-                            >
-                              <Trash2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                              Remove
+                    {/* The business */}
+                    <section aria-labelledby="sec-business" className="flex flex-col gap-4">
+                      <SectionHead id="sec-business">{team ? "The business" : "Your business"}</SectionHead>
+
+                      {lead ? (
+                        <>
+                          <div className="swap-in flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[0.92rem]">
+                            <p className="flex min-w-0 items-center gap-2 text-ink-dim">
+                              <Check className="size-4 shrink-0 text-gold" strokeWidth={2.2} aria-hidden="true" />
+                              <span className="min-w-0 truncate">
+                                Saved for this visit{lead.email ? <span> · {lead.email}</span> : null}
+                              </span>
+                            </p>
+                            <button type="button" onClick={startOver} className="-my-2 py-2 text-ink-dim underline underline-offset-4 hover:text-starlight">
+                              {team ? "Another business" : "Not your business? Start again"}
                             </button>
+                          </div>
+                          <DraftField id="display-name" label="Business name on the film" error={displayError}>
+                            <input
+                              id="display-name"
+                              value={draft.displayName}
+                              maxLength={BUSINESS_LIMITS.displayNameMax}
+                              autoComplete="organization"
+                              enterKeyHint="next"
+                              aria-required="true"
+                              aria-invalid={Boolean(displayError)}
+                              aria-describedby={displayError ? "display-name-error" : undefined}
+                              onChange={(e) => setDisplayName(e.target.value)}
+                              className={fieldInput}
+                            />
+                          </DraftField>
+                          <DraftField id="display-email" label="Email · optional">
+                            <input
+                              id="display-email"
+                              type="email"
+                              inputMode="email"
+                              value={draft.email}
+                              maxLength={BUSINESS_LIMITS.emailMax}
+                              autoComplete="email"
+                              enterKeyHint="next"
+                              placeholder="e.g. hello@apexstudio.in"
+                              onChange={(e) => update({ email: e.target.value })}
+                              className={fieldInput}
+                            />
+                          </DraftField>
+                        </>
+                      ) : (
+                        <>
+                          <GateField
+                            id="lead-name"
+                            label="Business name"
+                            value={gate.businessName}
+                            max={BUSINESS_LIMITS.leadNameMax}
+                            error={gateErrors.businessName}
+                            autoComplete="organization"
+                            placeholder="e.g. Apex Studio"
+                            onChange={(v) => setGateField("businessName", v)}
+                          />
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <GateField
+                              id="lead-email"
+                              label={team ? "Email · optional" : "Email"}
+                              type="email"
+                              inputMode="email"
+                              value={gate.email}
+                              max={BUSINESS_LIMITS.emailMax}
+                              error={gateErrors.email}
+                              autoComplete="email"
+                              placeholder="e.g. hello@apexstudio.in"
+                              required={!team}
+                              onChange={(v) => setGateField("email", v)}
+                            />
+                            <GateField
+                              id="lead-phone"
+                              label={team ? "Phone · optional" : "Phone"}
+                              type="tel"
+                              inputMode="tel"
+                              value={gate.phone}
+                              max={BUSINESS_LIMITS.phoneMax}
+                              error={gateErrors.phone}
+                              autoComplete="tel"
+                              placeholder="e.g. +91 98765 43210"
+                              required={!team}
+                              onChange={(v) => setGateField("phone", v)}
+                            />
+                          </div>
+                          {!team && (
+                            <p className="-mt-1 text-[0.82rem] leading-snug text-ink-faint">
+                              Interioring keeps these to talk to you about your film and our work. We don't share them.
+                            </p>
                           )}
-                        </div>
-                        <p className="text-[0.85rem] leading-snug text-ink-faint">
-                          <span className="hidden sm:inline">Or drop it here. </span>PNG, JPG, WebP or SVG, up to 2 MB. A transparent background looks best.
-                        </p>
-                      </div>
-                      <input
-                        ref={fileRef}
-                        type="file"
-                        accept={LOGO_ACCEPT}
-                        className="sr-only"
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        onChange={(e) => void pickLogo(e.target.files?.[0])}
-                      />
-                    </div>
-                    <p role="alert" className={`text-[0.9rem] ${logoError ? "mt-2 text-alert" : ""}`}>
-                      {logoError}
-                    </p>
-                  </section>
+                        </>
+                      )}
 
-                  <section aria-labelledby="sec-brand">
-                    <h2 id="sec-brand" className="text-[1.08rem] font-semibold text-ink">
-                      On the greeting
-                    </h2>
-                    <label htmlFor="display-name" className="mt-3 block text-[0.9rem] text-ink-dim">
-                      Business name
-                    </label>
-                    <div className={`star-edge mt-1 pb-2 ${displayError ? "is-invalid" : ""}`}>
-                      <input
-                        id="display-name"
-                        value={draft.displayName}
-                        maxLength={BUSINESS_LIMITS.displayNameMax}
-                        autoComplete="organization"
-                        aria-required="true"
-                        aria-invalid={Boolean(displayError)}
-                        aria-describedby={displayError ? "display-error" : undefined}
-                        onChange={(e) => {
-                          const displayName = e.target.value;
-                          setDisplayError("");
-                          setDraft((d) => ({ ...d, displayName, ...(d.senderTouched ? {} : { sender: cleanText(displayName, LIMITS.senderMax) }) }));
-                        }}
-                        className={field}
-                      />
-                    </div>
-                    <p id="display-error" role="alert" className={`text-[0.9rem] ${displayError ? "mt-2 text-alert" : ""}`}>
-                      {displayError}
-                    </p>
-
-                    <label htmlFor="display-email" className="mt-5 block text-[0.9rem] text-ink-dim">
-                      Email
-                    </label>
-                    <div className="star-edge mt-1 pb-2">
-                      <input
-                        id="display-email"
-                        type="email"
-                        inputMode="email"
-                        value={draft.email}
-                        maxLength={BUSINESS_LIMITS.emailMax}
-                        autoComplete="email"
-                        placeholder="hello@apexstudio.in"
-                        onChange={(e) => update({ email: e.target.value })}
-                        className={field}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={showEmailOn}
-                      disabled={!draft.email.trim()}
-                      onClick={() => update({ showEmail: !draft.showEmail })}
-                      className="group mt-3 inline-flex min-h-11 items-center gap-3 text-left text-[0.98rem] text-ink disabled:opacity-50"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`relative h-7 w-12 shrink-0 rounded-full transition-[background-color,box-shadow] duration-300 ${
-                          showEmailOn ? "bg-gold" : "star-ring bg-night-900/60"
-                        }`}
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={showEmailOn}
+                        disabled={!draft.email.trim()}
+                        onClick={() => update({ showEmail: !draft.showEmail })}
+                        className="group inline-flex min-h-11 items-center gap-3 self-start text-left text-[0.98rem] text-ink disabled:opacity-50"
                       >
                         <span
-                          className={`absolute top-1 size-5 rounded-full transition-[transform,background-color] duration-300 ease-[var(--ease-spring)] ${
-                            showEmailOn ? "translate-x-6 bg-night-950" : "translate-x-1 bg-ink-dim"
+                          aria-hidden="true"
+                          className={`relative h-7 w-12 shrink-0 rounded-full transition-[background-color,box-shadow] duration-300 ${
+                            showEmailOn ? "bg-gold" : "star-ring bg-night-900/60"
                           }`}
-                        />
-                      </span>
-                      Show email on the greeting
-                    </button>
-                  </section>
-                </div>
-              </>
-            )}
-
-            {screen === "greeting" && (
-              <>
-                <ScreenHead eyebrow="Your details · 2 of 2" title="Your greeting">
-                  Who it's for, the wish, and who it's from.
-                </ScreenHead>
-
-                <div className="relative mt-8 flex flex-col gap-9">
-                  <StageMark stageRef={stageRef} />
-
-                  <section aria-labelledby="sec-for">
-                    <label id="sec-for" htmlFor="recipient" className="text-[1.08rem] font-semibold text-ink">
-                      Who it's for
-                    </label>
-                    <div className={`star-edge mt-2 pb-2 ${nameError ? "is-invalid" : ""}`}>
-                      <input
-                        id="recipient"
-                        aria-required="true"
-                        value={draft.name}
-                        maxLength={LIMITS.nameMax}
-                        autoComplete="off"
-                        autoCapitalize="words"
-                        placeholder="A client's name, or everyone"
-                        aria-invalid={Boolean(nameError)}
-                        aria-describedby={nameError ? "for-error" : undefined}
-                        onChange={(e) => {
-                          update({ name: e.target.value });
-                          if (nameError) setNameError("");
-                        }}
-                        className={`${field} text-[1.35rem]`}
-                      />
-                    </div>
-                    <p id="for-error" role="alert" className={`text-[0.9rem] ${nameError ? "mt-2 text-alert" : ""}`}>
-                      {nameError}
-                    </p>
-                    <p className="mt-3 text-[0.9rem] text-ink-dim">For a Status or a whole list:</p>
-                    <div className="mt-1 flex flex-wrap gap-2 py-2">
-                      {AUDIENCES.map((a) => {
-                        const on = draft.name.trim() === a;
-                        return (
-                          <button
-                            key={a}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => {
-                              update({ name: a });
-                              setNameError("");
-                            }}
-                            className={`min-h-11 shrink-0 rounded-full px-4 text-[0.95rem] font-medium transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] active:scale-95 ${
-                              on ? "bg-starlight text-night-950" : "star-ring text-ink-dim hover:scale-[1.04] hover:text-starlight"
+                        >
+                          <span
+                            className={`absolute top-1 size-5 rounded-full transition-[transform,background-color] duration-300 ease-[var(--ease-spring)] ${
+                              showEmailOn ? "translate-x-6 bg-night-950" : "translate-x-1 bg-ink-dim"
                             }`}
-                          >
-                            {a}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-
-                  <section aria-labelledby="sec-wish">
-                    <label id="sec-wish" htmlFor="wish" className="text-[1.08rem] font-semibold text-ink">
-                      Your wish
-                    </label>
-                    <div role="radiogroup" aria-label="Who the wish is for" className="mt-1.5 flex flex-wrap gap-2 py-2">
-                      {STUDIO_WISHES.map((style) => {
-                        const on = draft.style === style;
-                        return (
-                          <button
-                            key={style}
-                            id={`bstyle-${style}`}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            tabIndex={on ? 0 : -1}
-                            onClick={() => chooseStyle(style)}
-                            onKeyDown={(e) => onStyleKey(e, style)}
-                            className={`min-h-11 shrink-0 rounded-full px-4 text-[0.95rem] font-medium transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] active:scale-95 ${
-                              on
-                                ? "bg-starlight text-night-950 shadow-[0_8px_22px_-12px_rgba(255,216,107,0.7)]"
-                                : "star-ring text-ink-dim hover:scale-[1.05] hover:text-starlight"
-                            }`}
-                          >
-                            {SHORT_STYLE[style]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="star-edge mt-4 pb-2">
-                      <textarea
-                        id="wish"
-                        ref={wishRef}
-                        value={draft.message}
-                        maxLength={LIMITS.messageMax}
-                        rows={1}
-                        placeholder="Write your own wish for 2027"
-                        onChange={(e) => update({ message: e.target.value, edited: true })}
-                        className="block w-full resize-none overflow-hidden bg-transparent text-[1.15rem] leading-[1.5] text-ink placeholder:text-ink-faint focus:outline-none"
-                      />
-                    </div>
-                    <div className="mt-2 flex items-start justify-between gap-3 text-[0.9rem] text-ink-dim">
-                      <span>{draft.message.trim() ? "Edit the wish to make it your own." : "Or pick a group above for one of ours."}</span>
-                      <span className="shrink-0 tabular-nums" aria-live="polite">
-                        {draft.message.length}/{LIMITS.messageMax}
-                        <span className="sr-only">{msgLeft <= 20 ? `, ${msgLeft} left` : ""}</span>
-                      </span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Button onClick={anotherWish}>
-                        <RefreshCw className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                        Another wish
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        onClick={() => {
-                          update({ message: "", edited: true });
-                          wishRef.current?.focus();
-                        }}
-                      >
-                        <PencilLine className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                        Start from blank
-                      </Button>
-                    </div>
-                  </section>
-
-                  <section aria-labelledby="sec-from">
-                    <label id="sec-from" htmlFor="sender" className="text-[1.08rem] font-semibold text-ink">
-                      From
-                    </label>
-                    <div className="star-edge mt-2 pb-2">
-                      <input
-                        id="sender"
-                        value={draft.sender}
-                        maxLength={LIMITS.senderMax}
-                        autoCapitalize="words"
-                        enterKeyHint="next"
-                        placeholder={displayName || "Your business"}
-                        onChange={(e) => update({ sender: e.target.value, senderTouched: true })}
-                        className={field}
-                      />
-                    </div>
-                    <p className="mt-2 text-[0.9rem] text-ink-dim">
-                      {signed
-                        ? `Signed under the wish: “With love, ${from}”.`
-                        : "The greeting ends “Warm New Year wishes from” your business. Add a person or team here to sign the wish too."}
-                    </p>
-                  </section>
-                </div>
-              </>
-            )}
-
-            {screen === "preview" && (
-              <>
-                <ScreenHead eyebrow="Preview" title="Check your film">
-                  This is what {recipient || "they"} will see.
-                </ScreenHead>
-
-                <div ref={stageRef} className="mt-6 flex items-center justify-center">
-                  <div className={`${FILM_FRAME} rounded-[1.1rem] ${BIG_BOX}`}>
-                    <FilmPreview
-                      data={sceneData}
-                      playKey={previewKey}
-                      onLoop={() => {
-                        if (music === "on") void musicRef.current?.play(0);
-                      }}
-                      label={`Your greeting for ${recipient}, in the ${filmStyle.name} style: ${filmStyleLine(filmStyle.id, displayName)} Then the wish "${draft.message}".`}
-                    />
-                    <span aria-hidden="true" className="star-ring pointer-events-none absolute inset-0 rounded-[1.1rem]" />
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <Button variant="quiet" onClick={replay}>
-                    <RotateCcw className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                    Replay
-                  </Button>
-                  <Button onClick={() => void toggleMusic()} disabled={music === "loading"}>
-                    {music === "on" ? (
-                      <VolumeX className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                    ) : (
-                      <Music2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                    )}
-                    {music === "on" ? "Music off" : music === "loading" ? "Tuning…" : "Play with music"}
-                  </Button>
-                </div>
-
-                <dl className="star-ring mt-7 flex flex-col rounded-[1.25rem] bg-night-900/45 px-4">
-                  <SummaryRow term="Film" change="Change the film style" onChange={() => go("film")}>
-                    {filmStyle.name}
-                  </SummaryRow>
-                  <SummaryRow term="From" change="Change your business details" onChange={() => go("business", "display-name")}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      {logoUrl && (
-                        <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-[#f6f1e7]">
-                          <img src={logoUrl} alt="" className="size-[72%] object-contain" />
+                          />
                         </span>
-                      )}
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {displayName}
-                        {showEmailOn && <span className="text-ink-dim"> · {draft.email.trim()}</span>}
-                      </span>
-                    </span>
-                  </SummaryRow>
-                  <SummaryRow term="For" change="Change who it's for" onChange={() => go("greeting", "recipient")}>
-                    {recipient}
-                  </SummaryRow>
-                  <SummaryRow term="Wish" change="Change the wish" onChange={() => go("greeting", "wish")}>
-                    <span className="line-clamp-3">{cleanText(draft.message, LIMITS.messageMax) || BUSINESS_WISHES[draft.style][0]}</span>
-                  </SummaryRow>
-                  {signed && (
-                    <SummaryRow term="Signed" change="Change who signs it" onChange={() => go("greeting", "sender")}>
-                      With love, {from}
-                    </SummaryRow>
-                  )}
-                </dl>
-              </>
+                        Show the email on the film
+                      </button>
+
+                      {/* The logo: a cell of the same drawing, with a drop target on a computer. */}
+                      <div>
+                        <div
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setDragging(true);
+                          }}
+                          onDragLeave={() => setDragging(false)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setDragging(false);
+                            void pickLogo(e.dataTransfer.files[0]);
+                          }}
+                          className={`draft-field cursor-default ${logoError ? "is-invalid" : ""} ${dragging ? "is-over" : ""}`}
+                        >
+                          <span className="draft-label">Logo · optional</span>
+                          <div className="mt-2 flex items-center gap-4 pb-1">
+                            <div
+                              className={`grid size-16 shrink-0 place-items-center overflow-hidden rounded-full ${
+                                logoUrl ? "bg-[#f6f1e7] [box-shadow:0_0_0_2px_var(--color-gold),0_6px_18px_-6px_color-mix(in_srgb,var(--color-gold)_55%,transparent)]" : "logo-well"
+                              }`}
+                            >
+                              {logoUrl ? (
+                                <img src={logoUrl} alt="Your logo" className="size-[70%] object-contain" />
+                              ) : (
+                                <ImagePlus className="size-6 text-ink-dim" strokeWidth={1.6} aria-hidden="true" />
+                              )}
+                            </div>
+                            <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                              <div className="flex flex-wrap gap-x-1">
+                                <button
+                                  id="logo-pick"
+                                  type="button"
+                                  disabled={logoBusy}
+                                  onClick={() => fileRef.current?.click()}
+                                  className="-mx-1 inline-flex min-h-10 items-center gap-1.5 rounded-full px-1 text-[1rem] font-semibold text-starlight underline-offset-4 hover:underline disabled:opacity-60"
+                                >
+                                  <Upload className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                                  {logoBusy ? "Preparing your logo…" : logoUrl ? "Replace logo" : "Add your logo"}
+                                </button>
+                                {logoUrl && !logoBusy && (
+                                  <button
+                                    type="button"
+                                    onClick={removeLogo}
+                                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-[0.92rem] text-ink-dim underline-offset-4 hover:text-starlight hover:underline"
+                                  >
+                                    <Trash2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                              <p className="text-[0.84rem] leading-snug text-ink-faint">
+                                <span className="hidden sm:inline">Or drop it here. </span>PNG, JPG, WebP or SVG, up to 2 MB.
+                              </p>
+                            </div>
+                            <input
+                              ref={fileRef}
+                              type="file"
+                              accept={LOGO_ACCEPT}
+                              className="sr-only"
+                              tabIndex={-1}
+                              aria-hidden="true"
+                              onChange={(e) => void pickLogo(e.target.files?.[0])}
+                            />
+                          </div>
+                        </div>
+                        <p role="alert" className={`text-[0.88rem] ${logoError ? "mt-1.5 text-alert" : ""}`}>
+                          {logoError}
+                        </p>
+                      </div>
+                    </section>
+
+                    {/* The greeting */}
+                    <section aria-labelledby="sec-greeting" className="flex flex-col gap-4">
+                      <SectionHead id="sec-greeting">The greeting</SectionHead>
+
+                      <div>
+                        <DraftField id="recipient" label="Who it's for" error={nameError}>
+                          <input
+                            id="recipient"
+                            aria-required="true"
+                            value={draft.name}
+                            maxLength={LIMITS.nameMax}
+                            autoComplete="off"
+                            autoCapitalize="words"
+                            enterKeyHint="next"
+                            placeholder="A client's name, or pick a group"
+                            aria-invalid={Boolean(nameError)}
+                            aria-describedby={nameError ? "recipient-error" : "audience-hint"}
+                            onChange={(e) => {
+                              update({ name: e.target.value });
+                              if (nameError) setNameError("");
+                            }}
+                            className={`${fieldInput} text-[1.25rem]`}
+                          />
+                        </DraftField>
+                        <p id="audience-hint" className="mt-3 text-[0.88rem] text-ink-dim">
+                          Or send one film to a whole group:
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-2">
+                          {AUDIENCES.map((a) => (
+                            <Chip key={a} on={draft.name.trim() === a} onClick={() => pickAudience(a)}>
+                              {a}
+                            </Chip>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-3">
+                        <p id="wish-groups" className="text-[0.88rem] text-ink-dim">
+                          Ready-made wishes for
+                        </p>
+                        <div role="radiogroup" aria-labelledby="wish-groups" className="mt-1.5 flex flex-wrap gap-2">
+                          {WISH_GROUPS.map((g) => {
+                            const on = group.id === g.id;
+                            return (
+                              <Chip
+                                key={g.id}
+                                id={`wgroup-${g.id}`}
+                                role="radio"
+                                aria-checked={on}
+                                tabIndex={on ? 0 : -1}
+                                on={on}
+                                onClick={() => chooseGroup(g.id)}
+                                onKeyDown={(e) => onGroupKey(e, g.id)}
+                              >
+                                {g.label}
+                              </Chip>
+                            );
+                          })}
+                        </div>
+                        <DraftField
+                          id="wish"
+                          label="Your wish"
+                          className="mt-4"
+                          aside={
+                            <span className="tabular-nums" aria-live="polite">
+                              {draft.message.length}/{LIMITS.messageMax}
+                            </span>
+                          }
+                        >
+                          <textarea
+                            id="wish"
+                            ref={wishRef}
+                            value={draft.message}
+                            maxLength={LIMITS.messageMax}
+                            rows={1}
+                            placeholder="Write your own wish for 2027"
+                            onChange={(e) => update({ message: e.target.value, edited: true })}
+                            className="mt-1 block w-full resize-none overflow-hidden bg-transparent text-[1.08rem] leading-[1.5] text-ink placeholder:text-ink-faint focus:outline-none"
+                          />
+                        </DraftField>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          <Button onClick={anotherWish}>
+                            <RefreshCw className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                            Another wish
+                          </Button>
+                          <Button
+                            variant="quiet"
+                            onClick={() => {
+                              update({ message: "", edited: true });
+                              wishRef.current?.focus();
+                            }}
+                          >
+                            <Eraser className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                            Write my own
+                          </Button>
+                        </div>
+                      </div>
+
+                      <DraftField
+                        id="sender"
+                        label="Signed by · optional"
+                        className="mt-3"
+                        hint={
+                          signed
+                            ? `Shown under the wish: “With love, ${from}”.`
+                            : "The film already ends with your business's name. Add a person or team to sign the wish too."
+                        }
+                      >
+                        <input
+                          id="sender"
+                          value={draft.sender}
+                          maxLength={LIMITS.senderMax}
+                          autoCapitalize="words"
+                          enterKeyHint="done"
+                          placeholder={displayName || "Your business"}
+                          onChange={(e) => update({ sender: e.target.value, senderTouched: true })}
+                          className={fieldInput}
+                        />
+                      </DraftField>
+                    </section>
+                  </div>
+
+                  <StepBar onBack={back} error={saveError}>
+                    <GoButton type="submit" className="min-w-0 flex-1 whitespace-nowrap" disabled={busy} aria-busy={stage !== "idle"} arrow={!busy}>
+                      {stage === "lead"
+                        ? "Saving your details…"
+                        : stage === "logo"
+                          ? "Uploading your logo…"
+                          : stage === "greeting"
+                            ? "Striking midnight…"
+                            : logoBusy
+                              ? "Preparing your logo…"
+                              : saveError
+                                ? "Try again"
+                                : "Make my film"}
+                    </GoButton>
+                  </StepBar>
+                  {!wide && numbersFilm && <StageMark stageRef={stageRef} foot />}
+                </div>
+
+                {/* A computer: the film beside the form, playing the greeting as it is typed. */}
+                {wide && (
+                  <aside aria-label="Live preview" className="sticky top-6 flex flex-col items-center self-start pt-2">
+                    <div ref={stageRef} className={`${FILM_FRAME} rounded-[1rem] ${LIVE_BOX}`}>
+                      <FilmPreview
+                        data={previewData}
+                        playKey={livePlay}
+                        label={`Your greeting for ${previewData.recipientName}, in the ${filmStyle.name} style: ${filmStyleLine(filmStyle.id, previewData.branding.businessName)} Then the wish "${draft.message}".`}
+                      />
+                      <span aria-hidden="true" className="star-ring pointer-events-none absolute inset-0 rounded-[1rem]" />
+                    </div>
+                    <p className="mt-3 text-[0.82rem] uppercase tracking-[0.12em] text-ink-faint">{sampled ? "Live preview · sample numbers" : "Live preview"}</p>
+                    <div className="mt-1 flex items-center gap-1 text-[0.92rem]">
+                      <span className="font-display text-[1.1rem] font-semibold text-starlight">{filmStyle.name}</span>
+                      <button type="button" onClick={() => go("film")} className="ml-2 inline-flex min-h-10 items-center px-1 text-ink-dim underline underline-offset-4 hover:text-starlight">
+                        Change
+                      </button>
+                      <button type="button" onClick={() => setLivePlay((k) => k + 1)} className="inline-flex min-h-10 items-center gap-1.5 px-2 text-ink-dim hover:text-starlight">
+                        <RotateCcw className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                        Replay
+                      </button>
+                    </div>
+                  </aside>
+                )}
+              </div>
             )}
 
             {screen === "share" && created && (
-              <>
-                <ScreenHead eyebrow="Share" title="Your film is ready">
-                  For {created.recipientName}. Send it on WhatsApp, or save it for your Status.
-                </ScreenHead>
-                <ShareStep
-                  key={created.id}
-                  greeting={created}
-                  team={team}
-                  stageRef={stageRef}
-                  previewBox={PICK_BOX}
-                  onBack={back}
-                  onEdit={() => go("business")}
-                  onAnother={another}
-                  onOpen={openGreeting}
-                />
-              </>
+              <ShareStep
+                key={created.id}
+                greeting={created}
+                team={team}
+                stageRef={stageRef}
+                head={
+                  <ScreenHead title="Your film is ready">
+                    For {created.recipientName}. Send it on WhatsApp, or save it for your Status.
+                  </ScreenHead>
+                }
+                onChange={changePart}
+                onAnother={another}
+                onOpen={openGreeting}
+              />
             )}
           </div>
-
-          {/* One gold button per step. On a phone it rides at the foot of the screen; on a computer it follows the form.
-              The film step has its own, under the style being shown. */}
-          {screen !== "share" && screen !== "film" && (
-            <StepBar onBack={back} error={saveError}>
-              <Button
-                type="submit"
-                variant="flame"
-                className="min-w-0 flex-1 whitespace-nowrap px-5"
-                disabled={(screen === "business" && logoBusy) || (screen === "preview" && (stage !== "idle" || logoBusy))}
-                aria-busy={screen === "preview" && stage !== "idle"}
-              >
-                {screen === "business" ? (
-                  logoBusy ? (
-                    "Preparing your logo…"
-                  ) : (
-                    <>
-                      Next: your greeting
-                      <ChevronRight className="size-5" strokeWidth={2} aria-hidden="true" />
-                    </>
-                  )
-                ) : screen === "greeting" ? (
-                  <>
-                    Next: preview
-                    <ChevronRight className="size-5" strokeWidth={2} aria-hidden="true" />
-                  </>
-                ) : stage === "lead" ? (
-                  "Saving your details…"
-                ) : stage === "logo" ? (
-                  "Uploading your logo…"
-                ) : stage === "greeting" ? (
-                  "Striking midnight…"
-                ) : logoBusy ? (
-                  "Preparing your logo…"
-                ) : saveError ? (
-                  "Try again"
-                ) : (
-                  "Save and share"
-                )}
-              </Button>
-            </StepBar>
-          )}
         </form>
 
         {team && <LeadsPanel teamKey={teamKey} onDenied={() => setTeamKey("")} />}
@@ -1250,8 +1213,40 @@ export default function Business({ team = false }: { team?: boolean }) {
   );
 }
 
-/** The four steps. Done steps can be gone back to; the one being worked on is lit champagne. */
-function StepRail({ step, onGo }: { step: 1 | 2 | 3 | 4; onGo: (screen: Screen) => void }) {
+/**
+ * The two kinds of film (the user's request, 22 Dec 2026: "a separate film with their details on
+ * that film"): a New Year film in one of the twenty-three styles, or the film made of the studio's own
+ * numbers. Two halves of one floor, the chosen one lit.
+ */
+function FilmKinds({ numbers, onChoose }: { numbers: boolean; onChoose: (numbers: boolean) => void }) {
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    onChoose(!numbers);
+    requestAnimationFrame(() => document.getElementById(numbers ? "kind-style" : "kind-numbers")?.focus());
+  };
+  return (
+    <div role="radiogroup" aria-label="Kind of film" onKeyDown={onKey} className="film-kinds">
+      {([false, true] as const).map((n) => (
+        <button
+          key={String(n)}
+          id={n ? "kind-numbers" : "kind-style"}
+          type="button"
+          role="radio"
+          aria-checked={numbers === n}
+          tabIndex={numbers === n ? 0 : -1}
+          onClick={() => onChoose(n)}
+          className="film-kind"
+        >
+          {n ? "Your work in numbers" : "New Year films"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The three steps. Done steps can be gone back to; the one being worked on is lit champagne. */
+function StepRail({ step, onGo }: { step: 1 | 2 | 3; onGo: (screen: Screen) => void }) {
   return (
     <nav aria-label="Steps">
       <ol className="flex items-center gap-2">
@@ -1268,13 +1263,13 @@ function StepRail({ step, onGo }: { step: 1 | 2 | 3 | 4; onGo: (screen: Screen) 
                   className="group -m-1.5 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full p-1.5"
                 >
                   <StepNumber n={s.n} />
-                  <span className="sr-only text-[0.85rem] font-medium text-ink-dim transition-colors group-hover:text-starlight min-[400px]:not-sr-only">{s.label}</span>
+                  <span className="text-[0.88rem] font-medium text-ink-dim transition-colors group-hover:text-starlight">{s.label}</span>
                 </button>
               ) : (
                 <span className="inline-flex min-h-8 shrink-0 items-center gap-2">
                   <StepNumber n={s.n} active={current} />
-                  <span className={`text-[0.85rem] font-medium ${current ? "text-ink" : "sr-only text-ink-faint min-[400px]:not-sr-only"}`}>
-                    {current && <span className="sr-only">Step {s.n} of 4: </span>}
+                  <span className={`text-[0.88rem] font-medium ${current ? "text-ink" : "text-ink-faint"}`}>
+                    {current && <span className="sr-only">Step {s.n} of 3: </span>}
                     {s.label}
                   </span>
                 </span>
@@ -1289,78 +1284,86 @@ function StepRail({ step, onGo }: { step: 1 | 2 | 3 | 4; onGo: (screen: Screen) 
 }
 
 /** A screen's heading: it takes focus when the screen opens, so a screen reader starts there. */
-function ScreenHead({ eyebrow, title, hero = false, children }: { eyebrow: string; title: string; hero?: boolean; children?: React.ReactNode }) {
+export function ScreenHead({ title, hero = false, children }: { title: string; hero?: boolean; children?: React.ReactNode }) {
   return (
     <header>
-      <p className="text-[0.82rem] font-semibold uppercase tracking-[0.16em] text-ink-faint">{eyebrow}</p>
       <h1
         id="screen-title"
         tabIndex={-1}
-        className={`mt-2 font-display font-semibold tracking-[-0.02em] text-starlight text-balance focus:outline-none ${
+        className={`font-display font-semibold tracking-[-0.02em] text-starlight text-balance focus:outline-none ${
           hero ? "text-[2rem] leading-[1.03] min-[400px]:text-[2.25rem] sm:text-[3rem] sm:leading-[1]" : "text-[2.15rem] leading-[1.02] sm:text-[2.5rem]"
         }`}
       >
         {title}
       </h1>
-      {children && <p className="mt-3 max-w-[36ch] text-[1.02rem] leading-snug text-ink-dim text-pretty">{children}</p>}
+      {children && <p className="mt-3 max-w-[38ch] text-[1.02rem] leading-snug text-ink-dim text-pretty">{children}</p>}
     </header>
   );
 }
 
-/** Where the night is drawn on the details screens: a box the picker's size, out of sight at the top. */
-function StageMark({ stageRef }: { stageRef: React.RefObject<HTMLDivElement | null> }) {
+/** A part of the form: its name in the lettering face, ruled off like a sheet's section. */
+function SectionHead({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <div ref={stageRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex justify-center">
+    <div className="flex items-center gap-3">
+      <h2 id={id} className="shrink-0 font-display text-[1.45rem] font-semibold leading-none text-starlight">
+        {children}
+      </h2>
+      <span aria-hidden="true" className="h-px flex-1 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--color-starlight)_28%,transparent),transparent)]" />
+    </div>
+  );
+}
+
+/**
+ * Where the night is drawn on the details screen on a phone: a box the picker's size, out of sight
+ * at the top, or at the `foot` of the form, where the numbers film's street runs under the last
+ * buttons instead of through the words.
+ */
+function StageMark({ stageRef, foot = false }: { stageRef: React.RefObject<HTMLDivElement | null>; foot?: boolean }) {
+  return (
+    <div ref={stageRef} aria-hidden="true" className={`pointer-events-none absolute inset-x-0 flex justify-center ${foot ? "-bottom-6" : "top-0"}`}>
       <div className={`aspect-[9/16] ${FILM_BOX}`} />
     </div>
   );
 }
 
-/** Back, and the step's gold button: at the foot of the screen on a phone, after the form on a computer. */
+/**
+ * Back, and the step's gold button, at the end of the form on a phone and a computer alike. A bar
+ * pinned to the foot of a phone screen covered the last field, and a solid strip there cut across
+ * the film's colours (the user's reports, 21 Dec 2026), so it simply follows the last field.
+ */
 function StepBar({ onBack, error, children }: { onBack?: () => void; error?: string; children: React.ReactNode }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_top,rgba(8,12,28,0.97)_42%,rgba(8,12,28,0))] px-6 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] md:static md:mt-10 md:bg-none md:p-0">
-      <div className="pointer-events-auto mx-auto flex w-full max-w-[30rem] flex-col gap-2 md:max-w-none">
-        {error && (
-          <p role="alert" className="text-center text-[0.92rem] text-alert">
-            {error}
-          </p>
-        )}
-        <div className="flex items-center gap-2.5">
-          {onBack && (
-            <Button onClick={onBack} className="min-h-14 shrink-0 px-4">
-              <ChevronLeft className="size-[1.1rem]" strokeWidth={1.8} aria-hidden="true" />
-              Back
-            </Button>
-          )}
-          {children}
-        </div>
+    <div className="mt-10 flex flex-col gap-2.5 md:mt-12">
+      {error && (
+        <p role="alert" className="text-center text-[0.92rem] text-alert">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center gap-2.5">
+        {onBack && <BackButton onClick={onBack} />}
+        {children}
       </div>
     </div>
   );
 }
 
-/** A line of the preview's summary, with the way back to change it. */
-function SummaryRow({ term, change, onChange, children }: { term: string; change: string; onChange: () => void; children: React.ReactNode }) {
+/** A choice in a row of them: a ring, filled starlight when chosen. */
+function Chip({ on, className = "", children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { on: boolean }) {
   return (
-    <div className="flex items-start gap-3 border-b border-starlight/10 py-3 last:border-b-0">
-      <dt className="w-14 shrink-0 pt-0.5 text-[0.85rem] text-ink-faint">{term}</dt>
-      <dd className="flex min-w-0 flex-1 items-start justify-between gap-3 text-[0.98rem] leading-snug text-ink">
-        <span className="min-w-0">{children}</span>
-        <button
-          type="button"
-          onClick={onChange}
-          aria-label={change}
-          className="-my-2.5 inline-flex min-h-11 shrink-0 items-center text-[0.88rem] text-ink-dim underline underline-offset-4 hover:text-starlight"
-        >
-          Change
-        </button>
-      </dd>
-    </div>
+    <button
+      type="button"
+      aria-pressed={rest.role ? undefined : on}
+      className={`min-h-10 shrink-0 rounded-full px-3.5 text-[0.92rem] font-medium transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] active:scale-95 ${
+        on ? "bg-starlight text-night-950 shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--color-gold)_70%,transparent)]" : "star-ring text-ink-dim hover:scale-[1.04] hover:text-starlight"
+      } ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
   );
 }
 
-/** Previous / Next in the film-style picker: a starlight ring with a chevron. */
+/** One of the business's contact details. */
 function GateField(props: {
   id: string;
   label: string;
@@ -1372,38 +1375,27 @@ function GateField(props: {
   autoComplete?: string;
   placeholder?: string;
   required?: boolean;
-  enterKeyHint?: React.InputHTMLAttributes<HTMLInputElement>["enterKeyHint"];
-  inputRef?: React.RefObject<HTMLInputElement | null>;
   onChange: (value: string) => void;
 }) {
   const { id, label, value, max, error, required = true } = props;
   return (
-    <div>
-      <label htmlFor={id} className="block text-[0.9rem] text-ink-dim">
-        {label}
-      </label>
-      <div className={`star-edge mt-1 pb-2 ${error ? "is-invalid" : ""}`}>
-        <input
-          id={id}
-          ref={props.inputRef}
-          type={props.type ?? "text"}
-          inputMode={props.inputMode}
-          value={value}
-          maxLength={max}
-          autoComplete={props.autoComplete}
-          placeholder={props.placeholder}
-          enterKeyHint={props.enterKeyHint ?? "next"}
-          aria-required={required}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : undefined}
-          onChange={(e) => props.onChange(e.target.value)}
-          className={field}
-        />
-      </div>
-      <p id={`${id}-error`} role="alert" className={`text-[0.9rem] ${error ? "mt-2 text-alert" : ""}`}>
-        {error}
-      </p>
-    </div>
+    <DraftField id={id} label={label} error={error}>
+      <input
+        id={id}
+        type={props.type ?? "text"}
+        inputMode={props.inputMode}
+        value={value}
+        maxLength={max}
+        autoComplete={props.autoComplete}
+        placeholder={props.placeholder}
+        enterKeyHint="next"
+        aria-required={required}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(e) => props.onChange(e.target.value)}
+        className={fieldInput}
+      />
+    </DraftField>
   );
 }
 
@@ -1442,10 +1434,7 @@ function TeamKeyGate({ onKey }: { onKey: (key: string) => void }) {
       <form onSubmit={open} noValidate className="rise-in flex flex-col gap-4">
         <h1 className="font-display text-[2.2rem] font-semibold leading-none text-starlight">Team</h1>
         <p className="text-[0.98rem] text-ink-dim">Business greetings and leads. Enter the team key to open.</p>
-        <label htmlFor="team-key" className="sr-only">
-          Team key
-        </label>
-        <div className={`star-edge pb-2 ${err ? "is-invalid" : ""}`}>
+        <DraftField id="team-key" label="Team key" error={err}>
           <input
             id="team-key"
             type="password"
@@ -1454,13 +1443,9 @@ function TeamKeyGate({ onKey }: { onKey: (key: string) => void }) {
             onChange={(e) => setKey(e.target.value)}
             aria-invalid={Boolean(err)}
             aria-describedby="team-key-error"
-            className={field}
-            placeholder="Team key"
+            className={fieldInput}
           />
-        </div>
-        <p id="team-key-error" role="alert" className={err ? "text-[0.9rem] text-alert" : ""}>
-          {err}
-        </p>
+        </DraftField>
         <Button type="submit" variant="flame" disabled={busy} aria-busy={busy}>
           {busy ? "Checking…" : "Open"}
         </Button>

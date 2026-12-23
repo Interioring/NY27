@@ -1,12 +1,13 @@
-import { ClipboardCopy } from "lucide-react";
 import { Button } from "./ui.tsx";
+import { CopyButton } from "./ShareParts.tsx";
 
 /**
  * The words to post with the video, shown on the page with a Copy button (the user's
  * request, 8 Nov 2026). Two lines in the action stack; tapping them opens the whole
- * message in the actions' place, the same way the feedback form does.
+ * message in the actions' place, the same way the feedback form does. Copy says
+ * "Copied" in place when it has (21 Dec 2026).
  */
-export function PostMessageCard({ text, onCopy, onOpen }: { text: string; onCopy: () => void; onOpen: () => void }) {
+export function PostMessageCard({ text, onCopy, onOpen }: { text: string; onCopy: () => Promise<boolean>; onOpen: () => void }) {
   return (
     <div className="star-ring flex items-center gap-2 rounded-2xl bg-night-900/45 py-1.5 pl-3.5 pr-1.5">
       <button
@@ -17,19 +18,12 @@ export function PostMessageCard({ text, onCopy, onOpen }: { text: string; onCopy
       >
         <span className="line-clamp-2 whitespace-pre-line text-[0.88rem] leading-snug text-ink-dim">{text}</span>
       </button>
-      <button
-        type="button"
-        onClick={onCopy}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.92rem] font-semibold text-starlight transition-colors hover:bg-night-700/70"
-      >
-        <ClipboardCopy className="size-4" strokeWidth={1.8} aria-hidden="true" />
-        Copy
-      </button>
+      <CopyButton onCopy={onCopy} />
     </div>
   );
 }
 
-export function PostMessageView({ text, onCopy, onClose }: { text: string; onCopy: () => void; onClose: () => void }) {
+export function PostMessageView({ text, onCopy, onClose }: { text: string; onCopy: () => Promise<boolean>; onClose: () => void }) {
   return (
     <div className="flex flex-col gap-3" role="region" aria-labelledby="post-message-title">
       <h2 id="post-message-title" className="font-display text-[1.35rem] font-bold leading-tight text-starlight">
@@ -42,10 +36,7 @@ export function PostMessageView({ text, onCopy, onClose }: { text: string; onCop
         <Button variant="quiet" onClick={onClose}>
           Done
         </Button>
-        <Button variant="flame" className="flex-1" onClick={onCopy} autoFocus>
-          <ClipboardCopy className="size-5" strokeWidth={2} aria-hidden="true" />
-          Copy message
-        </Button>
+        <CopyButton variant="flame" onCopy={onCopy} label="Copy message" done="Message copied" className="flex-1" iconClass="size-5" />
       </div>
     </div>
   );

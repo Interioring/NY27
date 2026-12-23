@@ -6,6 +6,7 @@
 // Greeting creation (index.ts) calls resolveBranding: no valid token, no business greeting.
 import { BUSINESS_LIMITS, logoMime, validateBrandingInput, validateLeadInput } from "../shared/business.ts";
 import { greetingPath } from "../shared/greeting.ts";
+import { validateMilestones, type Milestones } from "../shared/milestones.ts";
 import { keyMatches } from "./analytics.ts";
 import { RETENTION_MS, allowed, error, json, newId, newSecret, readJson, sha256Hex, type RateLimiter } from "./http.ts";
 
@@ -118,6 +119,18 @@ export interface ResolvedBranding {
   businessEmail: string | null;
   showEmail: boolean;
   logoId: string | null;
+  milestones: Milestones | null;
+}
+
+/** The numbers kept on a greeting, checked again on the way out; none when there are none (or they can't be read). */
+export function storedMilestones(json: string | null): Milestones | undefined {
+  if (!json) return undefined;
+  try {
+    const result = validateMilestones(JSON.parse(json));
+    return result.ok ? result.value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -131,7 +144,7 @@ export async function resolveBranding(
 ): Promise<{ ok: true; value: ResolvedBranding } | { ok: false; status: number; error: string }> {
   const result = validateBrandingInput(raw);
   if (!result.ok) return { ok: false, status: 400, error: result.error };
-  const { leadToken, businessName, businessEmail, showEmail, logoId } = result.value;
+  const { leadToken, businessName, businessEmail, showEmail, logoId, milestones } = result.value;
   const lead = await leadForToken(env, leadToken);
   if (!lead) return { ok: false, status: 403, error: "Tell us about your business first." };
   if (logoId) {
@@ -140,7 +153,7 @@ export async function resolveBranding(
       .run();
     if (!updated.meta.changes) return { ok: false, status: 400, error: "That logo has expired. Upload it again." };
   }
-  return { ok: true, value: { leadId: lead.id, businessName, businessEmail: businessEmail ?? null, showEmail, logoId: logoId ?? null } };
+  return { ok: true, value: { leadId: lead.id, businessName, businessEmail: businessEmail ?? null, showEmail, logoId: logoId ?? null, milestones: milestones ?? null } };
 }
 
 interface LeadRow {

@@ -4,6 +4,8 @@
  * exporter don't pull a film's code in with them.
  */
 
+import type { Milestones } from "../../shared/milestones.ts";
+
 export type RenderMode = "play" | "stage";
 
 export interface SceneData {
@@ -24,6 +26,8 @@ export interface SceneBranding {
   businessEmail?: string;
   /** Same-origin (or a blob: URL in the studio), so the canvas is never tainted. */
   logoUrl?: string;
+  /** The studio's own numbers, for the film made of them (the Full House). */
+  milestones?: Milestones;
 }
 
 export interface Rect {

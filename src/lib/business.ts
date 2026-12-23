@@ -5,12 +5,15 @@
  * Kept out of the studio's lazy chunk, so the greeting page can build a draft cheaply.
  */
 import type { WishStyle, Greeting } from "../../shared/greeting.ts";
-import { BUSINESS_WISHES } from "../../shared/businessWishes.ts";
-import { DEFAULT_FILM_STYLE, filmStyleOf, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { DEFAULT_WISH_GROUP, groupOfWish, wishGroup, type WishGroupId } from "../../shared/businessWishes.ts";
+import { DEFAULT_FILM_STYLE, NUMBERS_STYLE, filmStyleOf, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { FIRST_LABELS, MILESTONE_LIMITS, validateMilestones, type Milestone, type Milestones } from "../../shared/milestones.ts";
 import { randomSeed } from "../greeting/random.ts";
 import type { Lead } from "./api.ts";
 
 export const BUSINESS_PATH = "/business";
+/** The studio, opened on the film made of a studio's own numbers. */
+export const NUMBERS_PATH = "/business?film=numbers";
 export const TEAM_PATH = "/team";
 
 const LEAD_KEY = "newyear2027:business-lead";
@@ -35,15 +38,44 @@ export interface BusinessDraft {
   showEmail: boolean;
   logoId?: string;
   logoUrl?: string;
-  /** Which of the twenty films the greeting is set in (shared/filmStyles.ts). */
+  /** Which of the films the greeting is set in (shared/filmStyles.ts). */
   filmStyle: FilmStyleId;
+  /** The studio's wish group (shared/businessWishes.ts); the greeting stores only `style`. */
+  wishGroup?: WishGroupId;
+  /** The studio's own numbers, as typed: always four rows, one to a room of the Full House. */
+  numbers: Milestone[];
+  /** The line about the studio under them. */
+  numbersNote: string;
 }
 
+/** Four rows for the studio's numbers: the ones given, then empty ones counting whatever isn't counted yet. */
+export function numberRows(items: readonly Milestone[] = []): Milestone[] {
+  const rows = items.slice(0, MILESTONE_LIMITS.max).map((i) => ({ ...i }));
+  const spare = FIRST_LABELS.filter((label) => !rows.some((r) => r.label === label));
+  while (rows.length < MILESTONE_LIMITS.max) rows.push({ value: "", label: spare.shift() ?? "" });
+  return rows;
+}
+
+/** The draft's numbers as the film takes them: the rows that are right so far, or nothing yet. */
+export function draftMilestones(draft: Pick<BusinessDraft, "numbers" | "numbersNote">): Milestones | undefined {
+  const items = draft.numbers.flatMap((row) => {
+    const one = validateMilestones({ items: [row] });
+    return one.ok ? one.value.items : [];
+  });
+  if (!items.length) return undefined;
+  const note = draft.numbersNote.trim();
+  return { items, ...(note ? { note } : {}) };
+}
+
+export const isNumbersFilm = (draft: Pick<BusinessDraft, "filmStyle">) => draft.filmStyle === NUMBERS_STYLE;
+
 export function blankBusinessDraft(): BusinessDraft {
+  const group = wishGroup(DEFAULT_WISH_GROUP);
   return {
     name: "",
-    message: BUSINESS_WISHES.warm[0],
-    style: "warm",
+    message: group.wishes[0],
+    style: group.style,
+    wishGroup: group.id,
     seed: randomSeed(),
     edited: false,
     sender: "",
@@ -52,6 +84,8 @@ export function blankBusinessDraft(): BusinessDraft {
     email: "",
     showEmail: false,
     filmStyle: DEFAULT_FILM_STYLE,
+    numbers: numberRows(),
+    numbersNote: "",
   };
 }
 
@@ -64,6 +98,7 @@ export function businessDraftFrom(g: Greeting, mode: "edit" | "another"): Busine
     name: mode === "edit" ? g.recipientName : "",
     message: g.message,
     style: g.style,
+    wishGroup: groupOfWish(g.message, g.style).id,
     seed: mode === "edit" ? g.seed : randomSeed(),
     edited: true,
     sender,
@@ -72,6 +107,8 @@ export function businessDraftFrom(g: Greeting, mode: "edit" | "another"): Busine
     email: b?.businessEmail ?? "",
     showEmail: Boolean(b?.businessEmail),
     filmStyle: filmStyleOf(g.look),
+    numbers: numberRows(b?.milestones?.items),
+    numbersNote: b?.milestones?.note ?? "",
     ...(b?.logoId ? { logoId: b.logoId, logoUrl: b.logoUrl ?? `/api/logos/${b.logoId}` } : {}),
   };
 }

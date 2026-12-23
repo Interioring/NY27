@@ -3,6 +3,8 @@
 // The user asked for these on 7 Dec 2026: businesses that get our outreach greeting (or
 // visit) leave their name, email and phone, then make a New Year film with their logo.
 import { cleanText } from "./greeting.ts";
+import type { WishGroupId } from "./businessWishes.ts";
+import { validateMilestones, type Milestones } from "./milestones.ts";
 
 export const BUSINESS_LIMITS = {
   /** The lead's business name (step 1). */
@@ -17,8 +19,41 @@ export const BUSINESS_LIMITS = {
   logoFileMax: 2 * 1024 * 1024,
 } as const;
 
-/** Broadcast audiences: one link or video for a whole Status or Instagram following. */
-export const AUDIENCES = ["Our Homeowners", "Our Studio Team", "Our Partners & Makers"] as const;
+/**
+ * Broadcast audiences: one link or video for a whole Status, a list or a group. The studio
+ * offers these as ready-made "who it's for" chips (more of them since 21 Dec 2026, the
+ * user's request); each picks the wishes written for it (`AUDIENCE_WISHES`).
+ */
+export const AUDIENCES = [
+  "Our Clients",
+  "Our Homeowners",
+  "Our Architects",
+  "Our Partners",
+  "Our Vendors",
+  "Our Site Teams",
+  "Our Team",
+  "Friends & Family",
+  "Everyone",
+] as const;
+
+/** Which wish group (shared/businessWishes.ts) suits each audience. */
+export const AUDIENCE_WISHES: Record<(typeof AUDIENCES)[number], WishGroupId> = {
+  "Our Clients": "clients",
+  "Our Homeowners": "homeowners",
+  "Our Architects": "architects",
+  "Our Partners": "partners",
+  "Our Vendors": "partners",
+  "Our Site Teams": "site",
+  "Our Team": "team",
+  "Friends & Family": "simple",
+  Everyone: "simple",
+};
+
+/**
+ * Every name that means a group rather than one person, the studio's earlier chips included:
+ * the greeting page doesn't carry one of these over as a business's name.
+ */
+export const BROADCAST_NAMES: readonly string[] = [...AUDIENCES, "Our Studio Team", "Our Partners & Makers"];
 
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[A-Za-z]{2,}$/;
 
@@ -84,6 +119,8 @@ export interface BrandingInput {
   businessEmail?: string;
   showEmail: boolean;
   logoId?: string;
+  /** The studio's numbers, for the film made of them (shared/milestones.ts). */
+  milestones?: Milestones;
 }
 
 /** What anyone opening the greeting sees of its branding. The email only when the business chose to show it. */
@@ -93,6 +130,8 @@ export interface GreetingBranding {
   logoId?: string;
   /** Same-origin, so the canvas (and the MP4 made from it) is never tainted. */
   logoUrl?: string;
+  /** The studio's numbers, on the film made of them. */
+  milestones?: Milestones;
 }
 
 export type BrandingResult = { ok: true; value: BrandingInput } | { ok: false; error: string };
@@ -111,7 +150,12 @@ export function validateBrandingInput(body: unknown): BrandingResult {
   if (email && !isEmail(email)) return { ok: false, error: "That email doesn't look right." };
   const showEmail = b.showEmail === true && Boolean(email);
   const logoId = typeof b.logoId === "string" && /^[A-Za-z0-9]{12}$/.test(b.logoId) ? b.logoId : undefined;
-  return { ok: true, value: { leadToken, businessName, ...(email ? { businessEmail: email } : {}), showEmail, ...(logoId ? { logoId } : {}) } };
+  const numbers = b.milestones === undefined || b.milestones === null ? null : validateMilestones(b.milestones);
+  if (numbers && !numbers.ok) return { ok: false, error: numbers.error };
+  return {
+    ok: true,
+    value: { leadToken, businessName, ...(email ? { businessEmail: email } : {}), showEmail, ...(logoId ? { logoId } : {}), ...(numbers ? { milestones: numbers.value } : {}) },
+  };
 }
 
 /** Is this an image we stored ourselves: a PNG or a WebP, by its first bytes? */

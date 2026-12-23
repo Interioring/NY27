@@ -43,7 +43,7 @@ export interface MakerDraft {
   style: WishStyle;
   seed: number;
   edited: boolean;
-  /** Which of the twenty films the greeting is set in; the Drawing Set to start with (shared/filmStyles.ts). */
+  /** Which of the films the greeting is set in; the Drawing Set to start with (shared/filmStyles.ts). */
   film?: FilmStyleId;
 }
 
@@ -67,7 +67,7 @@ export function makerDraft(g: Greeting, how: "edit" | "another" | "back", keepWi
 }
 
 /**
- * The site's New Year 2027 film. Made at `/` in any of its twenty films, the Drawing Set to
+ * The site's New Year 2027 film. Made at `/` in any of its twenty-three films, the Drawing Set to
  * start with; greetings made before that (and the bulk sender's) are the midnight dial and
  * the fireworks.
  */
@@ -86,7 +86,7 @@ export const midnightKit: OccasionKit = {
   shareMessage,
   draft: (g, how) => makerDraft(g, how, true),
   missing: { title: "The fireworks have faded", body: "Greetings stay up for 45 days, or until someone reports them.", make: "Make a New Year greeting" },
-  ground: "bg-[#080c1c]",
+  ground: "bg-night-950",
 };
 
 /** The kit for a greeting when it is already at hand (the site's own film), else null. */

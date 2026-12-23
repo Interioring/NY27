@@ -1,8 +1,9 @@
 import { ID_PATTERN, greetingPath, isWishStyle, validateGreetingInput, videoFilename, type Greeting } from "../shared/greeting.ts";
 import { parseAgent } from "../shared/agent.ts";
-import { filmScene, filmStyleOf, keptLook } from "../shared/filmStyles.ts";
+import { NUMBERS_LOOK, filmScene, filmStyleOf, keptLook } from "../shared/filmStyles.ts";
+import { milestonesLine } from "../shared/milestones.ts";
 import { authorised, istDay, recordVisit, saveFeedback, stats } from "./analytics.ts";
-import { createLead, listLeads, resolveBranding, serveLogo, teamAuthorised, uploadLogo, type ResolvedBranding } from "./business.ts";
+import { createLead, listLeads, resolveBranding, serveLogo, storedMilestones, teamAuthorised, uploadLogo, type ResolvedBranding } from "./business.ts";
 import { RETENTION_MS, allowed, error, json, newId, readJson, type RateLimiter } from "./http.ts";
 import statsPage from "./stats.html?raw";
 
@@ -60,7 +61,7 @@ const today = () => istDay();
 async function getGreeting(env: Env, id: string): Promise<Greeting | null> {
   if (!ID_PATTERN.test(id)) return null;
   const row = await env.DB.prepare(
-    "SELECT id, recipient_name, sender_name, message, style, seed, created_at, occasion, look, kind, business_name, business_email, show_email, logo_id FROM greetings WHERE id = ? AND reported_at IS NULL AND expires_at > ?",
+    "SELECT id, recipient_name, sender_name, message, style, seed, created_at, occasion, look, kind, business_name, business_email, show_email, logo_id, milestones FROM greetings WHERE id = ? AND reported_at IS NULL AND expires_at > ?",
   )
     .bind(id, Date.now())
     .first<{
@@ -78,9 +79,11 @@ async function getGreeting(env: Env, id: string): Promise<Greeting | null> {
       business_email: string | null;
       show_email: number | null;
       logo_id: string | null;
+      milestones: string | null;
     }>();
   if (!row) return null;
   const business = row.kind === "business" && row.business_name;
+  const milestones = business ? storedMilestones(row.milestones) : undefined;
   return {
     ...(business
       ? {
@@ -88,6 +91,7 @@ async function getGreeting(env: Env, id: string): Promise<Greeting | null> {
             businessName: row.business_name!,
             ...(row.show_email && row.business_email ? { businessEmail: row.business_email } : {}),
             ...(row.logo_id ? { logoId: row.logo_id, logoUrl: `/api/logos/${row.logo_id}` } : {}),
+            ...(milestones ? { milestones } : {}),
           },
         }
       : {}),
@@ -98,7 +102,7 @@ async function getGreeting(env: Env, id: string): Promise<Greeting | null> {
     style: isWishStyle(row.style) ? row.style : "warm",
     seed: row.seed,
     createdAt: row.created_at,
-    // A New Year greeting keeps the film it was made in (any of the twenty), or the midnight film.
+    // A New Year greeting keeps the film it was made in (any of them), or the midnight film.
     ...(row.occasion === "newyear" ? { occasion: "newyear" as const, look: keptLook(row.look) } : {}),
   };
 }
@@ -128,13 +132,18 @@ async function createGreeting(request: Request, env: Env): Promise<Response> {
     occasion = "newyear";
   }
   if (occasion === "newyear") {
-    // The studio and the maker each pick one of the twenty films; anything else (older clients,
+    // The studio and the maker each pick one of the films; anything else (older clients,
     // the bulk sender) gets the midnight film.
     look = keptLook(look);
+    // The film made of a studio's own numbers needs a studio and its numbers; the other films carry none.
+    if (look === NUMBERS_LOOK) {
+      if (!brand) look = keptLook(null);
+      else if (!brand.milestones) return error(400, "Add at least one number for this film.");
+    } else if (brand) brand.milestones = null;
   }
   const id = newId();
   await env.DB.prepare(
-    "INSERT INTO greetings (id, recipient_name, sender_name, message, style, seed, created_at, expires_at, occasion, look, kind, lead_id, business_name, business_email, show_email, logo_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO greetings (id, recipient_name, sender_name, message, style, seed, created_at, expires_at, occasion, look, kind, lead_id, business_name, business_email, show_email, logo_id, milestones) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   )
     .bind(
       id,
@@ -153,6 +162,7 @@ async function createGreeting(request: Request, env: Env): Promise<Response> {
       brand?.businessEmail ?? null,
       brand?.showEmail ? 1 : 0,
       brand?.logoId ?? null,
+      brand?.milestones ? JSON.stringify(brand.milestones) : null,
     )
     .run();
   const greeting: Greeting = {
@@ -171,6 +181,7 @@ async function createGreeting(request: Request, env: Env): Promise<Response> {
             businessName: brand.businessName,
             ...(brand.showEmail && brand.businessEmail ? { businessEmail: brand.businessEmail } : {}),
             ...(brand.logoId ? { logoId: brand.logoId, logoUrl: `/api/logos/${brand.logoId}` } : {}),
+            ...(brand.milestones ? { milestones: brand.milestones } : {}),
           },
         }
       : {}),
@@ -234,7 +245,9 @@ async function greetingPage(request: Request, env: Env, id: string): Promise<Res
       ? `A New Year greeting for ${greeting.recipientName}`
       : `A Diwali greeting for ${greeting.recipientName}`;
   // What the film shows, in the words of its preview: the film's own scene, then the name and the wish.
-  const line = newYear ? `${filmScene(filmStyleOf(greeting.look))}, then your name and a wish.` : "a kolam drawn and diyas lit for you.";
+  // A studio's numbers speak for themselves.
+  const numbers = greeting.branding?.milestones;
+  const line = numbers ? `${milestonesLine(numbers)}.` : newYear ? `${filmScene(filmStyleOf(greeting.look))}, then your name and a wish.` : "a kolam drawn and diyas lit for you.";
   const site = newYear ? "New Year 2027" : "Diwali 2026";
   const description = escapeAttr(
     business

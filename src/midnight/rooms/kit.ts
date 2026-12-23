@@ -5,6 +5,7 @@
  * sets the transform. Pure in time and seeded, never Math.random, so the page and the
  * exported video are the same frames.
  */
+import type { Milestones } from "../../../shared/milestones.ts";
 import type { LogoArt } from "../../greeting/logo.ts";
 import { mulberry32 } from "../../greeting/random.ts";
 import { hexRgb, type FilmPalette } from "../palettes.ts";
@@ -35,12 +36,28 @@ export interface RoomEnv {
   /** The canvas's left and right edges in frame units: walls run off the frame on a wide screen. */
   left: number;
   right: number;
+  /** The canvas's top and bottom edges in frame units (a tall screen shows more above and below the frame). The renderer always gives them. */
+  top?: number;
+  bottom?: number;
+  /**
+   * On the maker the film is kept inside its card's window: a film with a page of its own (the
+   * Concept Sketch's paper) fills the window to its edges. Everywhere else it keeps to its frame,
+   * so the greeting page around it stays the dark sky its buttons are drawn for.
+   */
+  windowed?: boolean;
+  /** A studio's own numbers, for the film made of them (the Full House); the other rooms ignore them. */
+  numbers?: Milestones;
 }
 
 export interface Room {
   /** The night's stars in this room: what share of them show, and how far down the frame. */
   stars: { share: number; to: number };
   draw(env: RoomEnv): void;
+  /**
+   * A film whose first frame paints many textures (Before & After's take half a second) makes
+   * them one per call instead, for the maker's warm-up in idle time: true while it made one.
+   */
+  prepare?(): boolean;
 }
 
 // ——— The clock ———
@@ -100,7 +117,9 @@ export function layer(key: string, w: number, h: number, paint: (c: CanvasRender
   const cv = document.createElement("canvas");
   cv.width = Math.ceil(w * RES);
   cv.height = Math.ceil(h * RES);
-  const c = cv.getContext("2d");
+  // read back once for its grain: kept in memory, a texture's readback doesn't wait on the GPU
+  // (that wait was most of the stall when the maker's deck landed on a room for the first time)
+  const c = cv.getContext("2d", { willReadFrequently: true });
   if (c) {
     // to the canvas's last pixel: a part-covered edge would show as a seam where walls are mirrored
     c.scale(cv.width / w, cv.height / h);

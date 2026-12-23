@@ -11,8 +11,11 @@
  * ring), by the rooms, and by the earlier scenes through `tint`, which turns their night-blue
  * solids (doors, buildings, calendar pages, the gift box, the window) into the style's own
  * body colour and their gold into its light. Every palette stays a dark sky with light words,
- * because the fireworks and glows add light ("lighter") and would vanish on a pale one.
- * Text colours keep at least 4.5:1 against the foot of their sky (tests/filmStyles.test.ts).
+ * because the fireworks and glows add light ("lighter") and would vanish on a pale one. The one
+ * exception is the Concept Sketch (21 Dec 2026): its frame is a sketchbook page, so its words
+ * are dark ink on paper (`ground`), while its sky, round the page, stays dark (`page` gives the
+ * light words for the pages that wear its colours). Text colours keep at least 4.5:1 against
+ * the foot of their sky, or against a light film's paper (tests/filmStyles.test.ts).
  */
 import type { FilmStyleId } from "../../shared/filmStyles.ts";
 import { AMBER, CHAMPAGNE, ROSE_GOLD, SILVER, WHITE_GOLD, type Rgb } from "./timeline.ts";
@@ -51,7 +54,19 @@ export interface FilmPalette {
   confetti: readonly Rgb[];
   /** A room's brushed metal: its brass rims, pins and handles. */
   metal?: Rgb;
+  /**
+   * A light film (the Concept Sketch's paper, the one exception to the dark skies): the colour
+   * its words sit on in the frame. Its words are dark ink, its sky stays dark round the page.
+   */
+  ground?: string;
+  /** A light film's words on the pages round it (the maker, /send), which keep its dark sky. */
+  page?: { ink: string; inkDim: string; name: string };
+  /** How strongly the name's aura glows once it has bloomed (0.5, and 0.55 on the maker's stage, unless a film says; faint on paper). */
+  auraA?: number;
 }
+
+/** Whether a film's frame is light (its words are dark ink on its own page). */
+export const isLightPalette = (pal: FilmPalette) => Boolean(pal.ground);
 
 const MIDNIGHT_PALETTE: FilmPalette = {
   sky: ["#060915", "#0b1229", "#111a3c", "#18224b"],
@@ -149,6 +164,90 @@ export const FILM_PALETTES: Record<FilmStyleId, FilmPalette> = {
     ink: "#f7f2ea", inkDim: "#c9c4dc", shadow: "rgba(5,6,14,0.7)", name: "#f4dcae", nameHi: "#fff5e0",
     glow: [255, 214, 160], edge: [200, 170, 240], white: [255, 248, 236], lit: [255, 214, 160], line: [210, 200, 226], pale: [255, 238, 214],
     body: [214, 200, 176], metal: [196, 156, 96],
+  }),
+  // ——— The six project films (21 Dec 2026): each paints its own world, so its sky is the colour round
+  // it (the bands of a tall screen, the maker's page) and the theme of the pages that show it ———
+  // Concept Sketch: a sketchbook page on a dark desk. The one light film: dark ink and a rust name on
+  // the paper, a faint aura; on the maker's page the words are the desk's light ones.
+  sketch: room({
+    sky: ["#0c0b0a", "#141210", "#1a1714", "#201c18"],
+    veil: [70, 58, 46], haze: [255, 214, 160], hazeA: 0.05, star: [255, 244, 224],
+    ink: "#2a2420", inkDim: "#6a5f52", shadow: "transparent", name: "#9c3d1f", nameHi: "#d9773f",
+    glow: [232, 162, 90], edge: [217, 137, 28], white: [255, 252, 244], lit: [217, 137, 28], line: [42, 36, 32], pale: [239, 231, 216],
+    body: [201, 162, 106], metal: [190, 146, 84],
+    ground: "#e9e0cf", page: { ink: "#f4ede2", inkDim: "#cbbda8", name: "#f0b36a" }, auraA: 0.12,
+  }),
+  // Floor Plan: ivory lines on a charcoal board, warm light in every room
+  plan: room({
+    sky: ["#0b0a0d", "#121012", "#171413", "#1d1915"],
+    veil: [96, 84, 70], haze: [255, 196, 119], hazeA: 0.06, star: [255, 240, 220],
+    ink: "#f5eee3", inkDim: "#bdb2a2", shadow: "rgba(0,0,0,0.6)", name: "#ffd27e", nameHi: "#fff5dc",
+    glow: [255, 178, 74], edge: [255, 150, 70], white: [255, 246, 228], lit: [255, 196, 119], line: [233, 225, 209], pale: [255, 220, 166],
+    body: [70, 60, 52], metal: [196, 150, 84],
+  }),
+  // Colour of the Year: graphite under a spotlight, a fan of colour, Midnight Brass
+  fandeck: room({
+    sky: ["#0e0e10", "#141316", "#18171a", "#1e1b1c"],
+    veil: [80, 66, 52], haze: [255, 196, 110], hazeA: 0.05, star: [255, 240, 222],
+    ink: "#f5efe6", inkDim: "#bcb3a6", shadow: "rgba(0,0,0,0.6)", name: "#ffd27e", nameHi: "#fff5dc",
+    glow: [255, 178, 74], edge: [255, 140, 60], white: [255, 246, 230], lit: [255, 196, 110], line: [242, 238, 230], pale: [255, 226, 173],
+    body: [62, 49, 36], metal: [198, 151, 74],
+  }),
+  // The Model: an indigo dusk round a lit cutaway room
+  model: room({
+    sky: ["#12142a", "#181932", "#1e1d37", "#241f3a"],
+    veil: [80, 70, 150], haze: [255, 196, 140], hazeA: 0.07, star: [236, 234, 255],
+    ink: "#f5efe6", inkDim: "#bdb3c4", shadow: "rgba(0,0,0,0.6)", name: "#ffd27e", nameHi: "#fff5dc",
+    glow: [255, 178, 74], edge: [255, 150, 90], white: [255, 246, 230], lit: [255, 196, 119], line: [244, 234, 219], pale: [255, 220, 170],
+    body: [176, 122, 76], metal: [196, 150, 84],
+  }),
+  // Lit Shelf: bottle-green lacquer, oak niches, warm LED light
+  shelf: room({
+    sky: ["#07100b", "#0c1711", "#111f17", "#15261c"],
+    veil: [30, 96, 64], haze: [255, 189, 108], hazeA: 0.06, star: [230, 250, 236],
+    ink: "#f3efe4", inkDim: "#b4bca9", shadow: "rgba(0,0,0,0.6)", name: "#ffd27e", nameHi: "#fff5dc",
+    glow: [255, 178, 74], edge: [255, 189, 108], white: [255, 240, 214], lit: [255, 226, 180], line: [216, 196, 160], pale: [255, 232, 200],
+    body: [27, 42, 32], metal: [217, 181, 106],
+  }),
+  // Before & After: a night round the photo card, cement before and warm oak after
+  reveal: room({
+    sky: ["#08090e", "#0d0e13", "#111217", "#16161c"],
+    veil: [70, 70, 90], haze: [255, 196, 119], hazeA: 0.05, star: [240, 240, 250],
+    ink: "#f4efe7", inkDim: "#b9b2ab", shadow: "rgba(0,0,0,0.6)", name: "#ffd27e", nameHi: "#fff5dc",
+    glow: [255, 178, 74], edge: [255, 150, 80], white: [255, 246, 228], lit: [255, 196, 119], line: [216, 195, 165], pale: [255, 220, 166],
+    body: [168, 122, 82], metal: [200, 160, 96],
+  }),
+  // 2027 mm: a plum-charcoal site at night, tape yellow, the laser's green
+  measure: room({
+    sky: ["#110e12", "#19151b", "#231d26", "#2f2732"],
+    veil: [122, 84, 118], haze: [255, 206, 96], hazeA: 0.06, star: [244, 236, 246],
+    ink: "#f7f1ea", inkDim: "#c4b9c4", shadow: "rgba(0,0,0,0.6)", name: "#ffd458", nameHi: "#fff5cf",
+    glow: [255, 190, 72], edge: [92, 226, 146], white: [255, 248, 230], lit: [255, 206, 84], line: [230, 222, 226], pale: [255, 234, 176],
+    body: [122, 50, 82], metal: [212, 166, 72],
+  }),
+  // Modular Kitchen: a terracotta night, oak and the warm strip under the cabinets
+  kitchen: room({
+    sky: ["#130a08", "#1d100c", "#291712", "#37201a"],
+    veil: [168, 84, 60], haze: [255, 184, 116], hazeA: 0.07, star: [255, 238, 226],
+    ink: "#faf0e6", inkDim: "#cfb8aa", shadow: "rgba(0,0,0,0.6)", name: "#ffc48a", nameHi: "#fff1dc",
+    glow: [255, 160, 86], edge: [226, 100, 64], white: [255, 246, 232], lit: [255, 194, 126], line: [240, 220, 204], pale: [255, 226, 192],
+    body: [180, 84, 63], metal: [210, 156, 88],
+  }),
+  // Handover Day: an espresso night the walnut room fades into, linen words, a name in lit brass, the sofa's deep green
+  handover: room({
+    sky: ["#0d0907", "#130c09", "#1b120d", "#261811"],
+    veil: [58, 35, 23], haze: [255, 190, 124], hazeA: 0.04, star: [255, 240, 222],
+    ink: "#f6efe4", inkDim: "#cfc2b1", shadow: "rgba(8,5,3,0.65)", name: "#ffd591", nameHi: "#fff4dd",
+    glow: [255, 182, 96], edge: [206, 118, 58], white: [255, 247, 232], lit: [255, 206, 138], line: [222, 206, 182], pale: [236, 225, 205],
+    body: [34, 78, 58], metal: [204, 162, 94],
+  }),
+  // The Full House: a petrol-blue night round a lit house, its rooms in clay, green, blue and dusk
+  milestones: room({
+    sky: ["#060d13", "#0a161e", "#0e1e28", "#132833"],
+    veil: [40, 84, 104], haze: [255, 190, 120], hazeA: 0.07, star: [236, 244, 255],
+    ink: "#f6efe2", inkDim: "#b7c0c2", shadow: "rgba(0,0,0,0.6)", name: "#ffcf86", nameHi: "#fff3d9",
+    glow: [255, 176, 88], edge: [255, 146, 78], white: [255, 246, 228], lit: [255, 200, 128], line: [233, 223, 204], pale: [255, 224, 176],
+    body: [154, 74, 50], metal: [204, 158, 88],
   }),
   // ——— The earlier styles, for greetings already shared ———
   mandala: MIDNIGHT_PALETTE,

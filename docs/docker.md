@@ -2,7 +2,7 @@
 
 The whole app is one Docker image, started with one command on Windows, a Mac (Intel or Apple Silicon) or Linux. It includes:
 
-- **The website**: the maker with all twenty films, the business studio, `/team`, `/stats` and video downloads, with its own database on this computer.
+- **The website**: the maker with all twenty-three films, the business studio, `/team`, `/stats` and video downloads, with its own database on this computer.
 - **Send to many** (`/send`): link your WhatsApp on the page and send each person their own video.
 - **The bulk sender** (the send desk and the greeting bot, see [bulk-sender.md](bulk-sender.md)): go through your contacts one at a time, and the bot makes each person's video and sends it from your WhatsApp.
 

@@ -1,15 +1,28 @@
 /**
- * The site's films, twenty of them, each a look on the one New Year film ("sky:…"), so the
- * greeting page, the link and the MP4 draw it with the same renderer. Every film turns
- * 2026 into 2027 at midnight, then brings in the name, the wish and the sign-off; a
- * business's film hands its best spot to the studio's logo.
+ * The site's films, each a look on the one New Year film ("sky:…"), so the greeting page, the
+ * link and the MP4 draw it with the same renderer. Every film turns 2026 into 2027 at
+ * midnight, then brings in the name, the wish and the sign-off; a business's film hands its
+ * best spot to the studio's logo.
  *
  * - **Rooms** (the user's approval of "Ten rooms, one midnight", 15 Dec 2026): made for
  *   interior designers, architecture studios and Interioring. Each is a room that is drawn or
- *   built, counts twelve hours and lights up at midnight.
+ *   built, counts twelve hours and lights up at midnight. Six project films joined them on
+ *   21 Dec 2026 (a design project stage by stage: the sketch, the plan, the palette, the
+ *   model, the styling and the reveal).
  * - **Celebrations** (9 to 15 Dec 2026, and the midnight mandala, the site's first film): the
- *   earlier styles. The user asked for every film in the repo to be in the final app
- *   (15 Dec 2026), so both makers offer them again beside the rooms.
+ *   earlier styles.
+ *
+ * The pickers offer twenty-three (`FILMS`). The six project films took the places of Brass Inlay,
+ * Candlelit Table, the Midnight Mandala, Constellation, Gift Unwrap and Moon Arch (the user's
+ * choice, 21 Dec 2026). Those six are no longer offered but stay films: a greeting made in one
+ * keeps playing it, and the mandala's "sky:midnight" is still every unknown look's film.
+ *
+ * Three films of Interioring's own came after the twenty (the user's request, 23 Dec 2026), each a day
+ * of a designer's real work: the site visit (2027 mm), the fitting (Modular Kitchen) and the handover
+ * (Handover Day, its room rendered with real light).
+ *
+ * One more film is offered apart from these, and only to a business (22 Dec 2026): the Full
+ * House (`NUMBERS_STYLE`), which shows the studio's own numbers (shared/milestones.ts).
  *
  * Shared by the makers (the pickers), the Worker (which keeps the chosen look on a greeting)
  * and the renderer (which draws it). The Drawing Set is the film the maker at `/` opens on
@@ -92,6 +105,79 @@ export const FILM_STYLES = [
     line: "One step an hour, up to a new landing.",
     alt: "A step lights for every hour, and at midnight your logo rises into the niche at the top of the stair.",
     scene: "a step lights for every hour up a stair, to a new landing at midnight",
+  },
+  // ——— The project films (the user's choice, 21 Dec 2026): a design project, stage by stage ———
+  {
+    id: "sketch",
+    name: "Concept Sketch",
+    line: "Pen first, then marker. Revised at midnight.",
+    alt: "A living room is sketched in pen and coloured in marker on a sketchbook page, the 6 is revised to a 7 at midnight, and your logo is taped on as a printed card.",
+    scene: "a living room is sketched in pen and coloured in marker, and the 6 is revised to a 7 at midnight",
+  },
+  {
+    id: "plan",
+    name: "Floor Plan",
+    line: "Seen from above, every room lights up at midnight.",
+    alt: "A home's floor plan draws itself, a ceiling light comes on every hour, every room glows at midnight, and your logo is stamped in the living room.",
+    scene: "a home's floor plan draws itself and every room lights up at midnight",
+  },
+  {
+    id: "fandeck",
+    name: "Colour of the Year",
+    line: "Twelve shades fan out. 2027 gets its colour.",
+    alt: "A paint fan deck opens one shade an hour, a brass strip lifts out as the colour of the year at midnight, and your logo rises on a paint-chip card.",
+    scene: "a paint fan deck opens one shade an hour, and the colour of the year lifts out at midnight",
+  },
+  {
+    id: "model",
+    name: "The Model",
+    line: "Twelve pieces placed, one an hour. Then the lights.",
+    alt: "A cutaway model of a living room is furnished one piece an hour, its lamps come on at midnight, and your logo is hung as the framed print on its wall.",
+    scene: "a cutaway model of a living room is furnished one piece an hour, and its lamps come on at midnight",
+  },
+  {
+    id: "shelf",
+    name: "Lit Shelf",
+    line: "Twelve niches, styled and lit one by one.",
+    alt: "The niches of an oak shelf light one an hour, the candles are lit at midnight, and your logo glows on a plate in the middle niche.",
+    scene: "the niches of an oak shelf light one an hour and the candles are lit at midnight",
+  },
+  {
+    id: "reveal",
+    name: "Before & After",
+    line: "From bare site to finished room, one swipe an hour.",
+    alt: "A slider wipes a bare site into a finished room, one stop an hour, the lamps come on at midnight, and your logo is mounted on the wall.",
+    scene: "a slider wipes a bare site into a finished room one stop an hour, and the lamps come on at midnight",
+  },
+  // ——— Three of Interioring's own (the user's choice, 23 Dec 2026): a project's first visit, its fitting and its last day ———
+  {
+    id: "measure",
+    name: "2027 mm",
+    line: "Measure twice. At midnight it reads 2027.",
+    alt: "A tape measure runs across a bare niche, a mark for every hour, until it reads 2026 millimetres; at midnight it clicks to 2027, a console made to that size slides in, and your logo is mounted above it.",
+    scene: "a tape measure runs across a bare wall to 2026 millimetres, and at midnight it clicks to 2027 as a console made to measure slides in",
+  },
+  {
+    id: "kitchen",
+    name: "Modular Kitchen",
+    line: "Twelve units, fitted by the hour. Then the light.",
+    alt: "A modular kitchen is fitted unit by unit, one an hour, its oven clock turns to 00:00 and the light under the cabinets comes on at midnight, and your logo is mounted on the splashback.",
+    scene: "a modular kitchen is fitted unit by unit, one an hour, and its lights come on at midnight as 2026 turns to 2027",
+  },
+  {
+    id: "handover",
+    name: "Handover Day",
+    line: "The last light comes on. The keys are yours.",
+    alt: "The door opens on a finished living room at dusk, a light comes on every hour, the linen falls from 2027 on its walnut wall at midnight, and your logo is mounted there, lit from behind.",
+    scene: "the keys are on the table of a finished living room, a light comes on every hour, and at midnight the linen falls from 2027 on its wall",
+  },
+  // ——— The studio's own numbers (the user's request, 22 Dec 2026): offered on its own, not among the others ———
+  {
+    id: "milestones",
+    name: "The Full House",
+    line: "Your numbers, each in a lit room of its own.",
+    alt: "A house drawn in section is furnished room by room as the studio's numbers count up on its walls, every light comes on at midnight, and your logo takes the rooftop sign.",
+    scene: "a house is furnished room by room, and every light in it comes on at midnight as its rooftop sign turns to 2027",
   },
 ] as const;
 
@@ -191,15 +277,6 @@ export interface FilmEntry {
   group: FilmGroup;
 }
 
-/** Every film, in the order the pickers step through them: the ten rooms, then the ten celebrations. */
-export const FILMS: readonly FilmEntry[] = [
-  ...FILM_STYLES.map((s): FilmEntry => ({ ...s, group: "rooms" })),
-  ...EARLIER_STYLES.map((s): FilmEntry => ({ ...s, group: "celebrations" })),
-];
-
-/** What the business studio opens on. */
-export const DEFAULT_FILM_STYLE: RoomId = "threshold";
-
 const ROOMS = new Set<string>(FILM_STYLES.map((s) => s.id));
 const EARLIER = new Set<string>(EARLIER_STYLES.map((s) => s.id));
 
@@ -211,7 +288,92 @@ export function isFilmStyleId(id: unknown): id is FilmStyleId {
   return isRoomId(id) || (typeof id === "string" && EARLIER.has(id));
 }
 
-const BY_ID = new Map<string, FilmEntry>(FILMS.map((f) => [f.id, f]));
+/** Every film a greeting can be in, offered or not. */
+const ALL_FILMS: readonly FilmEntry[] = [
+  ...FILM_STYLES.map((s): FilmEntry => ({ ...s, group: "rooms" })),
+  ...EARLIER_STYLES.map((s): FilmEntry => ({ ...s, group: "celebrations" })),
+];
+const BY_ID = new Map<string, FilmEntry>(ALL_FILMS.map((f) => [f.id, f]));
+
+/**
+ * The films the pickers offer, in the order they step through them (the user's choice, 21 Dec
+ * 2026: the six project films "in place of" the 5th, 8th, 11th, 16th, 19th and 20th).
+ */
+const OFFERED: readonly FilmStyleId[] = [
+  "drawing",
+  "threshold",
+  "pendant",
+  "plaster",
+  "sketch",
+  "courtyard",
+  "board",
+  "plan",
+  "fluted",
+  "stairs",
+  "fandeck",
+  "toast",
+  "doors",
+  "windows",
+  "lanterns",
+  "model",
+  "crown",
+  "calendar",
+  "shelf",
+  "reveal",
+  "measure",
+  "kitchen",
+  "handover",
+];
+
+/** Every film the pickers offer, in their order: twenty-three. */
+export const FILMS: readonly FilmEntry[] = OFFERED.map((id) => BY_ID.get(id)!);
+
+/**
+ * The films the project films took the place of (21 Dec 2026). They are no longer offered, but
+ * a greeting made in one keeps playing it; edited or made again, it opens in the film now in
+ * its place.
+ */
+export const RETIRED_FILMS: Readonly<Partial<Record<FilmStyleId, FilmStyleId>>> = {
+  inlay: "sketch",
+  table: "plan",
+  mandala: "fandeck",
+  stars: "model",
+  gift: "shelf",
+  moon: "reveal",
+};
+
+const OFFERED_SET = new Set<string>(OFFERED);
+
+/** Whether the pickers offer this film. */
+export function isOfferedFilm(id: unknown): id is FilmStyleId {
+  return typeof id === "string" && OFFERED_SET.has(id);
+}
+
+/**
+ * The film a maker opens a draft on: the draft's own if the pickers offer it, the one in its
+ * place if it was retired, and otherwise the maker's own first film.
+ */
+export function offeredFilm(id: unknown, fallback: FilmStyleId): FilmStyleId {
+  if (isOfferedFilm(id)) return id;
+  const now = isFilmStyleId(id) ? RETIRED_FILMS[id] : undefined;
+  return now ?? fallback;
+}
+
+/**
+ * The film made of a studio's own numbers (the user's request, 22 Dec 2026). It needs numbers and
+ * a business to belong to, so the makers' films don't include it: the business studio offers it
+ * as the other kind of film, and a personal greeting can't be made in it.
+ */
+export const NUMBERS_STYLE = "milestones" satisfies RoomId;
+export const NUMBERS_LOOK = `sky:${NUMBERS_STYLE}`;
+
+/** The film the business studio opens a draft on: as `offeredFilm`, and the numbers film too. */
+export function studioFilm(id: unknown, fallback: FilmStyleId): FilmStyleId {
+  return id === NUMBERS_STYLE ? NUMBERS_STYLE : offeredFilm(id, fallback);
+}
+
+/** What the business studio opens on. */
+export const DEFAULT_FILM_STYLE: RoomId = "threshold";
 
 /** A film's entry; the mandala for an id it doesn't know. */
 export function filmEntry(id: FilmStyleId): FilmEntry {

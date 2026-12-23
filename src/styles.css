@@ -45,6 +45,14 @@
   font-stretch: 75% 125%;
   font-display: swap;
 }
+/* Architects Daughter (Kimberly Geswein, OFL): the designer's hand in the Concept Sketch's notes and
+   the Before & After's chalk. Only those films ask for it (src/midnight/roomLoader.ts). */
+@font-face {
+  font-family: "Architects Daughter";
+  src: url("/fonts/architects-daughter.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
 
 /*
  * Midnight Champagne & Starlight. The night sky is the ground; starlight cream is
@@ -116,6 +124,12 @@ input,
 textarea {
   caret-color: var(--color-gold);
 }
+/* A field the browser fills in (a name, an email, a phone) keeps the page's colours: its own
+   pale box is clipped to the letters, which are painted over in the page's ink. */
+:is(input, textarea):autofill {
+  background-clip: text;
+  -webkit-text-fill-color: var(--color-ink);
+}
 
 /* On phones the maker's main button is pinned to the bottom: keep focused
    fields scrolled clear of it. */
@@ -163,10 +177,851 @@ textarea {
   filter: none;
 }
 
+/*
+ * The maker's fields (21 Dec 2026: the user found the dotted line routine, then turned down a
+ * light that followed the typed text). A line of light: a faint hairline that, on focus, lights
+ * along its whole length at once, spreading from the middle, with a soft glow beneath it. Once
+ * something is written it rests half lit. The film's lit colour (--color-gold) is the light, so
+ * each film lights its own; an error turns it coral.
+ */
+.spark-edge {
+  --fire: var(--color-gold);
+  position: relative;
+  padding-bottom: 0.65rem;
+}
+.spark-edge :is(input, textarea):focus-visible {
+  /* the lit line is the focus indicator */
+  outline: none;
+}
+/* the hairline */
+.spark-edge::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-starlight) 26%, transparent);
+  pointer-events: none;
+}
+.spark-edge:hover::before {
+  background: color-mix(in srgb, var(--color-starlight) 40%, transparent);
+}
+/* the light: even along the whole field, softening only at its two ends */
+.spark-edge::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.5px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fire) 45%, transparent), var(--fire) 12%, var(--fire) 88%, color-mix(in srgb, var(--fire) 45%, transparent));
+  box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--fire) 60%, transparent);
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.6s var(--ease-out-expo),
+    opacity 0.35s ease;
+}
+.spark-edge:focus-within::after,
+.spark-edge.is-invalid::after {
+  transform: none;
+  opacity: 1;
+}
+.spark-edge.is-written:not(:focus-within):not(.is-invalid)::after {
+  transform: none;
+  opacity: 0.4;
+  box-shadow: none;
+}
+.spark-edge.is-invalid {
+  --fire: var(--color-alert);
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-edge::after {
+    transition: opacity 0.2s ease;
+  }
+}
+
+/*
+ * The maker's film deck (src/components/FilmPicker.tsx; the user's request, 21 Dec 2026, after a
+ * reference of cards in a carousel, then made slimmer and smooth the same day). The chosen film in
+ * the middle, its picture the live film inside a fine ring in its lit colour; the films either side
+ * peek in from the edges, smaller and dimmer, each in its own colours. A step moves every card one
+ * place along with translate, scale and opacity only, which the compositor runs even while the main
+ * thread is busy fading the page's colours or building the next film.
+ */
+.film-deck {
+  /* the picture's shape is the stills' (public/films, 564×642) and the room stage's */
+  --ratio: 564 / 642;
+  /* small enough that a fanned side card's outer edge (0.88 card widths out) stays inside the deck */
+  --cw: min(54%, calc(33svh * 564 / 642));
+  position: relative;
+  margin-inline: calc(-1 * clamp(1rem, 4vw, 3rem));
+  padding-block: 0.25rem 0;
+  overflow-x: clip;
+  touch-action: pan-y;
+}
+@media (min-width: 48rem) {
+  .film-deck {
+    --cw: min(54%, calc(46svh * 564 / 642));
+    margin-inline: 0;
+  }
+}
+.deck-stage {
+  position: relative;
+  /* the side cards stack behind the live window by distance (z-index set per card) */
+  isolation: isolate;
+}
+.deck-window {
+  position: relative;
+  z-index: 1;
+  width: var(--cw);
+  aspect-ratio: var(--ratio);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 1rem;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-gold) 55%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--color-gold) 7%, transparent),
+    0 34px 60px -30px color-mix(in srgb, var(--color-gold) 38%, transparent);
+}
+.deck-card {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--cw);
+  aspect-ratio: var(--ratio);
+  padding: 0;
+  border-radius: 1rem;
+  opacity: var(--a);
+  translate: calc(-50% + var(--x) * 100%) 0;
+  scale: var(--k);
+  /* the part under the live window is cut away: the window is a hole onto the canvas's film */
+  clip-path: inset(-10px var(--cr) -10px var(--cl));
+  pointer-events: none;
+  transition:
+    translate 0.34s var(--ease-out-expo),
+    scale 0.34s var(--ease-out-expo),
+    clip-path 0.34s var(--ease-out-expo),
+    opacity 0.3s ease;
+}
+.deck-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-gold) 40%, transparent);
+  -webkit-user-drag: none;
+}
+.deck-card.is-near {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.deck-card.is-near:hover {
+  opacity: 0.85;
+}
+.deck-card.is-near:focus-visible {
+  opacity: 0.95;
+  outline: 2px solid var(--color-gold);
+  outline-offset: 4px;
+}
+/* a chevron on a near card's inner edge, beside the live film */
+.deck-peek {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--color-starlight);
+  background: color-mix(in srgb, var(--color-night-950) 62%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 60%, transparent);
+  translate: 0 -50%;
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    translate 0.35s var(--ease-out-expo);
+}
+/* on the part of the card that shows past the live one */
+.deck-card[data-side="left"] .deck-peek {
+  left: calc(22% - 1.25rem);
+}
+.deck-card[data-side="right"] .deck-peek {
+  right: calc(22% - 1.25rem);
+}
+.deck-card.is-near .deck-peek {
+  opacity: 1;
+}
+.deck-card[data-side="left"].is-near:hover .deck-peek {
+  translate: -3px -50%;
+}
+.deck-card[data-side="right"].is-near:hover .deck-peek {
+  translate: 3px -50%;
+}
+
+/* a step's two stills passing through the live window, then the still giving way to the live film */
+.deck-slide {
+  position: absolute;
+  inset: 0;
+}
+.deck-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes deck-still-out {
+  to {
+    translate: calc(var(--d) * -100%) 0;
+  }
+}
+@keyframes deck-still-in {
+  from {
+    translate: calc(var(--d) * 100%) 0;
+  }
+}
+.deck-still.is-out {
+  animation: deck-still-out 0.34s var(--ease-out-expo) both;
+}
+.deck-still.is-in {
+  animation: deck-still-in 0.34s var(--ease-out-expo) both;
+  transition: opacity 0.22s ease;
+}
+.deck-slide.is-revealed .deck-still.is-in {
+  opacity: 0;
+}
+
+/*
+ * A film still on its way to the studio's 9:16 preview (src/components/FilmPreview.tsx): its still, laid
+ * where the film will draw the room (x 35 to 1045, y 45 to 1195 of the 1080×1920 frame) and melting into
+ * the film's own sky, with a quiet word under it where the name will stand.
+ */
+.film-wait {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.film-wait.is-on {
+  opacity: 1;
+}
+.film-wait img {
+  position: absolute;
+  top: 2.34%;
+  left: 3.23%;
+  width: 93.55%;
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 7%, #000 80%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 7%, #000 80%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  transition: opacity 0.3s ease;
+}
+.film-wait img.is-in {
+  opacity: 1;
+}
+.film-wait p {
+  position: absolute;
+  inset-inline: 0;
+  top: 68%;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--color-ink-dim);
+  animation: swap-in 0.5s 0.6s var(--ease-out-expo) both;
+}
+
+.deck-caption {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  margin-top: 1.1rem;
+  padding-inline: clamp(1rem, 4vw, 3rem);
+  text-align: center;
+}
+@media (min-width: 48rem) {
+  .deck-caption {
+    padding-inline: 0;
+  }
+}
+.deck-name {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--color-starlight);
+  text-wrap: balance;
+}
+.deck-kicker {
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--color-gold) 72%, var(--color-ink));
+}
+.deck-line {
+  margin: 0.35rem auto 0;
+  max-width: 32ch;
+  /* two lines, whatever the film's takes, so a step never moves the form below or changes the page's height */
+  min-height: 2.8em;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--color-ink-dim);
+  text-wrap: pretty;
+}
+@keyframes film-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.film-title-in {
+  animation: film-title-in 0.45s var(--ease-out-expo) both;
+}
+
 /* A fine champagne ring: controls are drawn as rings, never as cards. A page in a film's
    colours (pageTheme) sets --star-ring to that film's lit colour. */
 .star-ring {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--star-ring, #f0d6a0) 42%, transparent);
+}
+
+/* Outside the layer below, so it outranks the site-wide focus ring: on the gallery floor,
+   the lamp and the lit floor are the focus indicator. */
+.draft-field :is(input, textarea):focus-visible,
+.house-room input:focus-visible {
+  outline: none;
+}
+
+@layer components {
+/*
+ * The business studio's field: the gallery floor (21 Dec 2026, the user's requests: not the
+ * dotted line the maker shared with the Diwali site, not a box, not a dimension line; then no
+ * reflection of the writing and no light that follows the typed text). The writing stands on a
+ * floor, a hairline fading to the right; the label carries a small lamp. On focus the lamp lights
+ * and the floor lights along its whole length, drawn in from the left, with a soft glow beneath.
+ * Written, it rests faintly lit. Everything lit is the film's lit colour; an error turns it coral.
+ */
+.draft-field {
+  --lit: var(--color-gold);
+  --floor: color-mix(in srgb, var(--color-starlight) 26%, transparent);
+  position: relative;
+  display: block;
+  padding-bottom: 0.55rem;
+  cursor: text;
+}
+/* the floor: a hairline that fades away to the right */
+.draft-field::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--floor), var(--floor) 65%, transparent);
+  pointer-events: none;
+}
+.draft-field:hover {
+  --floor: color-mix(in srgb, var(--color-starlight) 40%, transparent);
+}
+/* the light along the floor: even, fading only where the floor does */
+.draft-field::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.5px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--lit), var(--lit) 70%, transparent);
+  box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--lit) 55%, transparent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.7s var(--ease-out-expo),
+    opacity 0.3s ease;
+}
+.draft-field:focus-within::after,
+.draft-field.is-over::after,
+.draft-field.is-invalid::after {
+  transform: none;
+  opacity: 1;
+}
+.draft-field.is-written:not(:focus-within):not(.is-invalid)::after {
+  transform: none;
+  opacity: 0.35;
+  box-shadow: none;
+}
+.draft-field.is-invalid {
+  --lit: var(--color-alert);
+}
+.draft-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-dim);
+  transition: color 0.3s ease;
+}
+/* the label's lamp: off, warm once something is written, lit while the field is in use */
+.draft-label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-starlight) 32%, transparent);
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.4s ease;
+}
+.draft-field.is-written .draft-label::before {
+  background: color-mix(in srgb, var(--lit) 62%, transparent);
+}
+.draft-field:focus-within .draft-label::before,
+.draft-field.is-over .draft-label::before,
+.draft-field.is-invalid .draft-label::before {
+  background: var(--lit);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--lit) 18%, transparent),
+    0 0 12px 2px color-mix(in srgb, var(--lit) 70%, transparent);
+}
+.draft-field:focus-within .draft-label {
+  color: var(--color-gold);
+}
+.draft-field.is-invalid .draft-label {
+  color: var(--color-alert);
+}
+@media (prefers-reduced-motion: reduce) {
+  .draft-field::after {
+    transition: none;
+  }
+}
+
+/*
+ * The studio's two kinds of film (22 Dec 2026), two halves of one gallery floor: the lamp and
+ * the floor of the chosen half are lit, as a field's are.
+ */
+.film-kinds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  max-width: 31rem;
+  margin-top: 0.9rem;
+}
+.film-kind {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.96rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--color-ink-dim);
+  border-radius: 0.5rem 0.5rem 0 0;
+  transition: color 0.3s ease;
+}
+.film-kind::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-starlight) 32%, transparent);
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.4s ease;
+}
+.film-kind::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--color-starlight) 20%, transparent);
+  transition:
+    background-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+.film-kind:hover {
+  color: var(--color-starlight);
+}
+.film-kind[aria-checked="true"] {
+  color: var(--color-starlight);
+}
+.film-kind[aria-checked="true"]::before {
+  background: var(--color-gold);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-gold) 18%, transparent),
+    0 0 12px 2px color-mix(in srgb, var(--color-gold) 70%, transparent);
+}
+.film-kind[aria-checked="true"]::after {
+  background: var(--color-gold);
+  box-shadow: 0 3px 14px -1px color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+
+/*
+ * The studio's numbers, typed into the house they will stand in (22 Dec 2026): a section through
+ * four rooms, its roof and ground running past the walls. A room is dark until its number is in,
+ * then its light comes on.
+ */
+.house {
+  --cut: color-mix(in srgb, var(--color-starlight) 62%, transparent);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin: 0.25rem 0.625rem 0;
+  border: solid var(--cut);
+  border-width: 0 3px;
+}
+.house::before,
+.house::after {
+  content: "";
+  position: absolute;
+  height: 3px;
+  background: var(--cut);
+  pointer-events: none;
+}
+.house::before {
+  inset: 0 -0.625rem auto;
+}
+.house::after {
+  inset: auto -0.625rem 0;
+}
+.house-room {
+  --lit: var(--color-gold);
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 1.15rem 0.35rem 0.8rem;
+}
+.house-room:nth-child(odd) {
+  border-right: 3px solid var(--cut);
+}
+.house-room:nth-child(-n + 2) {
+  border-bottom: 3px solid var(--cut);
+}
+/* the room's light: on once there is a number in it, brighter while it is being written */
+.house-room::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    110% 95% at 50% 0%,
+    color-mix(in srgb, var(--lit) 34%, transparent),
+    color-mix(in srgb, var(--lit) 9%, transparent) 72%,
+    color-mix(in srgb, var(--lit) 5%, transparent)
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-out-expo);
+}
+.house-room.is-written::before {
+  opacity: 0.72;
+}
+.house-room:focus-within::before,
+.house-room.is-invalid::before {
+  opacity: 1;
+}
+.house-room.is-invalid {
+  --lit: var(--color-alert);
+}
+.house-number {
+  position: relative;
+  width: 100%;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-starlight);
+}
+.house-number::placeholder {
+  font-size: 1.35rem;
+  font-weight: 400;
+  color: var(--color-ink-faint);
+}
+.house-label {
+  position: relative;
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  color: var(--color-ink);
+}
+.house-label :is(.pick, input) {
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: clamp(0.84rem, 3.7vw, 0.94rem);
+  font-weight: 600;
+}
+.house-label input {
+  width: 100%;
+  background: transparent;
+  text-align: center;
+  color: inherit;
+}
+/* as wide as its words, so they and the arrow stand centred under the number like a listed label */
+@supports (field-sizing: content) {
+  .house-label input {
+    width: auto;
+    max-width: calc(100% - 2.1rem);
+    field-sizing: content;
+  }
+}
+.house-label input::placeholder {
+  font-weight: 400;
+  color: var(--color-ink-faint);
+}
+/* on a phone the list lines up with its room's outer wall and reaches over the next room */
+.house-room:nth-child(odd) .pick-list {
+  left: 0;
+}
+.house-room:nth-child(even) .pick-list {
+  right: 0;
+}
+
+/*
+ * The list a control opens (src/components/PickList.tsx): a plate in the film's own night, with a
+ * lamp to each entry. Every colour is a token, so it follows the film.
+ */
+.pick {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  isolation: isolate;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.pick::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.3rem -0.45rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-gold) 14%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.pick:hover::before,
+.pick[aria-expanded="true"]::before {
+  opacity: 1;
+}
+.pick:focus-visible::before {
+  opacity: 1;
+  box-shadow: inset 0 0 0 1.5px var(--color-gold);
+}
+.pick:hover,
+.pick[aria-expanded="true"] {
+  color: var(--color-starlight);
+}
+/* beside a written label: the arrow alone, its tap area reaching past it to the right */
+.pick.is-arrow {
+  width: 2.1rem;
+  flex-shrink: 0;
+  justify-content: flex-start;
+  margin-right: -0.95rem;
+  padding-left: 0.15rem;
+}
+.pick.is-arrow::before {
+  inset: 0.45rem auto 0.45rem -0.28rem;
+  width: 1.85rem;
+}
+.pick-arrow {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--color-ink-dim);
+  transition:
+    transform 0.35s var(--ease-out-expo),
+    color 0.2s ease;
+}
+.pick:is(:hover, :focus-visible) .pick-arrow {
+  color: var(--color-gold);
+}
+.pick[aria-expanded="true"] .pick-arrow {
+  transform: rotate(180deg);
+  color: var(--color-gold);
+}
+.pick-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.2rem);
+  width: min(16.5rem, 100vw - 3.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1rem;
+  padding: 0.4rem;
+  background: color-mix(in srgb, var(--color-night-800) 82%, var(--color-night-700));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--star-ring) 34%, transparent),
+    0 18px 32px -14px color-mix(in srgb, var(--color-night-950) 92%, black);
+  transform-origin: 50% 0;
+  animation: pick-open 0.26s var(--ease-out-expo);
+}
+.pick-list.is-up {
+  top: auto;
+  bottom: calc(100% + 0.2rem);
+  transform-origin: 50% 100%;
+}
+@keyframes pick-open {
+  from {
+    opacity: 0;
+    transform: scale(0.97, 0.9);
+  }
+}
+.pick-row {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.7rem;
+  padding: 0.4rem 0.85rem;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-ink);
+  cursor: pointer;
+  user-select: none;
+}
+/* its lamp: dark, half lit under the pointer, lit when chosen */
+.pick-row:not(.has-icon)::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  margin-inline: 0.25rem;
+  background: color-mix(in srgb, var(--color-ink) 30%, transparent);
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.pick-row.is-active {
+  background: color-mix(in srgb, var(--color-gold) 15%, transparent);
+  color: var(--color-starlight);
+}
+.pick-row.is-active:not(.has-icon)::before {
+  background: color-mix(in srgb, var(--color-gold) 65%, var(--color-night-700));
+}
+.pick-row[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--color-starlight);
+}
+.pick-row[aria-selected="true"]:not(.has-icon)::before {
+  background: var(--color-gold);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-gold) 20%, transparent),
+    0 0 12px 2px color-mix(in srgb, var(--color-gold) 65%, transparent);
+}
+/* the entry that writes instead of choosing stands apart, past a hairline */
+.pick-row.has-icon {
+  position: relative;
+  margin-top: 0.7rem;
+  color: var(--color-ink-dim);
+}
+.pick-row.has-icon::before {
+  content: "";
+  position: absolute;
+  inset: -0.38rem 0.6rem auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--star-ring) 26%, transparent);
+}
+.pick-row.has-icon.is-active {
+  color: var(--color-starlight);
+}
+/* on focus a light runs along the room's floor, as under the studio's other fields */
+.house-room::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.85rem 0.55rem;
+  height: 1.5px;
+  border-radius: 2px;
+  background: var(--lit);
+  box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--lit) 55%, transparent);
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.7s var(--ease-out-expo),
+    opacity 0.3s ease;
+}
+.house-room:focus-within::after,
+.house-room.is-invalid::after {
+  transform: none;
+  opacity: 1;
+}
+/* the open list lies over the floor */
+.house-room:has(.pick-list)::after {
+  opacity: 0;
+}
+@media (min-width: 40rem) {
+  .house-room {
+    padding: 1.6rem 1.25rem 1rem;
+  }
+  .house-number {
+    font-size: 2.5rem;
+  }
+  .house-label :is(.pick, input) {
+    font-size: 1rem;
+  }
+  .pick::before {
+    inset-inline: -0.8rem;
+  }
+  /* inside its room, where a room is wide enough for it */
+  .house-room:is(:nth-child(odd), :nth-child(even)) .pick-list {
+    inset-inline: -0.75rem;
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pick-list {
+    animation: none;
+  }
+  .pick-arrow,
+  .house-room::before,
+  .house-room::after {
+    transition: none;
+  }
+}
+
+/* A copy button that has just copied: its icon turns to a tick and its ring lights, for a moment. */
+@keyframes copied-pop {
+  0% {
+    transform: scale(0.4) rotate(-20deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.18) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.copied-pop {
+  animation: copied-pop 0.45s var(--ease-out-expo) both;
+}
 }
 
 .text-balance {
@@ -266,15 +1121,23 @@ textarea {
   position: relative;
   display: grid;
   align-items: start;
-  gap: clamp(1.5rem, 4vw, 3.5rem);
+  gap: clamp(1.25rem, 3vw, 2rem) clamp(1.5rem, 4vw, 3.5rem);
   width: min(100%, 77rem);
   margin-inline: auto;
   padding: max(1.25rem, env(safe-area-inset-top)) clamp(1rem, 4vw, 3rem) 8rem;
 }
 
 .card-studio-header h1 {
-  font-size: clamp(2.75rem, 6.5vw, 5.5rem);
+  font-size: clamp(2.6rem, 5vw, 4.25rem);
   line-height: 1;
+}
+
+/* The heading and the deck, one column on a phone, the left one beside the form from md up. */
+.maker-film {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.25rem, 3vw, 2rem);
+  min-width: 0;
 }
 
 .card-studio-nav {
@@ -283,7 +1146,6 @@ textarea {
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   padding-block-end: 0.75rem;
-  margin-block-end: clamp(1.5rem, 4vw, 3rem);
   border-block-end: 1px solid color-mix(in srgb, var(--color-gold), transparent 78%);
   font-size: 0.9rem;
 }
@@ -303,21 +1165,177 @@ textarea {
   color: var(--color-gold);
 }
 
-.card-studio-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.65rem;
-  min-width: 0;
-  padding: clamp(1rem, 3vw, 2.25rem);
-  border: 1px solid color-mix(in srgb, var(--color-gold), transparent 83%);
-  border-radius: 1.5rem;
-  background: color-mix(in srgb, var(--color-night-900), transparent 9%);
-  box-shadow: 0 24px 70px -38px #000;
+/*
+ * The way to the business studio (the user's request, 21 Dec 2026: "Business cards" sat in the nav
+ * as plain dim text and nobody saw it). In the nav, a lit ring pill in the film's lit colour with a
+ * glint passing over it; after the form, a band that says what it is, with its own lit ring button.
+ * Tokens only: the maker wears the chosen film's colours.
+ */
+.card-studio-nav > a.business-pill {
+  gap: 0.45rem;
+  min-height: 2.6rem;
+  border-radius: 9999px;
+  padding: 0 0.8rem 0 0.95rem;
+  font-weight: 650;
+  color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) 10%, color-mix(in srgb, var(--color-night-950) 55%, transparent));
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 62%, transparent),
+    0 8px 22px -12px color-mix(in srgb, var(--color-gold) 75%, transparent);
+  transition:
+    box-shadow 0.35s var(--ease-out-expo),
+    background-color 0.35s ease,
+    transform 0.4s var(--ease-spring);
+}
+.card-studio-nav > a.business-pill:hover {
+  color: var(--color-gold);
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--color-gold) 18%, color-mix(in srgb, var(--color-night-950) 55%, transparent));
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-gold),
+    0 12px 28px -12px color-mix(in srgb, var(--color-gold) 95%, transparent);
+}
+/* a phone keeps the mark and the pill on one row */
+@media (max-width: 26rem) {
+  .card-studio-nav {
+    column-gap: 0.4rem;
+  }
+  .card-studio-nav > a.business-pill {
+    gap: 0.25rem;
+    min-height: 2.5rem;
+    padding: 0 0.5rem 0 0.8rem;
+    font-size: 0.82rem;
+  }
+  .business-pill .pill-icon {
+    display: none;
+  }
+}
+.business-pill .pill-arrow {
+  transition: transform 0.45s var(--ease-spring);
+}
+.business-pill:hover .pill-arrow {
+  transform: translateX(3px);
 }
 
+.business-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  margin-block-start: 2.5rem;
+  padding: clamp(1.1rem, 3vw, 1.6rem) clamp(1.1rem, 3vw, 2rem);
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--color-gold) 16%, transparent), transparent 60%),
+    color-mix(in srgb, var(--color-night-900), transparent 12%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 38%, transparent),
+    0 24px 60px -36px color-mix(in srgb, var(--color-gold) 60%, #000);
+}
+/* a logo's plate, waiting for one */
+.business-band-plate {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) 12%, transparent);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 70%, transparent),
+    0 0 0 6px color-mix(in srgb, var(--color-gold) 7%, transparent);
+}
+/* the other film a business can make: the one of its own numbers */
+.business-band-more {
+  padding-block: 0.65rem; /* a taller tap target; inline, so the line keeps its height */
+  font-weight: 600;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--color-gold);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.business-band-more:hover {
+  text-decoration-thickness: 2px;
+}
+.business-band-go {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 9999px;
+  padding: 0 0.45rem 0 1.4rem;
+  font-weight: 650;
+  font-size: 1rem;
+  color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) 10%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 70%, transparent);
+  transition:
+    box-shadow 0.35s var(--ease-out-expo),
+    background-color 0.35s ease,
+    transform 0.4s var(--ease-spring);
+}
+.business-band-go .go-disc {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--color-night-950);
+  background: var(--color-gold);
+  transition: transform 0.45s var(--ease-spring);
+}
+.business-band-go:hover {
+  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--color-gold) 18%, transparent);
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-gold),
+    0 14px 30px -14px color-mix(in srgb, var(--color-gold) 90%, transparent);
+}
+.business-band-go:hover .go-disc {
+  transform: translateX(4px);
+}
+.business-band-go:active {
+  transform: scale(0.97);
+  transition-duration: 0.1s;
+}
+@media (max-width: 39.99rem) {
+  .business-band-go {
+    width: 100%;
+  }
+}
+
+/*
+ * The maker's form floats on the night like the film (the user's request, 21 Dec 2026: no box).
+ * No border, no panel: only a soft pool of the night's own dark behind it, with no edge, so the
+ * words stay clear of whatever the film draws across the sky (a burst, a lantern).
+ */
+.card-studio-form {
+  position: relative;
+  /* its own layer, for the pool behind it; above the band after it, so the phone's fixed
+     "Light up 2027" bar (inside the form) stays on top of the page */
+  z-index: 1;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 1.9rem;
+  min-width: 0;
+  padding-block: clamp(0.5rem, 2vw, 1.5rem);
+}
+.card-studio-form::before {
+  content: "";
+  position: absolute;
+  inset: -3rem -2.5rem -1.5rem;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-night-950) 72%, transparent), color-mix(in srgb, var(--color-night-950) 45%, transparent) 70%, transparent);
+}
+
+/* The film sits straight on the night, unframed (the user's request, 21 Dec 2026). */
 .card-studio-stage {
   border-radius: 1.5rem;
-  border: 1px solid color-mix(in srgb, var(--color-gold), transparent 82%);
 }
 
 .card-studio footer {
@@ -336,8 +1354,9 @@ textarea {
     padding-block-end: 3rem;
   }
 
-  .card-studio-header,
-  .card-studio footer {
+  .card-studio-nav,
+  .card-studio footer,
+  .business-band {
     grid-column: 1 / -1;
   }
 }
@@ -376,6 +1395,23 @@ textarea {
     --star-ring 0.6s ease;
 }
 
+/*
+ * The maker's hand-over to a new film (Create.tsx `arrive`): one cross-fade of the whole page, run by
+ * the compositor. The tokens change at once underneath it (no per-token fade, which restyled every
+ * element on every frame), and the page stays tappable through it.
+ */
+:root.film-fade .style-themed {
+  transition: none;
+}
+:root.film-fade::view-transition {
+  pointer-events: none;
+}
+:root.film-fade::view-transition-old(root),
+:root.film-fade::view-transition-new(root) {
+  animation-duration: 0.55s;
+  animation-timing-function: ease;
+}
+
 /* A page in a film style's colours (src/lib/pageTheme.ts): the lit button keeps to that style when hovered. */
 .style-themed button.bg-gold:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--color-gold) 84%, white);
@@ -383,4 +1419,129 @@ textarea {
 }
 .style-themed button.bg-gold {
   box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--color-gold) 55%, transparent);
+}
+
+/*
+ * The business studio's buttons (src/components/StudioButtons.tsx; the user's request, 21 Dec 2026).
+ * The studio wears the chosen film's colours, so every colour here is a token: the go button is a
+ * bar of the film's lit metal, lit from above with a bevel underneath; hovering lifts it and slides
+ * its arrow forward in its disc; pressing settles it. Back is a ring whose disc slides the other way.
+ * Unlayered, so the studio's own utilities don't flatten it.
+ */
+.studio-go {
+  display: inline-flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 9999px;
+  padding: 0 0.55rem 0 1.6rem;
+  font-family: var(--font-ui);
+  font-size: 1.06rem;
+  font-weight: 650;
+  color: var(--color-night-950);
+  background:
+    radial-gradient(120% 150% at 50% -40%, color-mix(in srgb, white 50%, transparent), transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-gold) 82%, white), var(--color-gold) 50%, color-mix(in srgb, var(--color-gold) 78%, black));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 65%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--color-gold) 55%, black),
+    0 14px 30px -14px color-mix(in srgb, var(--color-gold) 80%, transparent),
+    0 2px 6px rgba(2, 4, 14, 0.45);
+  transition:
+    transform 0.4s var(--ease-spring),
+    box-shadow 0.4s var(--ease-out-expo),
+    filter 0.3s ease;
+  user-select: none;
+}
+.studio-go:not(:has(.go-disc)) {
+  padding-right: 1.6rem;
+}
+.studio-go:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.05) saturate(1.05);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 70%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--color-gold) 55%, black),
+    0 20px 40px -14px color-mix(in srgb, var(--color-gold) 95%, transparent),
+    0 3px 8px rgba(2, 4, 14, 0.5);
+}
+.studio-go:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 0.1s;
+}
+.studio-go:disabled {
+  cursor: progress;
+  filter: saturate(0.6);
+  opacity: 0.8;
+}
+.studio-go .go-disc {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-night-950) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-night-950) 16%, transparent);
+  transition:
+    transform 0.45s var(--ease-spring),
+    background-color 0.3s ease;
+}
+.studio-go:hover:not(:disabled) .go-disc {
+  transform: translateX(4px);
+  background: color-mix(in srgb, var(--color-night-950) 24%, transparent);
+}
+
+.studio-back {
+  display: inline-flex;
+  min-height: 3.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: 9999px;
+  padding: 0 1.2rem 0 0.5rem;
+  font-family: var(--font-ui);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-night-950) 45%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--star-ring, #f0d6a0) 42%, transparent);
+  transition:
+    box-shadow 0.35s var(--ease-out-expo),
+    color 0.3s ease,
+    transform 0.4s var(--ease-spring);
+  user-select: none;
+}
+.studio-back:hover {
+  color: var(--color-starlight);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--star-ring, #f0d6a0) 75%, transparent),
+    0 10px 24px -14px color-mix(in srgb, var(--color-gold) 70%, transparent);
+}
+.studio-back:active {
+  transform: scale(0.96);
+  transition-duration: 0.1s;
+}
+.studio-back .back-disc {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-starlight) 9%, transparent);
+  transition:
+    transform 0.45s var(--ease-spring),
+    background-color 0.3s ease;
+}
+.studio-back:hover .back-disc {
+  transform: translateX(-3px);
+  background: color-mix(in srgb, var(--color-starlight) 16%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-go:hover:not(:disabled),
+  .studio-go:hover:not(:disabled) .go-disc,
+  .studio-back:hover .back-disc {
+    transform: none;
+  }
 }

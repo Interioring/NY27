@@ -24,7 +24,28 @@ export function currentPath(): string {
   return p === BASE || p.startsWith(BASE + "/") ? p.slice(BASE.length) || "/" : p;
 }
 
+/** Whether the app has moved to another page since this document loaded. */
+let navigated = false;
+let homeSlipped = false;
+
+/**
+ * For a page someone opened straight from a link (the business studio, 21 Dec 2026, the user's
+ * request): puts the maker at "/" underneath it in the history, once, so the browser's or phone's
+ * Back lands on the maker instead of leaving the site. Does nothing after any move inside the app,
+ * on a reload (the entry already has its state) or the second time.
+ */
+export function slipHomeUnder() {
+  if (navigated || homeSlipped || window.history.state !== null) return;
+  // Came from a page of this site (a plain link, a new load): Back already leads there.
+  if (document.referrer && new URL(document.referrer).origin === window.location.origin) return;
+  homeSlipped = true;
+  const here = window.location.pathname + window.location.search + window.location.hash;
+  window.history.replaceState(null, "", href("/"));
+  window.history.pushState(null, "", here);
+}
+
 export function navigate(path: string, state?: unknown) {
+  navigated = true;
   window.history.pushState(state ?? null, "", href(path));
   window.dispatchEvent(new PopStateEvent("popstate", { state: state ?? null }));
   window.scrollTo(0, 0);

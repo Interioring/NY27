@@ -29,8 +29,13 @@ pacing and limits lower the risk; they don't remove it.
 
 ```bash
 SENDER_FAKE=1 npm run sender                        # port 8787; numbers ending 0000 are "not on WhatsApp"
-VITE_SENDER_URL=http://localhost:8787 npm run dev   # then "Send to many people at once" on a greeting you made
+npm run dev                                         # dev looks for the sender at http://localhost:8787 by itself
 ```
+
+Then "Send to many people at once" on a greeting you made. The dev server points at
+`http://localhost:8787` unless `VITE_SENDER_URL` is set (`vite.config.ts`), and the button shows
+only while that sender answers, so start the sender first or reload after starting it. Our own
+sender (ny27-sender.interioring.com) refuses pages opened from localhost.
 
 (PowerShell: `$env:SENDER_FAKE="1"; npm run sender`.) Without `SENDER_FAKE` it links a real WhatsApp.
 

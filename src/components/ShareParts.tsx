@@ -1,4 +1,5 @@
-import { MessageCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ClipboardCopy, MessageCircle } from "lucide-react";
 import { Button } from "./ui.tsx";
 import { isInAppBrowser } from "../lib/share.ts";
 
@@ -12,15 +13,19 @@ export function IconAction({
   label,
   onClick,
   href,
+  lit = false,
   children,
 }: {
   label: string;
   onClick?: () => void;
   href?: string;
+  /** For a moment after it has done its job (a copy): its icon and words light. */
+  lit?: boolean;
   children: React.ReactNode;
 }) {
-  const cls =
-    "flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[0.76rem] font-medium leading-tight text-ink-dim transition-[transform,background-color,color] duration-300 ease-[var(--ease-spring)] hover:-translate-y-0.5 hover:bg-night-700/60 hover:text-starlight active:scale-95 active:duration-100";
+  const cls = `flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[0.76rem] font-medium leading-tight transition-[transform,background-color,color] duration-300 ease-[var(--ease-spring)] hover:-translate-y-0.5 hover:bg-night-700/60 active:scale-95 active:duration-100 ${
+    lit ? "text-gold" : "text-ink-dim hover:text-starlight"
+  }`;
   if (href)
     return (
       <a href={href} target="_blank" rel="noopener" onClick={onClick} className={cls}>
@@ -36,15 +41,76 @@ export function IconAction({
   );
 }
 
-/** "No caption in WhatsApp? Copy caption": some phones drop the words when a video is shared. */
-export function CaptionHelp({ onCopy }: { onCopy: () => void }) {
+/**
+ * A Copy button that says so when it has copied (the user's request, 21 Dec 2026: a toast at
+ * the top of the screen went unseen). The icon turns to a tick and the label to "Copied" for
+ * two seconds, in place, so the eye that tapped it sees it; the width never changes. A failed
+ * copy changes nothing here: `onCopy` says false and the page explains.
+ */
+export function CopyButton({
+  onCopy,
+  label = "Copy",
+  done = "Copied",
+  variant = "inline",
+  className = "",
+  iconClass = "size-4",
+}: {
+  onCopy: () => Promise<boolean>;
+  label?: string;
+  done?: string;
+  /** inline: the text button inside a ring (the link, the message); flame: the one gold button; ring: a ring button. */
+  variant?: "inline" | "flame" | "ring";
+  className?: string;
+  iconClass?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const click = async () => {
+    if (!(await onCopy())) return;
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2200);
+  };
+  const inner = (
+    <>
+      {copied ? (
+        <Check key="done" className={`${iconClass} copied-pop`} strokeWidth={2.4} aria-hidden="true" />
+      ) : (
+        <ClipboardCopy key="copy" className={iconClass} strokeWidth={1.8} aria-hidden="true" />
+      )}
+      {/* Both words share one cell, so the button keeps the longer one's width. */}
+      <span className="grid">
+        <span aria-hidden={copied} className={`[grid-area:1/1] ${copied ? "invisible" : ""}`}>
+          {label}
+        </span>
+        <span aria-hidden={!copied} className={`[grid-area:1/1] ${copied ? "" : "invisible"}`}>
+          {done}
+        </span>
+      </span>
+      <span className="sr-only" role="status">
+        {copied ? done : ""}
+      </span>
+    </>
+  );
+  if (variant === "flame" || variant === "ring")
+    return (
+      <Button variant={variant} onClick={() => void click()} className={className}>
+        {inner}
+      </Button>
+    );
   return (
-    <div className="-my-1 flex items-center justify-center gap-x-1.5 whitespace-nowrap text-[0.88rem] text-ink-dim">
-      <span>No caption in WhatsApp?</span>
-      <button type="button" className="min-h-10 text-starlight underline underline-offset-4" onClick={onCopy}>
-        Copy caption
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={() => void click()}
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.92rem] font-semibold transition-[color,background-color,box-shadow] duration-300 ${
+        copied
+          ? "text-gold [box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-gold)_60%,transparent)]"
+          : "text-starlight hover:bg-night-700/70"
+      } ${className}`}
+    >
+      {inner}
+    </button>
   );
 }
 
@@ -52,7 +118,7 @@ export function CaptionHelp({ onCopy }: { onCopy: () => void }) {
  * On a computer: WhatsApp gives an attached video its own caption box, which a web page
  * can't fill. So: the video is in Downloads, the message is copied, and these are the steps.
  */
-export function WhatsAppSteps({ filename, onCopy, onClose }: { filename: string; onCopy: () => void; onClose: () => void }) {
+export function WhatsAppSteps({ filename, onCopy, onClose }: { filename: string; onCopy: () => Promise<boolean>; onClose: () => void }) {
   return (
     <div className="flex flex-col gap-3" role="region" aria-labelledby="wa-steps-title">
       <h2 id="wa-steps-title" className="font-display text-[1.35rem] font-bold leading-tight text-starlight">
@@ -83,9 +149,7 @@ export function WhatsAppSteps({ filename, onCopy, onClose }: { filename: string;
         <Button variant="quiet" onClick={onClose}>
           Done
         </Button>
-        <Button onClick={onCopy} className="whitespace-nowrap">
-          Copy caption
-        </Button>
+        <CopyButton variant="ring" onCopy={onCopy} label="Copy caption" done="Caption copied" className="whitespace-nowrap" />
         <a
           href="https://wa.me/"
           target="_blank"

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, Download, Link2, MessageCircle, RotateCcw, PencilLine, Flag, Music2, VolumeX, UserPlus, SkipForward } from "lucide-react";
+import { Building2, Check, Download, Link2, MessageCircle, RotateCcw, PencilLine, Flag, Music2, VolumeX, UserPlus, SkipForward } from "lucide-react";
 import { MusicPlayer } from "../audio/player.ts";
 import { greetingPath, type Greeting } from "../../shared/greeting.ts";
 import { filmStyleLine, filmStyleOf } from "../../shared/filmStyles.ts";
+import { milestonesLine } from "../../shared/milestones.ts";
 import { kitFor, kitNow, type OccasionKit } from "../lib/occasion.ts";
+import { filmSky, pageTheme } from "../lib/pageTheme.ts";
+import { usePageChrome } from "../lib/usePageChrome.ts";
 import { FADED_LOOK } from "../midnight/renderer.ts";
+import { isLightPalette, paletteOf } from "../midnight/palettes.ts";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
 import { Button, MakerMark } from "../components/ui.tsx";
 import { PostMessageCard, PostMessageView } from "../components/PostMessage.tsx";
@@ -14,12 +18,12 @@ import { recordVisit, track } from "../lib/analytics.ts";
 import { href, navigate } from "../lib/router.ts";
 import { isMine } from "../lib/mine.ts";
 import { BUSINESS_PATH, businessDraftFrom } from "../lib/business.ts";
-import { AUDIENCES } from "../../shared/business.ts";
+import { BROADCAST_NAMES } from "../../shared/business.ts";
 import { copyText, videoFilename } from "../lib/share.ts";
 import { greetingScene, greetingWords } from "../lib/greetingShare.ts";
 import { useVideoShare } from "../lib/useVideoShare.ts";
 import { midnightFilm } from "../midnight/film.ts";
-import { CaptionHelp, ExportProgress, IconAction, PreparingButton, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
+import { ExportProgress, IconAction, PreparingButton, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
 import { useSenderOnline } from "../lib/sender.ts";
 import { SendManyButton } from "../components/SendManyButton.tsx";
 
@@ -48,6 +52,9 @@ export function GreetingPage({ id }: { id: string }) {
     navState?.greeting?.id === id ? { kind: "ready", greeting: navState.greeting } : { kind: "loading" },
   );
   const mine = useMemo(() => Boolean(navState?.fresh) || isMine(id), [id, navState?.fresh]);
+  // The film has started. Until then the page is its dusk, and there is nothing to replay or skip.
+  const [started, setStarted] = useState(false);
+  const fetched = useRef(load.kind === "loading").current;
   const [playKey, setPlayKey] = useState(0);
   const [skipKey, setSkipKey] = useState(0);
   // Greetings made with "Make one for someone else" can skip to the send actions;
@@ -58,6 +65,10 @@ export function GreetingPage({ id }: { id: string }) {
   const [messageOpen, setMessageOpen] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [toast, setToast] = useState("");
+  // "Copy link" says "Link copied" in place for a moment.
+  const [linkCopied, setLinkCopied] = useState(false);
+  const linkCopiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(linkCopiedTimer.current), []);
   const sendMany = useSenderOnline() === true;
   const [reported, setReported] = useState(false);
   // When the film on the page ends (performance.now()), so the video made alongside it gives way until then.
@@ -96,7 +107,10 @@ export function GreetingPage({ id }: { id: string }) {
   const fetchIt = useCallback(() => {
     setLoad({ kind: "loading" });
     fetchGreeting(id)
-      .then((greeting) => setLoad({ kind: "ready", greeting }))
+      .then((greeting) => {
+        setKit(kitNow(greeting)); // with the greeting, so no page without its film shows in between
+        setLoad({ kind: "ready", greeting });
+      })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 404)
           setLoad({ kind: "missing", message: "Greetings stay up for 45 days, or until someone reports them. Make a new one in under a minute." });
@@ -166,7 +180,8 @@ export function GreetingPage({ id }: { id: string }) {
     musicRef.current.unlock(); // inside the tap, before any await
     setMusic("loading");
     try {
-      await kit.film.renderMusic(data);
+      // asked for while the film is still on its way: the two start together
+      await Promise.all([kit.film.renderMusic(data), kit.film.loadFonts(sceneData)]);
       setMusic("on");
       restart(true);
     } catch {
@@ -206,13 +221,19 @@ export function GreetingPage({ id }: { id: string }) {
   });
   const { video, view, stepsFile } = share;
 
+  // The page wears the greeting's film, as the maker and the studio do (the user's request, 22 Dec
+  // 2026: everything "according to the theme selected"). An old Diwali greeting has colours of its own.
+  const filmStyle = load.kind === "ready" && load.greeting.occasion === "newyear" ? filmStyleOf(load.greeting.look) : null;
+  usePageChrome(filmStyle);
+  const theme = filmStyle ? pageTheme(filmStyle) : undefined;
+
   if (load.kind !== "ready") {
     return <Unavailable state={load} onRetry={fetchIt} />;
   }
   // The greeting is here but its film is still arriving (the room and Diwali films are separate downloads).
   if (!kit) {
     return (
-      <div className="grid h-dvh place-items-center bg-night-950">
+      <div className="grid h-dvh place-items-center bg-night-950" style={theme}>
         <p role="status" className="text-[1.05rem] text-ink-dim">
           Opening your greeting…
         </p>
@@ -223,30 +244,39 @@ export function GreetingPage({ id }: { id: string }) {
   const greeting = load.greeting;
   // A business's greeting speaks for the business, and offers the studio to other businesses.
   const brand = greeting.branding;
+  // Where the film is light under the top buttons (the Concept Sketch's paper once it shrinks for the
+  // actions, Handover Day's lit ceiling on a phone) they get a dark pill of their own.
+  const onLight = filmStyle === "handover" || isLightPalette(paletteOf(filmStyleOf(greeting.look)));
   // Room for whichever panel is showing: the open message, else the role's actions.
   const panelHeight = stepsFile ? STEPS_HEIGHT : messageOpen ? (mine || captionOpen ? MESSAGE_HEIGHT.sender : MESSAGE_HEIGHT.recipient) : mine ? (sendMany ? ACTIONS_HEIGHT.senderWithMany : ACTIONS_HEIGHT.sender) : ACTIONS_HEIGHT.recipient;
   const { postText, caption, linkFor } = words!;
 
+  // Copy buttons confirm in place ("Copied"); only a failure needs words of its own.
   const copyPostMessage = async () => {
     track("share_post_message");
-    say((await copyText(postText)) ? "Message copied. Paste it with the video." : "Couldn't copy the message.");
+    const ok = await copyText(postText);
+    if (!ok) say("Couldn't copy the message. Select it to copy.");
+    return ok;
   };
 
   // Where the caption can't be copied, it opens in the message panel to select by hand.
   const copyCaption = async () => {
-    if (await copyText(caption)) {
-      say("Caption copied.");
-    } else {
+    const ok = await copyText(caption);
+    if (!ok) {
       share.closeSteps();
       setCaptionOpen(true);
       setMessageOpen(true);
     }
+    return ok;
   };
-  const captionControls = <CaptionHelp onCopy={() => void copyCaption()} />;
 
   const copy = async () => {
     track("share_copy");
-    say((await copyText(linkFor("copy"))) ? "Link copied" : "Couldn't copy the link. Use WhatsApp instead.");
+    if (await copyText(linkFor("copy"))) {
+      setLinkCopied(true);
+      clearTimeout(linkCopiedTimer.current);
+      linkCopiedTimer.current = setTimeout(() => setLinkCopied(false), 2200);
+    } else say("Couldn't copy the link. Use WhatsApp instead.");
   };
 
   const editThis = () => {
@@ -260,7 +290,7 @@ export function GreetingPage({ id }: { id: string }) {
     track("business_cta");
     const q = new URLSearchParams({ ref: greeting.id });
     const name = greeting.recipientName.trim();
-    if (!mine && !brand && !(AUDIENCES as readonly string[]).includes(name)) q.set("business", name);
+    if (!mine && !brand && !BROADCAST_NAMES.includes(name)) q.set("business", name);
     navigate(`${BUSINESS_PATH}?${q}`);
   };
 
@@ -283,7 +313,7 @@ export function GreetingPage({ id }: { id: string }) {
   };
 
   return (
-    <div className={`relative h-dvh overflow-hidden ${kit.ground}`}>
+    <div className={`relative h-dvh overflow-hidden text-ink ${theme ? "style-themed" : ""} ${kit.ground}`} style={theme}>
       <h1 className="sr-only">
         A {kit.noun} greeting for {greeting.recipientName}
       </h1>
@@ -299,21 +329,26 @@ export function GreetingPage({ id }: { id: string }) {
         skipKey={skipKey}
         skipTo={SKIP_TO}
         onTime={onTime}
+        onReady={() => setStarted(true)}
         label={
           !brand
             ? kit.describe(greeting)
             : filmStyleOf(greeting.look) === "mandala"
               ? `${kit.describe(greeting)} The ${brand.businessName} logo shines at the dial's centre.`
-              : `A New Year greeting for ${greeting.recipientName}: ${filmStyleLine(filmStyleOf(greeting.look), brand.businessName)} Then the wish "${greeting.message}". Happy New Year 2027. May your lives and homes shine brighter. Warm New Year wishes from ${brand.businessName}.`
+              : `A New Year greeting for ${greeting.recipientName}: ${filmStyleLine(filmStyleOf(greeting.look), brand.businessName)}${brand.milestones ? ` It shows ${milestonesLine(brand.milestones)}.` : ""} Then the wish "${greeting.message}". Happy New Year 2027. May your lives and homes shine brighter. Warm New Year wishes from ${brand.businessName}.`
         }
       />
+
+      <Dusk sky={filmStyle ? filmSky(filmStyle) : undefined} said={fetched} lifted={started} />
 
       <button
         type="button"
         onClick={toggleMusic}
         disabled={music === "loading"}
         className={`absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[0.9rem] font-medium transition-colors ${
-          music === "on" ? "text-ink-dim hover:text-starlight" : "star-ring bg-night-900/40 text-starlight hover:bg-night-700/70"
+          music === "on"
+            ? `text-ink-dim hover:text-starlight ${onLight ? "star-ring bg-night-950/85" : ""}`
+            : `star-ring text-starlight hover:bg-night-700/70 ${onLight ? "bg-night-950/85" : "bg-night-900/40"}`
         }`}
       >
         {music === "on" ? (
@@ -327,13 +362,13 @@ export function GreetingPage({ id }: { id: string }) {
       <button
         type="button"
         onClick={() => restart(music === "on")}
-        className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[0.9rem] text-ink-dim hover:text-starlight"
+        className={`absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[0.9rem] text-ink-dim hover:text-starlight ${onLight ? "star-ring bg-night-950/85" : ""} ${started ? "" : "invisible"}`}
       >
         <RotateCcw className="size-4" strokeWidth={1.8} aria-hidden="true" />
         Replay
       </button>
 
-      {skippable && !showActions && (
+      {skippable && started && !showActions && (
         <div className="absolute inset-x-0 bottom-0 z-10 flex justify-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <Button onClick={skipToSend}>
             <SkipForward className="size-[1.05rem]" strokeWidth={1.8} aria-hidden="true" />
@@ -354,13 +389,21 @@ export function GreetingPage({ id }: { id: string }) {
         {/* Each state of the drawer takes the last one's place with the same eased rise. */}
         {stepsFile ? (
           <div key="steps" className="swap-in mx-auto w-full max-w-[28rem]">
-            <WhatsAppSteps filename={stepsFile} onCopy={() => void copyCaption()} onClose={share.closeSteps} />
+            <WhatsAppSteps filename={stepsFile} onCopy={copyCaption} onClose={share.closeSteps} />
           </div>
         ) : messageOpen ? (
           <div key="message" className="swap-in mx-auto w-full max-w-[28rem]">
             <PostMessageView
               text={captionOpen ? caption : postText}
-              onCopy={captionOpen ? async () => say((await copyText(caption)) ? "Caption copied." : "Select the caption to copy it.") : copyPostMessage}
+              onCopy={
+                captionOpen
+                  ? async () => {
+                      const ok = await copyText(caption);
+                      if (!ok) say("Select the caption to copy it.");
+                      return ok;
+                    }
+                  : copyPostMessage
+              }
               onClose={() => {
                 setCaptionOpen(false);
                 setMessageOpen(false);
@@ -397,13 +440,11 @@ export function GreetingPage({ id }: { id: string }) {
                     Save video
                   </button>
                 </p>
-                {captionControls}
               </div>
             ) : mine && video.kind === "working" ? (
               <div key="preparing" className="flex flex-col gap-1">
                 {/* Asked early: send the moment it's ready (the phone may want one more tap by then). */}
                 <PreparingButton progress={video.progress} asked={false} onTap={share.askEarly} />
-                {captionControls}
               </div>
             ) : mine ? (
               <div key="send" className="flex flex-col gap-1">
@@ -411,7 +452,6 @@ export function GreetingPage({ id }: { id: string }) {
                   <MessageCircle className="size-5" strokeWidth={2} aria-hidden="true" />
                   Send on WhatsApp
                 </Button>
-                {share.method && captionControls}
               </div>
             ) : (
               <Button key="send" variant="flame" onClick={greeting.senderName && !brand ? sendBack : () => makeOwn()} className="min-w-0">
@@ -439,8 +479,12 @@ export function GreetingPage({ id }: { id: string }) {
                   <MessageCircle className="size-5" strokeWidth={1.8} aria-hidden="true" />
                 </IconAction>
               ) : null}
-              <IconAction label="Copy link" onClick={copy}>
-                <Link2 className="size-5" strokeWidth={1.8} aria-hidden="true" />
+              <IconAction label={linkCopied ? "Link copied" : "Copy link"} onClick={copy} lit={linkCopied}>
+                {linkCopied ? (
+                  <Check className="copied-pop size-5" strokeWidth={2.4} aria-hidden="true" />
+                ) : (
+                  <Link2 className="size-5" strokeWidth={1.8} aria-hidden="true" />
+                )}
               </IconAction>
               {mine && view.kind !== "ready" && (
                 <IconAction label="Edit" onClick={editThis}>
@@ -533,6 +577,35 @@ export function GreetingPage({ id }: { id: string }) {
             {toast}
           </span>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What a greeting opens on while its film arrives (one made of pictures brings about 1 MB): the film's own
+ * sky at dusk, with the words the page was already loading with (`said`), whose night it comes out of. It
+ * lifts by itself as the film starts, and a film that is at hand starts with nothing in front of it.
+ */
+function Dusk({ sky, said, lifted }: { sky: string | undefined; said: boolean; lifted: boolean }) {
+  const since = useRef(performance.now());
+  const [state, setState] = useState<"up" | "lifting" | "gone">("up");
+  const [night, setNight] = useState(said);
+  useEffect(() => {
+    const next = requestAnimationFrame(() => setNight(false));
+    return () => cancelAnimationFrame(next);
+  }, []);
+  useEffect(() => {
+    if (lifted) setState(performance.now() - since.current < 400 ? "gone" : "lifting");
+  }, [lifted]);
+  if (state === "gone") return null;
+  return (
+    <div className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${state === "lifting" ? "opacity-0" : ""}`} style={{ background: sky }}>
+      {said && <div className={`absolute inset-0 transition-opacity duration-500 ${night ? "" : "opacity-0"}`} style={{ background: filmSky("mandala") }} />}
+      <div className="relative mx-auto flex h-full max-w-[28rem] flex-col justify-end px-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <p role="status" className={`font-display text-[2rem] font-semibold text-ink ${said ? "" : "rise-in [animation-delay:500ms]"}`}>
+          Opening your greeting…
+        </p>
       </div>
     </div>
   );

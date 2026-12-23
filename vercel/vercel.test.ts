@@ -98,7 +98,7 @@ describe("the backend on Vercel", () => {
     expect(await look(greetingBody({ look: "sky:doors", branding }))).toEqual(["sky:doors", "sky:doors"]);
     expect(await look(greetingBody({ look: "sky:threshold", branding }))).toEqual(["sky:threshold", "sky:threshold"]);
     expect(await look(greetingBody({ look: "sky:nonsense", branding }))).toEqual(["sky:midnight", "sky:midnight"]);
-    // a personal greeting keeps any of the twenty films too (15 Dec 2026: every film in the final app): the maker's Drawing Set, a room, a celebration, the mandala
+    // a personal greeting keeps any of the films too (15 Dec 2026: every film in the final app): the maker's Drawing Set, a room, a celebration, the mandala
     const personal = "203.0.113.21";
     expect(await look(greetingBody({ look: "sky:drawing" }), personal)).toEqual(["sky:drawing", "sky:drawing"]);
     expect(await look(greetingBody({ look: "sky:doors" }), personal)).toEqual(["sky:doors", "sky:doors"]);
@@ -109,6 +109,34 @@ describe("the backend on Vercel", () => {
     expect(await look(greetingBody({ look: "sky:faded" }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
     expect(await look(greetingBody({ look: "sky:night:doors" }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
     expect(await look(greetingBody({ look: undefined }), personal)).toEqual(["sky:midnight", "sky:midnight"]);
+  });
+
+  it("keeps a studio's own numbers on the film made of them, and that film only for a business with numbers", async () => {
+    const lead = (await (
+      await call("/api/business-leads", { method: "POST", body: JSON.stringify({ businessName: "Nook & Co", email: "hi@nook.in", phone: "9876511111" }) })
+    ).json()) as { token: string };
+    const ip = "203.0.113.44";
+    const branding = { leadToken: lead.token, businessName: "Nook & Co" };
+    const numbers = { items: [{ value: "1480", label: "Homes finished" }, { value: "", label: "Cities we work in" }, { value: "12", label: "Years of design" }], note: " Pune · Since 2014 " };
+    const kept = { items: [{ value: "1,480", label: "Homes finished" }, { value: "12", label: "Years of design" }], note: "Pune · Since 2014" };
+    type Made = { id: string; look?: string; branding?: { milestones?: unknown } };
+    const make = async (body: Record<string, unknown>) => call("/api/greetings", { method: "POST", body: greetingBody(body), ip });
+
+    const res = await make({ look: "sky:milestones", branding: { ...branding, milestones: numbers } });
+    expect(res.status).toBe(201);
+    const made = (await res.json()) as Made;
+    const read = (await (await call(`/api/greetings/${made.id}`)).json()) as Made;
+    for (const g of [made, read]) expect([g.look, g.branding?.milestones]).toEqual(["sky:milestones", kept]);
+    expect(await (await call(`/g/${made.id}`)).text()).toContain("1,480 homes finished, 12 years of design.");
+
+    // no numbers, or one that isn't a number: said, not saved
+    expect((await make({ look: "sky:milestones", branding })).status).toBe(400);
+    expect((await make({ look: "sky:milestones", branding: { ...branding, milestones: { items: [{ value: "many", label: "Homes" }] } } })).status).toBe(400);
+    // another film carries none
+    const other = (await (await make({ look: "sky:threshold", branding: { ...branding, milestones: numbers } })).json()) as Made;
+    expect([other.look, other.branding?.milestones]).toEqual(["sky:threshold", undefined]);
+    // a personal greeting has no studio to speak for
+    expect(((await (await make({ look: "sky:milestones" })).json()) as Made).look).toBe("sky:midnight");
   });
 
   it("describes a greeting's film in its link preview, as the film it is", async () => {

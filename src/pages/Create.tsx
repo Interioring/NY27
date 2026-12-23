@@ -1,16 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, PencilLine } from "lucide-react";
+import { flushSync } from "react-dom";
+import { Briefcase, ChevronRight, ImagePlus, RefreshCw, PencilLine } from "lucide-react";
 import { LIMITS, STYLE_LABELS, WISH_STYLES, cleanText, type WishStyle } from "../../shared/greeting.ts";
-import { PERSONAL_STYLE, filmEntry, filmStyleLook, isFilmStyleId, type FilmStyleId } from "../../shared/filmStyles.ts";
+import { FILMS, PERSONAL_STYLE, filmEntry, filmStyleLook, offeredFilm, type FilmStyleId } from "../../shared/filmStyles.ts";
 import { CURATED_WISHES } from "../../shared/wishes.ts";
 import { FilmStage } from "../components/FilmPicker.tsx";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
+import { mayWarm } from "../midnight/roomLoader.ts";
 import { Button, MakerMark, StepNumber } from "../components/ui.tsx";
 import { createGreeting } from "../lib/api.ts";
 import { recordVisit, track } from "../lib/analytics.ts";
 import { href, navigate } from "../lib/router.ts";
-import { BUSINESS_PATH } from "../lib/business.ts";
+import { BUSINESS_PATH, NUMBERS_PATH } from "../lib/business.ts";
 import { pageTheme } from "../lib/pageTheme.ts";
+import { usePageChrome } from "../lib/usePageChrome.ts";
 import { randomSeed } from "../greeting/random.ts";
 import { rememberMine } from "../lib/mine.ts";
 import type { MakerDraft } from "../lib/occasion.ts";
@@ -34,8 +37,9 @@ function loadDraft(): Draft {
     const raw = sessionStorage.getItem(DRAFT_KEY) ?? sessionStorage.getItem("newyear2027:draft");
     const fromNav = (history.state as { draft?: Draft } | null)?.draft;
     const d = fromNav ?? (raw ? (JSON.parse(raw) as Draft) : null);
-    // a draft from before the films could be chosen has none: it opens on the Drawing Set
-    if (d && typeof d.name === "string" && typeof d.message === "string" && WISH_STYLES.includes(d.style)) return { ...fallback, ...d, film: isFilmStyleId(d.film) ? d.film : PERSONAL_STYLE };
+    // a draft from before the films could be chosen has none: it opens on the Drawing Set; one in a
+    // retired film opens on the film in its place
+    if (d && typeof d.name === "string" && typeof d.message === "string" && WISH_STYLES.includes(d.style)) return { ...fallback, ...d, film: offeredFilm(d.film, PERSONAL_STYLE) };
   } catch {
     // ignore unreadable drafts
   }
@@ -59,6 +63,7 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const wishRef = useRef<HTMLTextAreaElement>(null);
+  const senderRef = useRef<HTMLInputElement>(null);
   // Made with "Make one for someone else": this greeting may skip to the send actions.
   const repeatRef = useRef(Boolean((history.state as { another?: boolean } | null)?.another));
   const startedRef = useRef(false);
@@ -99,9 +104,34 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
   }, [draft.message]);
 
   const film = filmEntry(draft.film ?? PERSONAL_STYLE);
+  // The film the canvas draws, and the colours the page wears: they follow the picker ~70 ms after
+  // a tap (FilmStage's onArrive; the user's request, 21 Dec 2026: a switch should land in
+  // milliseconds), while the deck's stills still cover the window. Only the film a quick run of
+  // taps stops on is built, and its neighbours are made ready ahead (warmLooks).
+  const [stageFilm, setStageFilm] = useState<FilmStyleId>(film.id);
+  const [stepping, setStepping] = useState(false);
+  usePageChrome(stageFilm);
+  const arrive = (id: FilmStyleId) => {
+    // The colours change at once (`film-fade` turns the token transitions off for the swap, so
+    // the page is restyled once, not on every frame); the canvas's own sky and backdrop crossfade.
+    // A view transition here froze a snapshot of the old page over the sliding cards for 0.55 s.
+    const root = document.documentElement;
+    root.classList.add("film-fade");
+    flushSync(() => {
+      setStageFilm(id);
+      setStepping(true);
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("film-fade")));
+  };
+  // the films either side of the one on show, made ready off the page while the deck rests (one made
+  // of pictures, about 1 MB, only once the visitor has stepped along the films: `mayWarm`)
+  const warmLooks = useMemo(() => {
+    const at = FILMS.findIndex((f) => f.id === stageFilm);
+    return [1, -1].map((by) => FILMS[(at + by + FILMS.length) % FILMS.length].id).filter((id) => mayWarm(id, stepping)).map(filmStyleLook);
+  }, [stageFilm, stepping]);
   const sceneData = useMemo(
-    () => ({ recipientName: cleanText(draft.name, LIMITS.nameMax), message: draft.message, seed: draft.seed, look: filmStyleLook(film.id) }),
-    [draft.name, draft.message, draft.seed, film.id],
+    () => ({ recipientName: cleanText(draft.name, LIMITS.nameMax), message: draft.message, seed: draft.seed, look: filmStyleLook(stageFilm) }),
+    [draft.name, draft.message, draft.seed, stageFilm],
   );
   const senderLeft = LIMITS.senderMax - draft.sender.length;
 
@@ -113,12 +143,10 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
     setDraft((d) => ({ ...d, ...patch }));
   };
 
-  // Another film plays from its start on the stage, so each one is seen being made.
-  const [playKey, setPlayKey] = useState(0);
+  // The first film builds on the stage; another one arrives at rest, on the frame its card's
+  // still shows, so the still gives way to it without a jump.
   const chooseFilm = (id: FilmStyleId) => {
-    if (id === film.id) return;
-    update({ film: id });
-    setPlayKey((k) => k + 1);
+    if (id !== film.id) update({ film: id });
   };
 
   // A typed wish set aside by "Another wish" or a style change, so it can come back.
@@ -205,38 +233,53 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
     }
   };
 
+  // To the business studio inside the app, so Back returns here.
+  const toBusiness = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    track("business_cta");
+    navigate(e.currentTarget.dataset.film === "numbers" ? NUMBERS_PATH : BUSINESS_PATH);
+  };
+
   const nameLeft = LIMITS.nameMax - draft.name.length;
   const msgLeft = LIMITS.messageMax - draft.message.length;
   const typedName = sceneData.recipientName;
 
   return (
     // The page wears the chosen film's colours (the card, its text, rings and the gold button), as the stage does.
-    <div className="style-themed relative min-h-dvh overflow-x-clip bg-night-950 text-ink" style={pageTheme(film.id)}>
+    <div className="style-themed relative min-h-dvh overflow-x-clip bg-night-950 text-ink" style={pageTheme(stageFilm)}>
       <SceneCanvas
         mode="stage"
         film={midnightFilm}
         data={sceneData}
         stageRef={stageRef}
-        playKey={playKey}
+        clipStage
+        warmLooks={warmLooks}
         label={`The ${film.name} film: ${film.scene}${typedName ? `, and the name ${typedName} glowing in it` : ""}`}
       />
 
       <main className="card-studio card-studio--midnight">
-        <header className="card-studio-header rise-in">
-          <nav aria-label="Card studios" className="card-studio-nav">
-            <MakerMark />
-            <a href={href(BUSINESS_PATH)}>Business cards</a>
-          </nav>
-          <h1 className="font-display text-[2.75rem] font-semibold leading-[0.98] tracking-[-0.02em] text-starlight text-balance sm:text-[3.3rem]">
-            Ring in 2027
-          </h1>
-          <p className="mt-3 max-w-[34ch] text-[1.04rem] leading-snug text-ink-dim text-pretty">
-            Turn your New Year wish into a short film. Pick one of twenty, then add a name and a wish.
-          </p>
-        </header>
+        <nav aria-label="Card studios" className="card-studio-nav rise-in">
+          <MakerMark />
+          <a href={href(BUSINESS_PATH)} onClick={toBusiness} className="business-pill glint">
+            <Briefcase className="pill-icon size-4" strokeWidth={1.9} aria-hidden="true" />
+            Business cards
+            <ChevronRight className="pill-arrow size-4" strokeWidth={2.2} aria-hidden="true" />
+          </a>
+        </nav>
 
-        {/* The canvas draws the chosen film (the Drawing Set to start with) and the name inside this box; the picker steps through the films. */}
-        <FilmStage stageRef={stageRef} film={film.id} onChange={chooseFilm} />
+        <div className="maker-film">
+          <header className="card-studio-header rise-in">
+            <h1 className="font-display font-semibold tracking-[-0.02em] text-starlight text-balance">Ring in 2027</h1>
+            <p className="mt-2.5 max-w-[42ch] text-[1.02rem] leading-snug text-ink-dim text-pretty">
+              Turn your New Year wish into a short film. Pick one of twenty-three, then add a name and a wish.
+            </p>
+          </header>
+
+          {/* The canvas draws the chosen film (the Drawing Set to start with) and the name inside this box; the picker steps through the films. */}
+          {/* No entrance animation here: the canvas measures this box, and a moving box would put the film off its frame. */}
+          <FilmStage stageRef={stageRef} film={film.id} onChange={chooseFilm} onArrive={arrive} />
+        </div>
 
         <form onSubmit={submit} noValidate className="card-studio-form">
           <section aria-labelledby="step-name" {...stepProps(1)} className="rise-in [animation-delay:120ms]">
@@ -246,7 +289,7 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
                 Their name
               </label>
             </div>
-            <div className={`star-edge mt-2 pb-2 ${nameError ? "is-invalid" : ""}`}>
+            <div className={`spark-edge mt-2 ${nameError ? "is-invalid" : ""} ${draft.name ? "is-written" : ""}`}>
               <input
                 id="recipient"
                 aria-required="true"
@@ -263,7 +306,7 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
                   update({ name: e.target.value });
                   if (nameError) setNameError("");
                 }}
-                className="w-full bg-transparent text-[1.35rem] font-medium leading-tight text-starlight placeholder:text-ink-faint focus:outline-none"
+                className="w-full bg-transparent font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-starlight placeholder:font-ui placeholder:text-[1.3rem] placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-faint focus:outline-none"
               />
             </div>
             <div className="flex justify-between text-[0.9rem]">
@@ -308,7 +351,7 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
               })}
             </div>
 
-            <div className="star-edge mt-4 pb-2">
+            <div className={`spark-edge mt-4 ${draft.message ? "is-written" : ""}`}>
               <textarea
                 id="wish"
                 ref={wishRef}
@@ -356,9 +399,10 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
                 From <span className="font-normal text-ink-faint">(optional)</span>
               </label>
             </div>
-            <div className="star-edge mt-2 pb-2">
+            <div className={`spark-edge mt-2 ${draft.sender ? "is-written" : ""}`}>
               <input
                 id="sender"
+                ref={senderRef}
                 value={draft.sender}
                 maxLength={LIMITS.senderMax}
                 autoComplete="name"
@@ -390,6 +434,34 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
             </div>
           </div>
         </form>
+
+        {/* For a business: the same films with its logo, offered plainly (the user's request, 21 Dec 2026: the nav link alone went unseen). */}
+        <aside aria-labelledby="business-band-title" className="business-band rise-in [animation-delay:420ms]">
+          <span className="business-band-plate" aria-hidden="true">
+            <ImagePlus className="size-6" strokeWidth={1.6} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="business-band-title" className="font-display text-[1.55rem] font-semibold leading-tight tracking-[-0.01em] text-starlight text-balance sm:text-[1.8rem]">
+              Have a business? Put your logo in the film.
+            </h2>
+            <p className="mt-1.5 max-w-[46ch] text-[0.98rem] leading-snug text-ink-dim text-pretty">
+              Send your clients a New Year film with your logo, your name and a wish of your own. Free, in three steps.
+            </p>
+            <p className="mt-2.5 max-w-[46ch] text-[0.98rem] leading-snug text-ink-dim text-pretty">
+              Or{" "}
+              <a href={href(NUMBERS_PATH)} data-film="numbers" onClick={toBusiness} className="business-band-more">
+                show your work in numbers
+              </a>
+              : homes finished, happy homeowners, years of design.
+            </p>
+          </div>
+          <a href={href(BUSINESS_PATH)} onClick={toBusiness} className="business-band-go glint">
+            Make a business card
+            <span aria-hidden="true" className="go-disc">
+              <ChevronRight className="size-[1.05rem]" strokeWidth={2.4} />
+            </span>
+          </a>
+        </aside>
 
         <footer className="mt-12 flex flex-col items-start gap-3">
           <p className="max-w-[40ch] text-[0.8rem] leading-snug text-ink-faint">

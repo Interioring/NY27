@@ -8,6 +8,13 @@ export interface FilmRenderer {
   resize(width: number, height: number, region?: Rect): void;
   /** Stage mode: words set beside the stage (canvas pixels), which the page's backdrop scene keeps out of; null for none. */
   keepClear?(aside: Rect | null): void;
+  /** Stage mode: keep the film inside the stage box, with these rounded corners (canvas pixels); null to let it run free. */
+  clipStage?(radius: number | null): void;
+  /**
+   * Stage mode: draw this look once off the page, so its first frame on the page is quick. True
+   * means call again (it works in steps), a promise means call again once it settles, false means done.
+   */
+  warm?(look: string): boolean | Promise<void>;
   /** A pure function of the data and the time, so the page and the video are the same frames. */
   draw(t: number): void;
 }
@@ -27,7 +34,12 @@ export interface Film {
   /** A still frame with the whole greeting composed, for reduced motion. */
   stillFrame: number;
   create(canvas: HTMLCanvasElement, mode: RenderMode): FilmRenderer;
-  loadFonts(data: SceneData): Promise<void>;
+  /**
+   * Waits for what the film is drawn with: its room, its pictures, its faces. A page goes on without what
+   * can't be had. A "stage" doesn't wait for pictures: its sky shows until they come, behind the deck's still.
+   * For a "video" a room or a picture that can't be had rejects: no video is better than one of an empty room.
+   */
+  loadFonts(data: SceneData, use?: "stage" | "video"): Promise<void>;
   /** The score for this greeting (a business's film may sound different: no fireworks). */
   renderMusic(data?: SceneData): Promise<AudioBuffer>;
 }

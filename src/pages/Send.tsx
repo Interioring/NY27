@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, FileUp, LogOut, QrCode, ShieldCheck, Smartphone, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, FileUp, LogOut, QrCode, ShieldCheck, Smartphone, X } from "lucide-react";
 import { MAX_CONTACTS, normalizePhone, parseContacts, type Contact } from "../../shared/contacts.ts";
 import { cleanText, greetingPath, LIMITS, type Greeting } from "../../shared/greeting.ts";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
-import { Button, MakerMark } from "../components/ui.tsx";
+import { Button, MakerMark, StepNumber } from "../components/ui.tsx";
+import { DraftField, fieldInput } from "../components/DraftField.tsx";
+import { BackButton, GoButton } from "../components/StudioButtons.tsx";
 import { filmStyleOf } from "../../shared/filmStyles.ts";
 import { detectExport, ExportCancelled, exportGreetingVideo } from "../export/exportVideo.ts";
 import { greetingScene, greetingWords } from "../lib/greetingShare.ts";
 import { kitFor } from "../lib/occasion.ts";
 import { pageTheme } from "../lib/pageTheme.ts";
+import { usePageChrome } from "../lib/usePageChrome.ts";
 import { nightLook } from "../midnight/ambience.ts";
 import { midnightFilm } from "../midnight/film.ts";
 import { navigate } from "../lib/router.ts";
+import { BUSINESS_PATH } from "../lib/business.ts";
 import { checkNumbers, endLink, linkState, sendVideoTo, SenderError, startLink, unlink, type LinkState, type SenderSession } from "../lib/sender.ts";
 
 const KEPT = "diwali2026:send";
@@ -32,9 +36,12 @@ type Person = Pick<Contact, "name" | "phone">;
 type Step = "people" | "link" | "send";
 type Progress = Record<string, { outcome: Outcome; note?: string }>;
 
-const field = "h-[3.1rem] w-full rounded-xl bg-night-800/80 px-3.5 text-[1.05rem] font-medium text-ink placeholder:text-ink-faint outline-none";
-const card = "rounded-[1.25rem] border border-night-700 bg-night-900/70";
-const fieldLabel = "flex flex-col gap-1.5 text-[0.85rem] font-semibold text-ink-dim";
+// Nothing here is a raised card (as in the business studio): panels float on the night, parted by
+// a faint floor line where they need one; fields are the studio's gallery floor (DraftField).
+const card = "border-t border-starlight/15 pt-4";
+// A ring control, like the site's own (`Button`), for a label that wraps a file input.
+const ringLabel =
+  "star-ring inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-night-900/40 px-5 text-[0.98rem] font-semibold text-ink transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] hover:scale-[1.03] hover:bg-night-700/70 hover:text-starlight focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-gold)] active:scale-[0.97]";
 
 /** "+91 98765 43210" for the home code, else the digits with a plus. */
 const shownPhone = (phone: string) => (phone.length === 12 && phone.startsWith("91") ? `+91 ${phone.slice(2, 7)} ${phone.slice(7)}` : `+${phone}`);
@@ -44,15 +51,21 @@ const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code: string) => void; onAdd: (p: Person) => string; label: string }) {
   const [name, setName] = useState("");
   const [number, setNumber] = useState("");
-  const [error, setError] = useState("");
+  // The problem, and the field it belongs to (that field turns coral and takes focus).
+  const [error, setErrorAt] = useState<{ at: "name" | "number" | "form"; text: string } | null>(null);
+  const setError = (text = "", at: "name" | "number" | "form" = "form") => {
+    setErrorAt(text ? { at, text } : null);
+    if (text && at !== "form") requestAnimationFrame(() => document.getElementById(`${uid}-${at}`)?.focus());
+  };
   const nameRef = useRef<HTMLInputElement>(null);
+  const uid = useId();
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = cleanText(name, LIMITS.nameMax);
-    if (!clean) return setError("Add the name their film should say.");
+    if (!clean) return setError("Add the name their film should say.", "name");
     const { phone, problem } = normalizePhone(number, code || "91");
-    if (problem) return setError(number.trim() ? "Check the number: it doesn't look complete." : "Add their WhatsApp number.");
+    if (problem) return setError(number.trim() ? "Check the number: it doesn't look complete." : "Add their WhatsApp number.", "number");
     const refused = onAdd({ name: clean, phone });
     if (refused) return setError(refused);
     setName("");
@@ -62,42 +75,37 @@ function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code
   };
 
   return (
-    <form onSubmit={add} noValidate className={`${card} flex flex-col gap-3 p-3.5`}>
-      <label className={fieldLabel}>
-        Name on their film
-        <span className="star-edge block rounded-xl">
-          <input ref={nameRef} value={name} onChange={(e) => (setName(e.target.value), setError(""))} maxLength={LIMITS.nameMax} autoComplete="off" enterKeyHint="next" placeholder="Amma" className={field} />
-        </span>
-      </label>
-      <div className="flex gap-2">
-        <label className={`${fieldLabel} w-[4.6rem] shrink-0`}>
-          Code
-          <span className="star-edge flex items-center rounded-xl bg-night-800/80 pl-3 text-[1.05rem] text-ink">
-            +
-            <input value={code} onChange={(e) => onCode(e.target.value.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" className={`${field} bg-transparent pl-0.5`} />
+    <form onSubmit={add} noValidate className="flex flex-col gap-5">
+      <DraftField id={`${uid}-name`} label="Name on their film" error={error?.at === "name" ? error.text : undefined}>
+        <input id={`${uid}-name`} ref={nameRef} value={name} onChange={(e) => (setName(e.target.value), setError(""))} maxLength={LIMITS.nameMax} autoComplete="off" enterKeyHint="next" placeholder="e.g. Amma" aria-invalid={error?.at === "name"} aria-describedby={error?.at === "name" ? `${uid}-name-error` : undefined} className={fieldInput} />
+      </DraftField>
+      <div className="flex gap-4">
+        <DraftField id={`${uid}-code`} label="Code" className="w-[4.6rem] shrink-0">
+          <span className="mt-1.5 flex items-baseline text-[1.12rem] font-medium text-starlight">
+            <span aria-hidden="true">+</span>
+            <input id={`${uid}-code`} value={code} onChange={(e) => onCode(e.target.value.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" className={`${fieldInput} !mt-0 pl-0.5`} />
           </span>
-        </label>
-        <label className={`${fieldLabel} min-w-0 flex-1`}>
-          WhatsApp number
-          <span className="star-edge block rounded-xl">
-            <input value={number} onChange={(e) => (setNumber(e.target.value), setError(""))} type="tel" autoComplete="off" enterKeyHint="done" placeholder="98765 43210" className={field} />
-          </span>
-        </label>
+        </DraftField>
+        <DraftField id={`${uid}-number`} label="WhatsApp number" className="min-w-0 flex-1" error={error?.at === "number" ? error.text : undefined}>
+          <input id={`${uid}-number`} value={number} onChange={(e) => (setNumber(e.target.value), setError(""))} type="tel" autoComplete="off" enterKeyHint="done" placeholder="e.g. 98765 43210" aria-invalid={error?.at === "number"} aria-describedby={error?.at === "number" ? `${uid}-number-error` : undefined} className={fieldInput} />
+        </DraftField>
       </div>
-      {error && (
-        <p role="alert" className="text-[0.85rem] text-alert">
-          {error}
+      {error?.at === "form" && (
+        <p role="alert" className="-mt-2 text-[0.88rem] text-alert">
+          {error.text}
         </p>
       )}
-      <Button type="submit">{label}</Button>
+      <Button type="submit" className="self-start">
+        {label}
+      </Button>
     </form>
   );
 }
 
 function PersonRow({ person, children }: { person: Person; children: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-3 border-b border-night-800 py-2">
-      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full border border-night-500 bg-night-800 font-display text-[1.05rem] font-semibold">
+    <li className="flex items-center gap-3 border-b border-starlight/10 py-2.5">
+      <span aria-hidden="true" className="star-ring grid size-10 shrink-0 place-items-center rounded-full font-display text-[1.05rem] font-semibold text-starlight">
         {[...person.name][0]?.toUpperCase()}
       </span>
       <span className="min-w-0 flex-1">
@@ -164,6 +172,7 @@ export default function Send() {
   // The page wears the greeting's film style: its colours, and its world behind.
   const stageRef = useRef<HTMLDivElement>(null);
   const style = filmStyleOf(greeting?.look);
+  usePageChrome(style);
   const sky = useMemo(() => ({ recipientName: "", message: "", seed: greeting?.seed ?? 2027, look: nightLook(style) }), [greeting?.seed, style]);
 
   const linked = link?.state === "linked";
@@ -381,10 +390,19 @@ export default function Send() {
     }
   };
 
+  // Opened by a "Send to many" button in this visit (not a reload or a pasted link): Back returns there.
+  const cameFrom = useRef(Boolean((history.state as { cameFrom?: boolean } | null)?.cameFrom));
   const back = () => {
     if (step === "link") {
       disconnect();
       setStep("people");
+    } else if (cameFrom.current) {
+      // Back to the very page "Send to many" was opened from (the greeting page, or step 3 of the
+      // business studio), as the browser's own Back would: the user's request, 21 Dec 2026.
+      history.back();
+    } else if (greeting?.branding) {
+      // A business's film: its studio's last step, "Your film is ready" (the studio reads the entry).
+      navigate(BUSINESS_PATH, { screen: "share", wi: 0, greeting });
     } else if (greeting) navigate(greetingPath(greeting.id, greeting.branding?.businessName), { greeting });
     else navigate("/");
   };
@@ -412,28 +430,30 @@ export default function Send() {
       <div ref={stageRef} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-6 mx-auto aspect-[9/16] w-[min(17rem,70vw)]" />
       <div className="relative mx-auto flex max-w-[27rem] flex-col gap-4">
         {!sending && (
-          <button type="button" onClick={back} className="inline-flex min-h-11 items-center gap-1 self-start text-[0.92rem] text-ink-dim hover:text-starlight">
-            <ChevronLeft className="size-4" aria-hidden="true" />
-            Back
-          </button>
+          <BackButton onClick={back} className="self-start" />
         )}
 
         {greeting && (
-          <ol aria-label="Steps" className={`grid grid-cols-3 gap-2 ${sending ? "mt-3" : ""}`}>
-            {["People", "WhatsApp", "Sending"].map((label, i) => (
-              <li
-                key={label}
-                aria-current={i === at ? "step" : undefined}
-                className={`border-t-[3px] pt-1.5 text-[0.82rem] font-semibold transition-colors duration-500 ${i === at ? "border-gold text-ink" : i < at ? "border-starlight text-ink" : "border-night-700 text-ink-faint"}`}
-              >
-                {label}
-              </li>
-            ))}
-          </ol>
+          <nav aria-label="Steps" className={sending ? "mt-3" : ""}>
+            <ol className="flex items-center gap-2">
+              {["People", "WhatsApp", "Sending"].map((label, i) => (
+                <li key={label} aria-current={i === at ? "step" : undefined} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
+                  <span className="inline-flex min-h-8 shrink-0 items-center gap-2">
+                    <StepNumber n={i + 1} active={i === at} />
+                    <span className={`text-[0.88rem] font-medium transition-colors duration-500 ${i === at ? "text-ink" : i < at ? "text-ink-dim" : "text-ink-faint"}`}>
+                      {i === at && <span className="sr-only">Step {i + 1} of 3: </span>}
+                      {label}
+                    </span>
+                  </span>
+                  {i < 2 && <span aria-hidden="true" className={`h-px min-w-3 flex-1 ${i < at ? "bg-starlight/35" : "bg-starlight/15"}`} />}
+                </li>
+              ))}
+            </ol>
+          </nav>
         )}
 
         {linked && (
-          <div className={`${card} flex items-center gap-2.5 py-1.5 pl-3.5 pr-1.5`}>
+          <div className="flex items-center gap-2.5">
             <ShieldCheck className="size-5 shrink-0 text-gold" strokeWidth={1.8} aria-hidden="true" />
             <span className="min-w-0 flex-1 text-[0.92rem] font-medium">Your WhatsApp is linked</span>
             <Button onClick={() => void logOut()} disabled={leaving} className="min-h-11 shrink-0 px-4">
@@ -443,12 +463,12 @@ export default function Send() {
           </div>
         )}
         {loggedOut && (
-          <p role="status" className={`${card} p-3.5 text-[0.92rem] text-ink-dim`}>
+          <p role="status" className={`${card} text-[0.92rem] text-ink-dim`}>
             <strong className="text-ink">Logged out.</strong> We can't send anything from your WhatsApp now. You can check this on your phone under Linked devices.
           </p>
         )}
         {lost && !linked && !loggedOut && (
-          <p role="status" className={`${card} p-3.5 text-[0.92rem] text-ink-dim`}>
+          <p role="status" className={`${card} text-[0.92rem] text-ink-dim`}>
             <strong className="text-ink">Your WhatsApp is unlinked.</strong> The link ended, so we can't send anything from it now. If your phone still lists it under Linked devices, you can log it out there.
           </p>
         )}
@@ -478,13 +498,11 @@ export default function Send() {
         )}
 
         {!greeting ? (
-          <Button variant="flame" onClick={() => navigate("/")}>
-            Make a New Year greeting
-          </Button>
+          <GoButton onClick={() => navigate("/")}>Make a New Year greeting</GoButton>
         ) : step === "people" ? (
           <div key="people" className="swap-in flex flex-col gap-4">
             <AddPerson code={code} onCode={setCode} onAdd={add} label="Add person" />
-            <label className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-night-500 px-5 text-[0.95rem] font-semibold hover:bg-night-800">
+            <label className={`${ringLabel} self-start`}>
               <FileUp className="size-4" aria-hidden="true" />
               Upload a CSV file instead
               <input
@@ -515,16 +533,16 @@ export default function Send() {
               </section>
             )}
             <div className="sticky bottom-3 z-10">
-              <Button variant="flame" className="w-full" disabled={!list.length} onClick={() => setStep("link")}>
+              <GoButton className="w-full" disabled={!list.length} onClick={() => setStep("link")}>
                 {linked ? "Next: send" : "Next: link WhatsApp"}
-              </Button>
+              </GoButton>
             </div>
           </div>
         ) : step === "link" ? (
           <div key="link" className="swap-in flex flex-col gap-4">
             {!canExport && <p className="text-alert">This browser can't make the video. Open this page in Chrome or Safari.</p>}
             {link && link.state !== "closed" && link.state !== "linked" ? (
-              <div className={`${card} flex flex-col items-center gap-3.5 p-5 text-center`}>
+              <div className="flex flex-col items-center gap-3.5 py-2 text-center">
                 {link.state === "qr" && (
                   <>
                     <img src={link.qr.startsWith("data:") ? link.qr : undefined} alt="QR code to link WhatsApp" className="size-60 rounded-2xl bg-white p-2.5" />
@@ -549,20 +567,20 @@ export default function Send() {
                 </Button>
               </div>
             ) : !linked ? (
-              <div className={`${card} flex flex-col gap-3 p-4`}>
+              <div className="flex flex-col gap-4">
                 {link?.state === "closed" && <p className="text-alert">{link.note}</p>}
                 {byPhone && (
-                  <label className={fieldLabel}>
-                    Your own WhatsApp number
-                    <span className="star-edge block rounded-xl">
-                      <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" autoComplete="tel" placeholder="98765 43210" className={field} />
-                    </span>
-                  </label>
+                  <DraftField id="own-number" label="Your own WhatsApp number">
+                    <input id="own-number" value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" autoComplete="tel" placeholder="e.g. 98765 43210" className={fieldInput} />
+                  </DraftField>
                 )}
-                <Button variant="flame" onClick={() => void connect()} disabled={!canExport || (byPhone && phone.replace(/\D/g, "").length < 8)}>
-                  {byPhone ? <Smartphone className="size-5" aria-hidden="true" /> : <QrCode className="size-5" aria-hidden="true" />}
+                <GoButton
+                  onClick={() => void connect()}
+                  disabled={!canExport || (byPhone && phone.replace(/\D/g, "").length < 8)}
+                  icon={byPhone ? <Smartphone className="size-5 shrink-0" aria-hidden="true" /> : <QrCode className="size-5 shrink-0" aria-hidden="true" />}
+                >
                   {byPhone ? "Get my code" : "Show the QR code"}
-                </Button>
+                </GoButton>
                 <Button variant="quiet" onClick={() => setByPhone(!byPhone)}>
                   {byPhone ? "I can scan a QR code instead" : "I'm on the same phone: give me a code"}
                 </Button>
@@ -573,7 +591,7 @@ export default function Send() {
                 {error}
               </p>
             )}
-            <div className={`${card} flex items-center gap-3 p-3.5`}>
+            <div className={`${card} flex items-center gap-3`}>
               <span className="font-display text-[1.8rem] font-semibold text-starlight">{list.length}</span>
               <span className="min-w-0 flex-1 truncate text-[0.9rem] text-ink-dim">
                 {list.length === 1 ? "person" : "people"} will get it: {list.map((p) => p.name).join(", ")}
@@ -587,7 +605,7 @@ export default function Send() {
           <div key="send" className="swap-in flex flex-col gap-4">
             {done ? (
               <div className="flex flex-col items-center gap-2 pb-2 pt-4 text-center">
-                <span aria-hidden="true" className="mb-1 grid size-20 place-items-center rounded-full bg-night-800 text-gold">
+                <span aria-hidden="true" className="mb-1 grid size-20 place-items-center rounded-full text-gold [box-shadow:inset_0_0_0_1.5px_var(--color-gold),0_0_28px_-6px_color-mix(in_srgb,var(--color-gold)_55%,transparent)]">
                   <Check className="size-10" strokeWidth={2.6} />
                 </span>
                 <h1 className="font-display text-[2.2rem] font-semibold text-starlight">
@@ -598,13 +616,13 @@ export default function Send() {
                 </p>
               </div>
             ) : (
-              <div className={`${card} flex flex-col gap-3 p-4`}>
+              <div className="flex flex-col gap-3">
                 <p className="flex items-baseline gap-2">
                   <span className="font-display text-[2.6rem] font-semibold leading-none text-gold">{sent}</span>
                   <span className="text-ink-dim">of {list.length} sent</span>
                 </p>
-                <div role="progressbar" aria-label="Sent" aria-valuenow={sent} aria-valuemin={0} aria-valuemax={list.length} className="h-2 overflow-hidden rounded-full bg-night-700">
-                  <div className="h-full rounded-full bg-gold transition-[width] duration-700" style={{ width: `${list.length ? ((list.length - toGo) / list.length) * 100 : 0}%` }} />
+                <div role="progressbar" aria-label="Sent" aria-valuenow={sent} aria-valuemin={0} aria-valuemax={list.length} className="h-1.5 overflow-hidden rounded-full bg-starlight/15">
+                  <div className="h-full rounded-full bg-gold shadow-[0_0_10px_color-mix(in_srgb,var(--color-gold)_60%,transparent)] transition-[width] duration-700" style={{ width: `${list.length ? ((list.length - toGo) / list.length) * 100 : 0}%` }} />
                 </div>
               </div>
             )}
@@ -622,15 +640,13 @@ export default function Send() {
             </ul>
             {done ? (
               <>
-                <Button variant="flame" onClick={more}>
-                  Send to more people
-                </Button>
+                <GoButton onClick={more}>Send to more people</GoButton>
                 <Button onClick={back}>Back to your film</Button>
               </>
             ) : sending ? (
               <>
                 <details className="flex flex-col">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center rounded-full border border-night-500 font-semibold hover:bg-night-800">Add one more person</summary>
+                  <summary className={`${ringLabel} list-none`}>Add one more person</summary>
                   <div className="pt-3">
                     <AddPerson code={code} onCode={setCode} onAdd={add} label="Add and send" />
                   </div>
@@ -640,13 +656,9 @@ export default function Send() {
                 </Button>
               </>
             ) : linked ? (
-              <Button variant="flame" onClick={() => void run()}>
-                Send the rest ({toGo})
-              </Button>
+              <GoButton onClick={() => void run()}>Send the rest ({toGo})</GoButton>
             ) : (
-              <Button variant="flame" onClick={() => setStep("link")}>
-                Link again to send the rest
-              </Button>
+              <GoButton onClick={() => setStep("link")}>Link again to send the rest</GoButton>
             )}
           </div>
         )}

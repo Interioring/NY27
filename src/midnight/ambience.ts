@@ -1,10 +1,13 @@
 /**
  * The studio's backdrop (the user's request, 9 Dec 2026): behind /business the page's
  * night takes on the world of the film style being shown, so stepping through the
- * styles changes the whole page, not only the preview. Each of the ten rooms has its
+ * styles changes the whole page, not only the preview. Each of the rooms has its
  * own: a drawing grid, a stone arch, pendant globes, trowelled plaster, a brass
  * rosette, a courtyard's light, floating samples, candles, reeded glass and a flight
- * of steps. The earlier styles keep theirs, for greetings already made in them (the
+ * of steps; and the six project films (21 Dec 2026) pencil lines and markers, a plan
+ * and its lights, fans of paint, an isometric grid, lit niches and a sweeping slider; and
+ * Interioring's own three (23 Dec 2026) tapes and a laser's cross, runs of kitchen units and
+ * a fluted walnut wall under its spots. The earlier styles keep theirs, for greetings already made in them (the
  * send page wears them) and for personal greetings' mandala.
  *
  * Drawn in canvas pixels around the style picker (`region`, the row with the preview):
@@ -34,9 +37,13 @@ const PALE: Rgb = [255, 244, 204];
 const DIM: Rgb = [207, 200, 218];
 const LANTERN: Rgb = [255, 180, 80];
 const MOONLIGHT: Rgb = [150, 175, 235];
+/** Handover Day's walnut, and the last light at its window. */
+const WALNUT: Rgb = [176, 108, 66];
+const DUSK: Rgb = [128, 146, 196];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const rgba = ([r, g, b]: Rgb, a: number) => `rgba(${r},${g},${b},${clamp01(a)})`;
+const mix = (a: Rgb, b: Rgb, k: number): Rgb => [Math.round(a[0] + (b[0] - a[0]) * k), Math.round(a[1] + (b[1] - a[1]) * k), Math.round(a[2] + (b[2] - a[2]) * k)];
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
@@ -833,6 +840,559 @@ function stairs(b: Box, k: number) {
   }
 }
 
+// ——— The six project films (21 Dec 2026) ———
+
+/** The sketch's marker colours, as tried on its test strip. */
+const MARKERS: readonly Rgb[] = [
+  [201, 162, 106],
+  [156, 61, 31],
+  [138, 154, 123],
+  [217, 137, 28],
+  [96, 116, 128],
+  [176, 69, 42],
+];
+
+/** Concept Sketch: pencil construction lines running to two vanishing points, one drawn at a time, and marker swatches at the page's edges. */
+function sketch(b: Box, k: number) {
+  const { c, u, ph, W, t } = b;
+  const paper = paletteOf("sketch").pale;
+  const hy = b.top + ph * 0.42;
+  const pen = Math.floor(t / 1.8) % 18;
+  const drawn = (t % 1.8) / 1.8;
+  c.lineCap = "round";
+  for (let i = 0; i < 18; i++) {
+    const left = i < 9;
+    const j = i % 9;
+    const vx = left ? -W * 0.4 : W * 1.4;
+    const ex = left ? W : 0;
+    const ey = hy + (j - 3) * ph * 0.34;
+    const a = (i === pen ? 0.16 : 0.06) * near(b, ey) * k;
+    const reach = i === pen ? 0.15 + 0.85 * drawn : 1;
+    c.lineWidth = Math.max(1, (i === pen ? 1.3 : 0.9) * u);
+    c.strokeStyle = rgba(paper, a);
+    c.beginPath();
+    c.moveTo(ex, ey);
+    c.lineTo(ex + (vx - ex) * reach * 0.62, ey + (hy - ey) * reach * 0.62);
+    c.stroke();
+  }
+  // marker swatches peeking in at the page's edges, half off it, faint, so none sits under the words
+  MARKERS.forEach((col, i) => {
+    const y = b.top + ph * (i * 0.36 - 0.08) + Math.sin(t * 0.5 + i) * 4 * u;
+    const x = i % 2 ? W + 2 * u : -2 * u;
+    c.save();
+    c.translate(x, y);
+    c.rotate((i % 2 ? 1 : -1) * 0.1);
+    c.fillStyle = rgba(col, 0.2 * near(b, y) * k);
+    roundRect(c, -18 * u, -10 * u, 36 * u, 20 * u, 5 * u);
+    c.fill();
+    c.restore();
+  });
+  c.globalCompositeOperation = "lighter";
+  oval(c, b.cx, b.cy, ph * 0.85, ph * 0.7, paper, 0.05 * k);
+}
+
+/** Floor Plan: a plan's walls and door swings in ivory across the page, its ceiling lights coming on in turn. */
+function plan(b: Box, k: number) {
+  const { c, u, cx, ph, W, H, t } = b;
+  const p = paletteOf("plan");
+  const cell = Math.max(48, ph * 0.32);
+  const x0 = cx - Math.ceil(cx / cell) * cell;
+  const y0 = b.top - Math.ceil(b.top / cell) * cell;
+  const rand = mulberry32(909);
+  c.lineCap = "square";
+  const lights: Array<readonly [number, number, number]> = [];
+  let n = 0;
+  for (let y = y0; y < H; y += cell) {
+    const a = 0.1 * near(b, y) * k;
+    for (let x = x0; x < W; x += cell) {
+      c.lineWidth = Math.max(1, 2.4 * u);
+      c.strokeStyle = rgba(p.line, a);
+      c.beginPath();
+      // the cell's top wall, and its left wall, each sometimes with a door
+      const top = rand();
+      const side = rand();
+      const door = rand();
+      if (top < 0.7) {
+        c.moveTo(x, y);
+        c.lineTo(x + (door < 0.5 ? cell * 0.62 : cell), y);
+      }
+      if (side < 0.6) {
+        c.moveTo(x, y);
+        c.lineTo(x, y + (door >= 0.5 ? cell * 0.62 : cell));
+      }
+      c.stroke();
+      c.lineWidth = Math.max(1, 0.9 * u);
+      c.strokeStyle = rgba(p.line, a * 0.7);
+      c.beginPath();
+      if (top < 0.7 && door < 0.5) c.arc(x + cell * 0.62, y, cell * 0.38, 0, Math.PI / 2);
+      else if (side < 0.6 && door >= 0.5) c.arc(x, y + cell * 0.62, cell * 0.38, 0, Math.PI / 2);
+      c.stroke();
+      if (rand() < 0.45) lights.push([x + cell / 2, y + cell / 2, n++]);
+    }
+  }
+  c.globalCompositeOperation = "lighter";
+  for (const [x, y, i] of lights) {
+    const lit = Math.max(0, Math.sin(t * 0.7 - i * 0.9));
+    const a = near(b, y) * k;
+    glow(c, x, y, (16 + 22 * lit) * u, p.lit, (0.05 + 0.22 * lit) * a);
+    // the lamp's own point stays faint: a bright dot inside a line of the page's words reads as a stray full stop
+    c.fillStyle = rgba(p.pale, (0.06 + 0.2 * lit) * a);
+    c.beginPath();
+    c.arc(x, y, 1.8 * u, 0, TAU);
+    c.fill();
+  }
+}
+
+/** The fan deck's twelve families, cool to warm. */
+const SHADES: readonly Rgb[] = [
+  [138, 120, 150],
+  [75, 101, 129],
+  [29, 84, 89],
+  [90, 131, 116],
+  [140, 156, 118],
+  [198, 151, 74],
+  [205, 191, 166],
+  [198, 166, 121],
+  [190, 137, 45],
+  [173, 127, 108],
+  [180, 91, 57],
+  [139, 57, 33],
+];
+
+/** Colour of the Year: paint strips fanning slowly from the page's lower corners, under a spotlight. */
+function fandeck(b: Box, k: number) {
+  const { c, u, cx, ph, W, H, t } = b;
+  const p = paletteOf("fandeck");
+  c.globalCompositeOperation = "lighter";
+  oval(c, cx, b.top, ph * 0.7, ph * 1.1, p.pale, 0.07 * k);
+  c.globalCompositeOperation = "source-over";
+  const L = Math.min(W * 0.62, ph * 1.5);
+  const sw = L * 0.12;
+  for (const side of [-1, 1] as const) {
+    const px = side < 0 ? -sw : W + sw;
+    const py = H + 10 * u;
+    const spread = 0.95 + 0.1 * Math.sin(t * 0.3 + side);
+    SHADES.forEach((col, i) => {
+      const turn = side * (0.12 + (i / 11) * spread);
+      c.save();
+      c.translate(px, py);
+      c.rotate(turn);
+      c.globalAlpha = 0.2 * near(b, py - L * 0.7) * k;
+      for (let j = 0; j < 4; j++) {
+        c.fillStyle = rgba(mix(col, [255, 255, 255], j * 0.16), 1);
+        c.fillRect(-sw / 2, -L + (j * L) / 4, sw, L / 4 - 1.5 * u);
+      }
+      c.restore();
+    });
+  }
+}
+
+/** The Model: an isometric grid across the page, and blocks of the model hanging at its edges. */
+function model(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, H, t } = b;
+  const p = paletteOf("model");
+  const step = Math.max(16, ph * 0.1);
+  const slope = Math.tan(Math.PI / 6);
+  const fade = c.createLinearGradient(0, 0, 0, H);
+  const mid = clamp01((b.bottom + 0.4 * ph) / H);
+  const low = clamp01((b.bottom + 2.2 * ph) / H);
+  fade.addColorStop(0, rgba(p.line, 0.06 * k));
+  fade.addColorStop(mid, rgba(p.line, 0.06 * k));
+  fade.addColorStop(Math.max(mid, low), rgba(p.line, 0.024 * k));
+  fade.addColorStop(1, rgba(p.line, 0.024 * k));
+  c.strokeStyle = fade;
+  c.lineWidth = Math.max(1, 0.9 * u);
+  c.beginPath();
+  const span = W * slope;
+  for (let o = -span; o < H + span; o += step / Math.cos(Math.PI / 6)) {
+    c.moveTo(0, o);
+    c.lineTo(W, o + span);
+    c.moveTo(0, o + span);
+    c.lineTo(W, o);
+  }
+  c.stroke();
+  c.globalCompositeOperation = "lighter";
+  oval(c, cx, cy, ph * 0.85, ph * 0.7, p.lit, 0.07 * k);
+  c.globalCompositeOperation = "source-over";
+  const BLOCKS = [
+    [0.07, 0.15, 34],
+    [0.93, 0.42, 42],
+    [0.09, 1.05, 40],
+    [0.91, 1.38, 30],
+  ] as const;
+  BLOCKS.forEach(([fx, fy, size], i) => {
+    const x = W * fx;
+    const y = b.top + ph * fy + Math.sin(t * 0.5 + i) * 5 * u;
+    const s = size * u;
+    const a = near(b, y) * k;
+    const top: Array<readonly [number, number]> = [
+      [x, y - s * 0.5],
+      [x + s * 0.87, y],
+      [x, y + s * 0.5],
+      [x - s * 0.87, y],
+    ];
+    const face = (pts: ReadonlyArray<readonly [number, number]>, col: Rgb, alpha: number) => {
+      c.fillStyle = rgba(col, alpha * a);
+      c.beginPath();
+      pts.forEach(([px, py], j) => (j ? c.lineTo(px, py) : c.moveTo(px, py)));
+      c.closePath();
+      c.fill();
+    };
+    face(top, p.line, 0.2);
+    face([top[3], top[2], [x, y + s * 1.3], [x - s * 0.87, y + s * 0.8]], p.body ?? p.line, 0.2);
+    face([top[2], top[1], [x + s * 0.87, y + s * 0.8], [x, y + s * 1.3]], mix(p.body ?? p.line, [0, 0, 0], 0.35), 0.2);
+  });
+}
+
+/** Lit Shelf: a wall of niches across the page, their LED strips coming on in turn. */
+function shelf(b: Box, k: number) {
+  const { c, u, cx, ph, W, H, t } = b;
+  const p = paletteOf("shelf");
+  const oak = mix(p.metal ?? p.lit, [120, 80, 40], 0.4);
+  const nw = ph * 0.46;
+  const nh = ph * 0.3;
+  const gap = ph * 0.07;
+  const x0 = cx - nw / 2 - Math.ceil((cx - nw / 2) / (nw + gap)) * (nw + gap);
+  let i = 0;
+  for (let y = b.top - nh; y < H; y += nh + gap) {
+    for (let x = x0; x < W; x += nw + gap) {
+      const a = near(b, y) * k;
+      const lit = Math.max(0, Math.sin(t * 0.55 - i * 0.8));
+      c.globalCompositeOperation = "source-over";
+      c.strokeStyle = rgba(oak, 0.07 * a);
+      c.lineWidth = Math.max(1, 1.6 * u);
+      c.strokeRect(x, y, nw, nh);
+      c.globalCompositeOperation = "lighter";
+      const wash = c.createLinearGradient(0, y, 0, y + nh);
+      wash.addColorStop(0, rgba(p.edge, (0.02 + 0.08 * lit) * a));
+      wash.addColorStop(1, rgba(p.edge, 0));
+      c.fillStyle = wash;
+      c.fillRect(x, y, nw, nh);
+      // the niche's strip, kept low: the page's words cross these niches
+      c.fillStyle = rgba(p.lit, (0.05 + 0.2 * lit) * a);
+      c.fillRect(x + 4 * u, y + 2 * u, nw - 8 * u, 1.6 * u);
+      i++;
+    }
+  }
+}
+
+/** Before & After: a slider sweeping the page; behind it the room is warm, ahead of it the site is bare cement. */
+function reveal(b: Box, k: number) {
+  const { c, u, cy, ph, W, H, t } = b;
+  const p = paletteOf("reveal");
+  const x = W * (0.5 + 0.42 * Math.sin(t * 0.22));
+  c.fillStyle = rgba([138, 143, 147], 0.04 * k);
+  c.fillRect(x, 0, W - x, H);
+  c.globalCompositeOperation = "lighter";
+  oval(c, x * 0.5, cy, Math.max(40 * u, x * 0.6), ph * 0.9, p.lit, 0.09 * k);
+  c.globalCompositeOperation = "source-over";
+  // the slider's line fades out above and below its handle, so it never runs through the page's words
+  const line = c.createLinearGradient(0, cy - ph * 0.75, 0, cy + ph * 0.75);
+  line.addColorStop(0, rgba(CREAM, 0));
+  line.addColorStop(0.5, rgba(CREAM, 0.16 * k));
+  line.addColorStop(1, rgba(CREAM, 0));
+  c.strokeStyle = line;
+  c.lineWidth = Math.max(1, 1.5 * u);
+  c.beginPath();
+  c.moveTo(x, cy - ph * 0.75);
+  c.lineTo(x, cy + ph * 0.75);
+  c.stroke();
+  c.fillStyle = rgba([20, 20, 26], 0.5 * k);
+  c.beginPath();
+  c.arc(x, cy, 15 * u, 0, TAU);
+  c.fill();
+  c.strokeStyle = rgba(CREAM, 0.38 * k);
+  c.stroke();
+  c.beginPath();
+  for (const d of [-1, 1]) {
+    c.moveTo(x + d * 4 * u, cy - 4 * u);
+    c.lineTo(x + d * 8 * u, cy);
+    c.lineTo(x + d * 4 * u, cy + 4 * u);
+  }
+  c.stroke();
+}
+
+/** 2027 mm: steel tapes drawn slowly to and fro across the page, and a laser level's cross held behind the preview. */
+function measure(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, H, t } = b;
+  const p = paletteOf("measure");
+  const every = ph * 0.46;
+  const mm = 5.4 * u;
+  let n = 0;
+  for (let y = b.top - every * 0.42; y < H + every; y += every, n++) {
+    const a = near(b, y) * k;
+    const wide = 25 * u;
+    const right = n % 2 === 0;
+    // how far this tape is out, and how far its scale has slid with it
+    const out = W * (0.52 + 0.3 * Math.sin(t * (0.09 + 0.02 * (n % 3)) + n * 2.1));
+    const x0 = right ? 0 : W - out;
+    const x1 = right ? out : W;
+    const g = c.createLinearGradient(right ? 0 : W, 0, right ? out : W - out, 0);
+    g.addColorStop(0, rgba(p.lit, 0.02 * a));
+    g.addColorStop(1, rgba(p.lit, 0.085 * a));
+    c.fillStyle = g;
+    c.fillRect(x0, y, x1 - x0, wide);
+    // its marks, in one path: every fifth longer, every tenth across the blade
+    c.fillStyle = rgba(p.pale, 0.095 * a);
+    c.beginPath();
+    const marks = Math.floor(out / mm);
+    for (let i = 1; i < marks; i++) {
+      const x = right ? out - i * mm : W - out + i * mm;
+      c.rect(x, y, Math.max(1, 0.8 * u), wide * (i % 10 === 0 ? 0.86 : i % 5 === 0 ? 0.52 : 0.28));
+    }
+    c.fill();
+    // the case at its end
+    const end = right ? x1 : x0;
+    const s = 40 * u;
+    c.fillStyle = rgba(p.lit, 0.1 * a);
+    c.strokeStyle = rgba(p.lit, 0.17 * a);
+    c.lineWidth = Math.max(1, 1.3 * u);
+    c.beginPath();
+    if (c.roundRect) c.roundRect(right ? end : end - s, y - s * 0.62, s, s * 1.26, 10 * u);
+    else c.rect(right ? end : end - s, y - s * 0.62, s, s * 1.26);
+    c.fill();
+    c.stroke();
+  }
+  // the laser's cross: one level line and one plumb line, wavering no more than a light does
+  const beam = (0.2 + 0.03 * Math.sin(t * 1.1)) * k;
+  const px = cx + 0.62 * ph * Math.sin(t * 0.07);
+  c.globalCompositeOperation = "lighter";
+  for (const [w, a] of [[9, 0.22], [1.4, 1]] as const) {
+    const level = c.createLinearGradient(cx - 1.5 * ph, 0, cx + 1.5 * ph, 0);
+    for (const [at, q] of [[0, 0.25], [0.5, 1], [1, 0.25]] as const) level.addColorStop(at, rgba(p.edge, beam * a * q));
+    c.fillStyle = level;
+    c.fillRect(0, cy - (w * u) / 2, W, w * u);
+    const plumb = c.createLinearGradient(0, b.top - 0.4 * ph, 0, b.bottom + 1.2 * ph);
+    for (const [at, q] of [[0, 0.1], [0.4, 0.8], [1, 0]] as const) plumb.addColorStop(at, rgba(p.edge, beam * a * q));
+    c.fillStyle = plumb;
+    c.fillRect(px - (w * u) / 2, 0, w * u, H);
+  }
+  glow(c, px, cy, 46 * u, p.edge, 0.3 * k);
+}
+
+/** Modular Kitchen: runs of units in elevation across the page, a strip of light travelling under the wall cabinets. */
+function kitchen(b: Box, k: number) {
+  const { c, u, cx, ph, W, H, t } = b;
+  const p = paletteOf("kitchen");
+  const front = p.body ?? p.edge;
+  c.globalCompositeOperation = "lighter";
+  glow(c, cx, b.cy, ph * 1.05, p.glow, 0.07 * k);
+  c.globalCompositeOperation = "source-over";
+  const unit = ph * 0.27;
+  const every = ph * 1.06;
+  let n = 0;
+  for (let top = b.top - 0.02 * ph; top < H; top += every, n++) {
+    const a = near(b, top + ph * 0.4) * k;
+    const wall = ph * 0.24;
+    const splash = ph * 0.2;
+    const base = ph * 0.3;
+    const y1 = top + wall;
+    const y2 = y1 + splash;
+    // tiles between them, each a hair lighter or darker than the next
+    const tw = unit / 6;
+    for (let x = (cx % unit) - unit, i = 0; x < W; x += tw, i++) {
+      c.fillStyle = rgba(p.pale, (0.012 + 0.028 * hash(i + n * 91)) * a);
+      c.fillRect(x + 0.7 * u, y1, tw - 1.4 * u, splash);
+    }
+    // the light under the cabinets, brighter where it is passing
+    const head = (((t * 0.05 + n * 0.37) % 1.4) - 0.2) * W;
+    const run = c.createLinearGradient(head - 0.42 * W, 0, head + 0.42 * W, 0);
+    for (const [at, q] of [[0, 0.24], [0.5, 1], [1, 0.24]] as const) run.addColorStop(at, rgba(p.lit, 0.42 * a * q));
+    c.fillStyle = run;
+    c.fillRect(0, y1, W, 2.2 * u);
+    c.globalCompositeOperation = "lighter";
+    c.save();
+    c.translate(head, y1);
+    c.scale(2.6, 1);
+    c.beginPath();
+    c.rect(-ph, 0, 2 * ph, splash);
+    c.clip();
+    glow(c, 0, 0, splash * 1.15, p.glow, 0.22 * a);
+    c.restore();
+    c.globalCompositeOperation = "source-over";
+    // the units, wall and base, in one path each
+    c.fillStyle = rgba(front, 0.13 * a);
+    c.fillRect(0, y2 + 5 * u, W, base);
+    c.fillStyle = rgba(p.metal ?? p.lit, 0.07 * a);
+    c.fillRect(0, top, W, wall);
+    c.fillStyle = rgba(p.line, 0.14 * a);
+    c.fillRect(0, y2, W, 5 * u);
+    c.strokeStyle = rgba(p.line, 0.13 * a);
+    c.lineWidth = Math.max(1, u);
+    c.beginPath();
+    for (let x = (cx % unit) - unit, i = 0; x < W + unit; x += unit, i++) {
+      c.rect(x + 1.5 * u, top, unit - 3 * u, wall - 1.5 * u);
+      c.rect(x + 1.5 * u, y2 + 7 * u, unit - 3 * u, base - 4 * u);
+      const kind = Math.floor(hash(i * 3 + n * 17) * 3);
+      if (kind === 0) for (const f of [0.28, 0.62]) c.rect(x + 1.5 * u, y2 + 7 * u + base * f, unit - 3 * u, 0.01);
+      else if (kind === 1) c.rect(x + unit / 2, y2 + 7 * u, 0.01, base - 4 * u);
+      if (kind === 2) c.rect(x + unit / 2, top, 0.01, wall);
+    }
+    c.stroke();
+  }
+}
+
+/** How many flutes of the walnut wall are painted before they repeat. */
+const FLUTES = 6;
+let walnutWall: { key: string; tile: HTMLCanvasElement } | null = null;
+
+/**
+ * Handover Day's fluted wall: the wood's faint warmth on each crest and the shade between them, sinking into the
+ * dark at its foot. Six flutes, no two alike, painted once for each size of page and laid as a pattern.
+ */
+function walnutTile(flute: number, h: number): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null; // the tests draw with no page
+  const key = `${flute}x${h}`;
+  if (walnutWall?.key === key) return walnutWall.tile;
+  const tile = document.createElement("canvas");
+  tile.width = flute * FLUTES;
+  tile.height = h;
+  const c = tile.getContext("2d");
+  if (!c) return null;
+  const shade: Rgb = [5, 2, 1];
+  for (let i = 0; i < FLUTES; i++) {
+    const g = c.createLinearGradient(i * flute, 0, (i + 1) * flute, 0);
+    const lean = 0.1 * (hash(i + 5) - 0.5);
+    g.addColorStop(0, rgba(shade, 0.44));
+    g.addColorStop(0.2 + lean, rgba(shade, 0.18));
+    g.addColorStop(0.48 + lean, rgba(WALNUT, 0.13 + 0.07 * hash(i + 31)));
+    g.addColorStop(0.8 + lean, rgba(shade, 0.2));
+    g.addColorStop(1, rgba(shade, 0.44));
+    c.fillStyle = g;
+    c.fillRect(i * flute, 0, flute, h);
+  }
+  const down = c.createLinearGradient(0, 0, 0, h);
+  for (const [at, q] of [[0, 1], [0.45, 0.72], [1, 0]] as const) down.addColorStop(at, `rgba(0,0,0,${q})`);
+  c.globalCompositeOperation = "destination-in";
+  c.fillStyle = down;
+  c.fillRect(0, 0, tile.width, h);
+  walnutWall = { key, tile };
+  return tile;
+}
+
+/**
+ * Handover Day: the finished room, very faint. Three spots rake down a fluted walnut wall from the ceiling and
+ * slowly breathe, the floor lamp warms it low on one side, and across from it lies the last of the window's dusk.
+ * The flutes are shade over that light, so they show where it falls and hardly anywhere else.
+ */
+function handover(b: Box, k: number) {
+  const { c, u, cx, ph, W, H, t } = b;
+  const p = paletteOf("handover");
+  c.globalCompositeOperation = "lighter";
+  // a lamp's light on the wall: thrown down from it (or up, `dir` -1), brightest beside it and opening as it goes
+  const rake = (x: number, y: number, rx: number, ry: number, dir: 1 | -1, rgb: Rgb, a: number) => {
+    c.save();
+    c.translate(x, y + dir * ry * 0.9);
+    c.scale(rx, ry);
+    const g = c.createRadialGradient(0, -0.72 * dir, 0.07, 0, 0, 1);
+    for (const [at, q] of [[0, 0.88], [0.3, 0.56], [0.62, 0.27], [0.88, 0.09], [1, 0]] as const) g.addColorStop(at, rgba(rgb, a * q * k));
+    c.fillStyle = g;
+    c.fillRect(-1, -1, 2, 2);
+    c.restore();
+  };
+  const wood = mix(p.lit, WALNUT, 0.6);
+  const wide = Math.min(0.16 * W, 0.36 * ph);
+  for (let i = 0; i < 3; i++) rake(W * (0.17 + 0.33 * i), 6 * u, wide, 0.62 * (b.top + 0.55 * ph), 1, wood, 0.33 + 0.045 * Math.sin(t * 0.42 + i * 2.1));
+  const lamp = 0.24 + 0.014 * Math.sin(t * 0.7);
+  const shade = b.bottom - 0.06 * ph;
+  rake(0.03 * W, shade - 0.07 * ph, 0.4 * ph, 0.46 * ph, -1, p.glow, lamp);
+  rake(0.03 * W, shade + 0.07 * ph, 0.44 * ph, 0.4 * ph, 1, p.glow, lamp * 0.9);
+  oval(c, W, b.top + 0.3 * ph, 0.42 * ph, 0.85 * ph, DUSK, 0.15 * k);
+  c.globalCompositeOperation = "source-over";
+  const flute = Math.max(6, Math.round(19 * u));
+  const foot = Math.round(Math.min(H, b.bottom + 1.8 * ph));
+  const tile = walnutTile(flute, foot);
+  const wall = tile && c.createPattern(tile, "repeat");
+  if (!wall) return;
+  // the flutes are set out from the preview's middle
+  const from = Math.round(cx % (flute * FLUTES));
+  c.translate(from, 0);
+  c.globalAlpha = k;
+  c.fillStyle = wall;
+  c.fillRect(-from, 0, W, foot);
+}
+
+/** The Full House: a street of houses drawn in section round the preview, their rooms lit here and there. */
+function milestones(b: Box, k: number) {
+  const { c, u, cx, ph, W, t } = b;
+  const pal = paletteOf("milestones");
+  const lit = pal.lit;
+  const street = b.bottom - 4 * u;
+  c.globalCompositeOperation = "lighter";
+  glow(c, cx, street - 0.3 * ph, 0.95 * ph, pal.edge, 0.07 * k);
+  c.globalCompositeOperation = "source-over";
+  c.lineJoin = "round";
+  // the houses stand back from the preview, and run on to both edges of the page
+  const rand = mulberry32(2214);
+  for (const side of [-1, 1]) {
+    let x = cx + side * 0.34 * ph;
+    for (let n = 0; n < 14 && x > -80 * u && x < W + 80 * u; n++) {
+      const w = (58 + rand() * 46) * u;
+      const floors = 1 + Math.floor(rand() * 3);
+      const storey = 34 * u;
+      const h = floors * storey;
+      const x0 = side > 0 ? x : x - w;
+      const cols = w > 84 * u ? 2 : 1;
+      // fainter further off, where the form's words may stand
+      const a = k * (n === 0 ? 0.5 : 1) * (1 - 0.7 * clamp01((Math.abs(x - cx) - 0.6 * ph) / ph));
+      for (let f = 0; f < floors; f++) {
+        for (let col = 0; col < cols; col++) {
+          const s = rand();
+          const rw = w / cols;
+          const rx = x0 + col * rw;
+          const ry = street - (f + 1) * storey;
+          const on = s < 0.62 ? 0.55 + 0.45 * Math.sin(t * (0.16 + s * 0.3) + s * 40) : 0;
+          if (on > 0.02) {
+            const g = c.createLinearGradient(0, ry, 0, ry + storey);
+            g.addColorStop(0, rgba(lit, 0.22 * on * a));
+            g.addColorStop(1, rgba(pal.edge, 0.08 * on * a));
+            c.fillStyle = g;
+            c.fillRect(rx + 1.5 * u, ry + 1.5 * u, rw - 3 * u, storey - 3 * u);
+            c.fillStyle = rgba(lit, 0.5 * on * a);
+            c.fillRect(rx + rw * (0.3 + 0.4 * s) - 2 * u, ry + 4 * u, 4 * u, 3 * u);
+          }
+          c.strokeStyle = rgba(pal.line, 0.2 * a);
+          c.lineWidth = 1.2 * u;
+          c.strokeRect(rx, ry, rw, storey);
+        }
+      }
+      // a flat roof with its tank, or a pitched one
+      c.strokeStyle = rgba(pal.line, 0.24 * a);
+      c.beginPath();
+      if (rand() < 0.45) {
+        c.moveTo(x0 - 4 * u, street - h);
+        c.lineTo(x0 + w / 2, street - h - 0.24 * w);
+        c.lineTo(x0 + w + 4 * u, street - h);
+      } else {
+        c.rect(x0 + 0.14 * w, street - h - 11 * u, 13 * u, 9 * u);
+        c.moveTo(x0 - 3 * u, street - h);
+        c.lineTo(x0 + w + 3 * u, street - h);
+      }
+      c.stroke();
+      x += side * (w + (8 + rand() * 20) * u);
+    }
+  }
+  // the ground line, and the earth hatched beneath it
+  const run = c.createLinearGradient(cx - 1.6 * ph, 0, cx + 1.6 * ph, 0);
+  run.addColorStop(0, rgba(pal.line, 0.06 * k));
+  run.addColorStop(0.5, rgba(pal.line, 0.26 * k));
+  run.addColorStop(1, rgba(pal.line, 0.06 * k));
+  c.strokeStyle = run;
+  c.lineWidth = 1.6 * u;
+  c.beginPath();
+  c.moveTo(0, street);
+  c.lineTo(W, street);
+  c.stroke();
+  c.lineWidth = u;
+  c.strokeStyle = rgba(pal.line, 0.08 * k);
+  c.beginPath();
+  for (let x = Math.max(0, cx - 0.9 * ph); x < Math.min(W, cx + 0.9 * ph) + 12 * u; x += 11 * u) {
+    c.moveTo(x, street + 2 * u);
+    c.lineTo(x - 9 * u, street + 11 * u);
+  }
+  c.stroke();
+}
+
 const SCENES: Record<FilmStyleId, (b: Box, k: number) => void> = {
   drawing,
   threshold,
@@ -844,6 +1404,16 @@ const SCENES: Record<FilmStyleId, (b: Box, k: number) => void> = {
   table,
   fluted,
   stairs,
+  sketch,
+  plan,
+  fandeck,
+  model,
+  shelf,
+  reveal,
+  measure,
+  kitchen,
+  handover,
+  milestones,
   mandala,
   toast,
   doors,

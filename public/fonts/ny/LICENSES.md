@@ -16,3 +16,5 @@ The files were taken from the Fontsource distribution (https://fontsource.org) o
 | zen-old-mincho.woff2, zen-old-mincho-600.woff2 | Zen Old Mincho | Yoshimichi Ohira |
 
 Anek Latin and Eczar, also used by the cards, are in `public/fonts/` and are under the same licence.
+Architects Daughter (Kimberly Geswein; the Latin subset, taken from Google Fonts on 21 Dec 2026), the hand in the
+Concept Sketch and Before & After films, is `public/fonts/architects-daughter.woff2`, under the same licence.

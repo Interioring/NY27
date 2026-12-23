@@ -1,17 +1,21 @@
 /**
- * The ten rooms (src/midnight/rooms/): each draws the whole film, with a studio's logo
- * and without one, and the same moment always draws the same way.
+ * The rooms (the ten in src/midnight/rooms/ and the films in src/midnight/project/):
+ * each draws the whole film, with a studio's logo and without one, and the same moment always
+ * draws the same way.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { FILMS, FILM_STYLES, PERSONAL_LOOK, filmStyleLook } from "../shared/filmStyles.ts";
 import { MIDNIGHT_LOOK } from "../shared/greeting.ts";
+import type { Milestones } from "../shared/milestones.ts";
 import type { LogoArt } from "../src/greeting/logo.ts";
+import { roomsFor } from "../src/midnight/project/milestonesRooms.ts";
 import { paletteOf } from "../src/midnight/palettes.ts";
 import { DIAL_STAGE, MidnightRenderer, ROOM_STAGE, roomClock, stageGeomOf } from "../src/midnight/renderer.ts";
 import { STYLE_REST } from "../src/midnight/styles.ts";
 import { DURATION, STAGE_SETTLE } from "../src/midnight/timeline.ts";
-import { loadRooms, roomNow } from "../src/midnight/roomLoader.ts";
+import { loadAllRooms, loadRoom, loadRooms, roomNow } from "../src/midnight/roomLoader.ts";
 import { ROOMS } from "../src/midnight/rooms/index.ts";
+import type { Room } from "../src/midnight/rooms/kit.ts";
 
 /** A canvas whose context records what is drawn on it. */
 function recorder(width = 4, height = 4) {
@@ -51,57 +55,145 @@ const logo = (solid: boolean): LogoArt => ({
 /** The opening, the hours, midnight, the logo's arrival and the held last frame. */
 const MOMENTS = [0, 2.6, 4.4, 5.6, 6.9, 7.4, 9, 14];
 
+/** A room that has arrived (each test loads them all first). */
+const roomOf = (id: (typeof FILM_STYLES)[number]["id"]): Room => {
+  const room = roomNow(id);
+  if (!room) throw new Error(`${id} has not arrived`);
+  return room;
+};
+
 describe("the studio's rooms", () => {
-  beforeAll(() => vi.stubGlobal("document", { createElement: () => recorder().canvas }));
+  beforeAll(async () => {
+    vi.stubGlobal("document", { createElement: () => recorder().canvas });
+    await loadAllRooms();
+  });
   afterAll(() => vi.unstubAllGlobals());
 
   it("are one for each style, and arrive when asked for", async () => {
-    expect(Object.keys(ROOMS).sort()).toEqual(FILM_STYLES.map((s) => s.id).sort());
+    // the ten are one chunk; each project film is a chunk of its own
+    for (const id of Object.keys(ROOMS)) expect(FILM_STYLES.some((s) => s.id === id), id).toBe(true);
     await loadRooms();
-    for (const { id } of FILM_STYLES) expect(roomNow(id)).toBe(ROOMS[id]);
+    for (const id of Object.keys(ROOMS) as Array<keyof typeof ROOMS>) expect(roomNow(id)).toBe(ROOMS[id]);
+    await loadRoom("sketch");
+    await loadAllRooms();
+    for (const { id } of FILM_STYLES) expect(roomNow(id), id).toBeTruthy();
+    await loadRoom("mandala");
     expect(roomNow("mandala")).toBeNull();
     expect(roomNow("toast")).toBeNull();
   });
 
-  it.each(FILM_STYLES.map((s) => s.id))("%s draws the same way each time, with a logo or none, and never by chance", (id) => {
+  it.each(FILM_STYLES.map((s) => s.id))("%s draws the same way each time, with a logo or none, framed or in the maker's window, and never by chance", (id) => {
     const random = vi.spyOn(Math, "random");
-    const draw = (ft: number, art: LogoArt | null) => {
+    const draw = (ft: number, art: LogoArt | null, windowed: boolean) => {
       const r = recorder(1080, 1920);
-      ROOMS[id].draw({ c: r.ctx, s: 1, t: ft, ft, pal: paletteOf(id), art, left: -200, right: 1280 });
+      roomOf(id).draw({ c: r.ctx, s: 1, t: ft, ft, pal: paletteOf(id), art, left: -200, right: 1280, top: -300, bottom: 2220, windowed });
       return r.calls;
     };
-    for (const art of [null, logo(false), logo(true)]) {
-      for (const ft of MOMENTS) {
-        draw(ft, art); // the first draw also paints the cached surfaces
-        const calls = draw(ft, art);
-        expect(JSON.stringify(calls)).toBe(JSON.stringify(draw(ft, art)));
-        // no number on its way to the canvas is broken
-        expect(JSON.stringify(calls)).not.toMatch(/NaN|Infinity|undefined,\d|null,null/);
+    for (const windowed of [false, true]) {
+      for (const art of [null, logo(false), logo(true)]) {
+        for (const ft of MOMENTS) {
+          draw(ft, art, windowed); // the first draw also paints the cached surfaces
+          const calls = draw(ft, art, windowed);
+          expect(JSON.stringify(calls)).toBe(JSON.stringify(draw(ft, art, windowed)));
+          // no number on its way to the canvas is broken
+          expect(JSON.stringify(calls)).not.toMatch(/NaN|Infinity|undefined,\d|null,null/);
+        }
       }
     }
     expect(random).not.toHaveBeenCalled();
     random.mockRestore();
   });
 
-  it("shows the logo once it has arrived, and not before", () => {
-    for (const { id } of FILM_STYLES) {
-      for (const art of [logo(false), logo(true)]) {
-        const drawn = (ft: number) => {
-          const r = recorder(1080, 1920);
-          ROOMS[id].draw({ c: r.ctx, s: 1, t: ft, ft, pal: paletteOf(id), art, left: -40, right: 1120 });
-          return r.calls.some((c) => Array.isArray(c) && c[0] === "drawImage" && c[1] === "logo");
-        };
-        expect(drawn(14), id).toBe(true);
-        expect(drawn(5.6), id).toBe(false);
+  it("make a costly film's textures one per call for the maker's warm-up, and then say they are done", () => {
+    const stepped = FILM_STYLES.map((s) => s.id).filter((id) => roomOf(id).prepare);
+    expect(stepped).toContain("reveal");
+    for (const id of stepped) {
+      let calls = 0;
+      while (roomOf(id).prepare!() && calls < 100) calls++;
+      expect(calls, id).toBeLessThan(100);
+      // made, it has nothing left to do
+      expect(roomOf(id).prepare!(), id).toBe(false);
+    }
+  });
+
+  it.each(FILM_STYLES.map((s) => s.id))("%s shows the logo once it has arrived, and not before", (id) => {
+    for (const art of [logo(false), logo(true)]) {
+      const drawn = (ft: number) => {
+        const r = recorder(1080, 1920);
+        roomOf(id).draw({ c: r.ctx, s: 1, t: ft, ft, pal: paletteOf(id), art, left: -40, right: 1120 });
+        return r.calls.some((c) => Array.isArray(c) && c[0] === "drawImage" && c[1] === "logo");
+      };
+      expect(drawn(14), id).toBe(true);
+      expect(drawn(5.6), id).toBe(false);
+    }
+  });
+});
+
+describe("the Full House: a studio's own numbers (the user's request, 22 Dec 2026)", () => {
+  beforeAll(async () => {
+    vi.stubGlobal("document", { createElement: () => recorder().canvas });
+    await loadAllRooms();
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  const ITEMS = [
+    { value: "1,480+", label: "Homes finished" },
+    { value: "1.5 lakh", label: "Sq ft designed" },
+    { value: "98%", label: "Repeat clients" },
+    { value: "24", label: "Villas" },
+  ];
+  const draw = (ft: number, numbers: Milestones | undefined, art: LogoArt | null = null) => {
+    const r = recorder(1080, 1920);
+    roomOf("milestones").draw({ c: r.ctx, s: 1, t: ft, ft, pal: paletteOf("milestones"), art, left: -200, right: 1280, top: -300, bottom: 2220, numbers });
+    return r.calls;
+  };
+  const words = (calls: unknown[]) => calls.flatMap((c) => (Array.isArray(c) && c[0] === "fillText" ? [String(c[1])] : []));
+
+  it("shows every number it is given, exactly as given, with one to four of them, to the last frame", () => {
+    for (let n = 1; n <= 4; n++) {
+      const numbers = { items: ITEMS.slice(0, n), note: "Hyderabad · Since 2014" };
+      for (const ft of [5.6, 9, 14]) {
+        const said = words(draw(ft, numbers));
+        for (const { label } of numbers.items) expect(said, `${n} at ${ft}`).toContain(label);
+        for (const figure of ["1,480", "1.5", "98", "24"].slice(0, n)) expect(said, `${n} at ${ft}`).toContain(figure);
+        if (n > 1) expect(said).toContain("lakh");
+        expect(said).toContain("Hyderabad · Since 2014");
+        // the rooms not asked for are not there, and nothing else is claimed
+        for (const { label } of ITEMS.slice(n)) expect(said).not.toContain(label);
       }
     }
+  });
+
+  it("never makes a number up: with none, no figure stands in any room", () => {
+    for (const ft of [1, 5, 14]) expect(words(draw(ft, undefined)).filter((w) => !["202", "6", "7"].includes(w)), String(ft)).toEqual([]);
+  });
+
+  it("counts up in time for each room's visit, and draws the same frame the same way whatever came before", () => {
+    const numbers = { items: ITEMS };
+    // the first number is still running when the film opens, and has landed before the second room is reached
+    expect(words(draw(0.2, numbers))).not.toContain("1,480");
+    expect(words(draw(1.05, numbers))).toContain("1,480");
+    expect(words(draw(0.6, numbers))).not.toContain("Sq ft designed");
+    for (const ft of [0, 0.7, 2.3, 4.5, 5.2, 7, 14]) {
+      draw(ft, numbers, logo(false));
+      const calls = JSON.stringify(draw(ft, numbers, logo(false)));
+      draw(9, { items: ITEMS.slice(0, 1) });
+      expect(JSON.stringify(draw(ft, numbers, logo(false))), String(ft)).toBe(calls);
+      expect(calls).not.toMatch(/NaN|Infinity/);
+    }
+  });
+
+  it("gives each number a room that suits it, and no two the same one", () => {
+    expect(roomsFor(["Homes finished", "Happy homeowners", "Years of design", "Cities we work in"])).toEqual(["living", "dining", "study", "balcony"]);
+    expect(roomsFor(["Sq ft designed", "Rooms designed", "People on our team", "Five-star reviews"])).toEqual(["kitchen", "bedroom", "drafting", "nook"]);
+    for (const labels of [["Villas", "Villas", "Flats", "Homes"], ["x", "y", "z", "w"], ["Repeat clients", "Five-star reviews", "Clients", "Customers"]]) expect(new Set(roomsFor(labels)).size).toBe(4);
   });
 });
 
 describe("the maker's Drawing Set (the user's request, 15 Dec 2026)", () => {
   beforeAll(async () => {
     vi.stubGlobal("document", { createElement: () => recorder().canvas });
-    await loadRooms();
+    await loadAllRooms();
   });
   afterAll(() => vi.unstubAllGlobals());
 
@@ -164,7 +256,7 @@ describe("the maker's Drawing Set (the user's request, 15 Dec 2026)", () => {
     random.mockRestore();
   });
 
-  it("draws every one of the twenty films on the maker's stage, with the typed name, the same way each time and by no chance", () => {
+  it("draws every one of the films on offer on the maker's stage, with the typed name, the same way each time and by no chance", () => {
     const random = vi.spyOn(Math, "random");
     for (const { id } of FILMS) {
       const look = filmStyleLook(id);

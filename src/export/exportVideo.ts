@@ -101,7 +101,7 @@ export async function exportGreetingVideo(
   /** While this says true (the film is playing on the page), each frame gives way a little, so playback stays smooth. */
   gentle?: () => boolean,
 ): Promise<ExportResult> {
-  await film.loadFonts(data);
+  await film.loadFonts(data, "video");
   const choice = await pickEncoder();
   if (choice) return encodeWithWebCodecs(film, data, choice, onProgress, signal, gentle);
   const type = recorderMp4Type();

@@ -39,7 +39,7 @@ import {
   type Rgb,
 } from "./timeline.ts";
 import { DEFAULT_FILM_STYLE, filmStyleOf, isRoomId, type FilmStyleId } from "../../shared/filmStyles.ts";
-import { roomNow } from "./roomLoader.ts";
+import { loadRoom, roomNow } from "./roomLoader.ts";
 import type { Room } from "./rooms/index.ts";
 import { drawAmbience, isNightLook, nightStyleOf } from "./ambience.ts";
 import { FILM_STYLE_SCENES, MANDALA_REVEAL, STYLE_REST, fireworksFrom, scaleIn, CHAMP as SCENE_CHAMP, GOLD as SCENE_GOLD, PALE as SCENE_PALE, type BadgePose, type FilmStyle, type Paint, type Reveal } from "./styles.ts";
@@ -113,6 +113,8 @@ export const ROOM_STAGE: StageGeom = { box: { x: 40, y: 130, w: 1000, h: 1150 },
 /** The stage stands for the dial, or for a room when the look is one (the maker's Drawing Set). */
 export const stageGeomOf = (look: string | null | undefined): StageGeom => (isRoomId(filmStyleOf(look)) ? ROOM_STAGE : DIAL_STAGE);
 /** On the stage a room builds at three times the film's pace, then rests as it is after its events. */
+/** A room still on its way shows no stars, so they don't flash on before it arrives. */
+const NO_STARS = { share: 0, to: 0 } as const;
 const ROOM_BUILD = 3;
 export const roomClock = (t: number) => Math.min(DURATION, t < ROOM_BUILD ? (t * STYLE_REST) / ROOM_BUILD : STYLE_REST + (t - ROOM_BUILD));
 
@@ -125,6 +127,32 @@ const ease = {
 };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const rgba = ([r, g, b]: Rgb, a: number) => `rgba(${r},${g},${b},${a < 0 ? 0 : a > 1 ? 1 : a})`;
+
+let grainCanvas: HTMLCanvasElement | null | undefined;
+/** The stage's grain: a seeded tile of faint light and dark specks, about the per-pixel grain's ±1.5 levels. */
+function grainTile(): HTMLCanvasElement | null {
+  if (grainCanvas !== undefined) return grainCanvas;
+  const N = 128;
+  const cv = makeCanvas(N, N);
+  const c = cv.getContext("2d");
+  if (!c) return (grainCanvas = null);
+  try {
+    const img = c.createImageData(N, N);
+    const d = img.data;
+    const n = mulberry32(91);
+    for (let i = 0; i < d.length; i += 4) {
+      const v = n();
+      const light = v > 0.5 ? 255 : 0;
+      d[i] = d[i + 1] = d[i + 2] = light;
+      d[i + 3] = Math.round(Math.abs(v - 0.5) * 2 * 3);
+    }
+    c.putImageData(img, 0, 0);
+  } catch {
+    // no pixels to write here: the sky just goes without grain
+    return (grainCanvas = null);
+  }
+  return (grainCanvas = cv);
+}
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -190,6 +218,8 @@ export class MidnightRenderer implements FilmRenderer {
   private tint: (rgb: Rgb) => Rgb = (rgb) => rgb;
   /** In stage mode, the box the page gave (canvas pixels). */
   private region: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  /** The maker's card window's corner radius when the film is kept inside it (`clipStage`). */
+  private stageClip: number | null = null;
   /** In stage mode, words beside the picker (canvas pixels): the backdrop's scene stays on the picker's side of them. */
   private aside: Rect | null = null;
   /** Where the backdrop is drawn when it fades in beside the words (made on first use). */
@@ -208,6 +238,8 @@ export class MidnightRenderer implements FilmRenderer {
     pending: false,
     drawn: false,
   };
+  /** The maker's stage: the sky it is fading from since `at` after a change of film (set on the next frame). */
+  private skyFade: { from: FilmStyleId | null; at: number; pending: boolean; drawn: boolean } = { from: null, at: 0, pending: false, drawn: false };
   private stars: Star[] = [];
   /** Each logo's plate, per film (shaped to the logo in the room the film gives it). */
   private plates = new WeakMap<Reveal, { art: LogoArt; plate: Plate }>();
@@ -281,6 +313,8 @@ export class MidnightRenderer implements FilmRenderer {
     const palStyle = this.bare ? nightStyleOf(data.look) : this.faded ? "mandala" : filmStyleOf(data.look);
     const palChanged = palStyle !== this.palStyle;
     if (palChanged) {
+      // on the maker's stage the whole page's sky changes with the film: fade it, don't cut
+      if (this.mode === "stage" && !this.bare && this.skyFade.drawn) this.skyFade = { from: this.palStyle, at: 0, pending: true, drawn: true };
       this.palStyle = palStyle;
       this.pal = paletteOf(palStyle);
       this.tint = makeTint(this.pal, SCENE_GOLD, SCENE_CHAMP, SCENE_PALE);
@@ -352,7 +386,7 @@ export class MidnightRenderer implements FilmRenderer {
   private skyFor(style: FilmStyleId): HTMLCanvasElement {
     let sky = this.skies.get(style);
     if (!sky) {
-      const keep = new Set<FilmStyleId>([style, this.palStyle, this.ambience.style, ...(this.ambience.from ? [this.ambience.from] : [])]);
+      const keep = new Set<FilmStyleId>([style, this.palStyle, this.ambience.style, ...(this.ambience.from ? [this.ambience.from] : []), ...(this.skyFade.from ? [this.skyFade.from] : [])]);
       for (const k of [...this.skies.keys()]) if (!keep.has(k)) this.skies.delete(k);
       sky = this.buildSky(paletteOf(style));
       this.skies.set(style, sky);
@@ -389,7 +423,18 @@ export class MidnightRenderer implements FilmRenderer {
     haze.addColorStop(1, rgba(pal.haze, pal.hazeA));
     c.fillStyle = haze;
     c.fillRect(0, H * 0.82, W, H * 0.18);
-    // A whisper of grain keeps the gradient from banding in the video.
+    // A whisper of grain keeps the gradient from banding in the video. The stage (the maker's
+    // page-tall backdrop, never exported) lays a cached tile of the same faint grain instead: done
+    // pixel by pixel, a page-tall sky took a phone a third of a second on every change of film.
+    if (this.mode === "stage") {
+      const tile = grainTile();
+      const pattern = tile && c.createPattern(tile, "repeat");
+      if (pattern) {
+        c.fillStyle = pattern;
+        c.fillRect(0, 0, W, H);
+      }
+      return sky;
+    }
     try {
       const img = c.getImageData(0, 0, W, H);
       const d = img.data;
@@ -1370,7 +1415,7 @@ export class MidnightRenderer implements FilmRenderer {
     c.save();
     c.textAlign = "center";
     c.font = `700 ${size * s}px ${FONT_DISPLAY}`;
-    c.shadowColor = rgba(this.pal.glow, 0.55);
+    c.shadowColor = rgba(this.pal.glow, this.pal.auraA ?? 0.55);
     c.shadowBlur = 30 * s;
     c.fillStyle = this.pal.name;
     lines.forEach((line, i) => c.fillText(line, this.X(540), this.Y(STAGE_NAME_Y + (i - (lines.length - 1)) * size * 0.95)));
@@ -1430,7 +1475,7 @@ export class MidnightRenderer implements FilmRenderer {
         const aura = 1 - ease.out(bloom);
         c.save();
         c.globalAlpha = ease.out(clamp01(bloom * 1.4));
-        c.shadowColor = rgba(GLOW, 0.5 + 0.4 * aura);
+        c.shadowColor = rgba(GLOW, (this.pal.auraA ?? 0.5) + 0.4 * aura);
         c.shadowBlur = (18 + 60 * aura) * s;
         lines.forEach((line, i) => {
           const y = this.Y(y0 + i * sz * 0.95);
@@ -1746,6 +1791,26 @@ export class MidnightRenderer implements FilmRenderer {
     if (st.yearOnTop) year();
   }
 
+  /** The maker's stage: the last film's sky fading out over the new one (0.7 s; at once with reduced motion). */
+  private fadeStageSky(c: CanvasRenderingContext2D, t: number) {
+    const f = this.skyFade;
+    f.drawn = true;
+    if (!f.from) return;
+    if (f.pending) {
+      f.at = t;
+      f.pending = false;
+    }
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const k = still ? 1 : ease.inOut(clamp01((t - f.at) / 0.4));
+    if (k >= 1) {
+      f.from = null;
+      return;
+    }
+    c.globalAlpha = 1 - k;
+    c.drawImage(this.skyFor(f.from), 0, 0);
+    c.globalAlpha = 1;
+  }
+
   // ——— The studio's backdrop ———
 
   /** How far the backdrop has crossfaded from the last style to the chosen one (0.9 s; at once with reduced motion). */
@@ -1756,7 +1821,7 @@ export class MidnightRenderer implements FilmRenderer {
       amb.at = t;
       amb.pending = false;
     }
-    const k = amb.from && !still ? ease.inOut(clamp01((t - amb.at) / 0.9)) : 1;
+    const k = amb.from && !still ? ease.inOut(clamp01((t - amb.at) / 0.4)) : 1;
     if (k >= 1) amb.from = null;
     return k;
   }
@@ -1770,6 +1835,38 @@ export class MidnightRenderer implements FilmRenderer {
       c.drawImage(this.skyFor(amb.from), 0, 0);
       c.globalAlpha = 1;
     }
+  }
+
+  /** A small renderer off the page that `warm` draws on (made on first use). */
+  private warmer: MidnightRenderer | null = null;
+
+  /**
+   * Stage mode: draw this look once off the page, so its first frame on the page finds its
+   * textures, text measures and sprites already made (the room kit's `layer` cache and the
+   * browser's font cache are shared). The maker calls it for the films beside the one on show,
+   * in idle time, so landing on one doesn't stall the page while they're built. Says what is
+   * left: true to be called again for the next step, a promise to wait for first (a project
+   * film's chunk), false once it is warm.
+   */
+  warm(look: string): boolean | Promise<void> {
+    if (this.mode !== "stage") return false;
+    const style = filmStyleOf(look);
+    // a project film is a chunk of its own: wait for it, then warm it
+    if (isRoomId(style) && !roomNow(style)) return loadRoom(style).then(() => undefined);
+    // one whose first frame paints many textures makes them one per call, so no one call holds the page up
+    if (roomNow(style)?.prepare?.()) return true;
+    if (!this.warmer) {
+      this.warmer = new MidnightRenderer(makeCanvas(72, 82), "stage");
+      this.warmer.resize(72, 82);
+    }
+    this.warmer.setData({ ...this.data, look });
+    this.warmer.draw(30);
+    return false;
+  }
+
+  /** Stage mode: keep the film inside its box, with these rounded corners (canvas pixels); null to let it run free. */
+  clipStage(radius: number | null) {
+    this.stageClip = radius;
   }
 
   keepClear(aside: Rect | null) {
@@ -1827,6 +1924,34 @@ export class MidnightRenderer implements FilmRenderer {
     amb.drawn = true;
   }
 
+  /**
+   * The maker (a stage whose film is kept in its card, `clipStage`): the chosen film's world
+   * (ambience.ts, the same scenes as behind the business studio) runs across the whole page
+   * behind it, everywhere but inside the card, crossfading when the film changes (the user's
+   * request, 21 Dec 2026: the film's animation "in the entire background, for every film").
+   */
+  private drawPageAmbience(c: CanvasRenderingContext2D, t: number) {
+    const amb = this.ambience;
+    const style = filmStyleOf(this.data.look);
+    if (style !== amb.style) {
+      amb.from = amb.drawn ? amb.style : null;
+      amb.style = style;
+      amb.pending = amb.drawn;
+    }
+    const k = this.backdropMix(t);
+    const { x, y, w, h } = this.region;
+    c.save();
+    if (w > 4 && h > 4) {
+      c.beginPath();
+      c.rect(0, 0, this.W, this.H);
+      if (typeof c.roundRect === "function") c.roundRect(x, y, w, h, this.stageClip ?? 0);
+      else c.rect(x, y, w, h);
+      c.clip("evenodd");
+    }
+    this.drawBackdrop(c, t, k);
+    c.restore();
+  }
+
   /** How far the dial has moved up to make room for the typed name (0 centred alone, 1 with the name). */
   private roomAt(t: number) {
     const n = this.nameRoom;
@@ -1870,12 +1995,30 @@ export class MidnightRenderer implements FilmRenderer {
       c.restore();
       return;
     }
-    const room = this.faded ? null : roomNow(filmStyleOf(this.data.look));
+    const look = this.faded ? null : filmStyleOf(this.data.look);
+    const room = look ? roomNow(look) : null;
+    // A room still on its way (a project film is a chunk of its own; the maker asks for it as the
+    // deck lands on it, behind the film's still): its sky alone until it arrives, never the mandala.
+    const coming = !room && look !== null && isRoomId(look);
+    if (coming) loadRoom(look).catch(() => undefined);
     c.drawImage(this.skyFor(this.palStyle), 0, 0);
-    this.drawStars(c, t, room?.stars);
+    if (stage) this.fadeStageSky(c, t);
+    this.drawStars(c, t, coming ? NO_STARS : room?.stars);
+    if (stage && this.stageClip !== null && !this.faded) this.drawPageAmbience(c, t);
     if (stage) this.placeStage(t);
+    // On the maker the film sits in a card's window: keep it inside, or a room's walls run across the page.
+    const clip = stage && this.stageClip !== null && this.region.w > 4;
+    if (clip) {
+      c.save();
+      c.beginPath();
+      const { x, y, w, h } = this.region;
+      if (typeof c.roundRect === "function") c.roundRect(x, y, w, h, this.stageClip!);
+      else c.rect(x, y, w, h);
+      c.clip();
+    }
     if (room) this.drawRoom(c, room, t, tb);
-    else this.drawNight(c, t, tb);
+    else if (!coming) this.drawNight(c, t, tb);
+    if (clip) c.restore();
 
     c.save();
     if (stage) this.drawStageName(c);
@@ -1901,6 +2044,11 @@ export class MidnightRenderer implements FilmRenderer {
       art: this.logo(),
       left: -this.ox / this.s - 40,
       right: (this.W - this.ox) / this.s + 40,
+      top: -this.oy / this.s - 40,
+      bottom: (this.H - this.oy) / this.s + 40,
+      // the maker's card: a film with a page of its own fills the window to its corners
+      windowed: stage && this.stageClip !== null,
+      numbers: this.data.branding?.milestones,
     });
     c.restore();
   }

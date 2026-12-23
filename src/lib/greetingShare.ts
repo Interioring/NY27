@@ -21,6 +21,7 @@ export function greetingScene(greeting: Greeting): SceneData {
             businessName: greeting.branding.businessName,
             businessEmail: greeting.branding.businessEmail,
             logoUrl: greeting.branding.logoUrl,
+            milestones: greeting.branding.milestones,
           },
         }
       : {}),

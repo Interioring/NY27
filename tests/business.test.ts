@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BUSINESS_LIMITS, cleanPhone, isEmail, logoMime, slug, validateBrandingInput, validateLeadInput } from "../shared/business.ts";
-import { BUSINESS_WISHES } from "../shared/businessWishes.ts";
+import { AUDIENCES, AUDIENCE_WISHES, BROADCAST_NAMES, BUSINESS_LIMITS, cleanPhone, isEmail, logoMime, slug, validateBrandingInput, validateLeadInput } from "../shared/business.ts";
+import { BUSINESS_WISHES, WISH_GROUPS, groupOfWish, wishGroup } from "../shared/businessWishes.ts";
 import { LIMITS, WISH_STYLES, greetingPath, videoFilename } from "../shared/greeting.ts";
 import { businessPostMessage, businessShareMessage } from "../shared/messages.ts";
 
@@ -107,6 +107,32 @@ describe("words and files", () => {
         expect(w).not.toMatch(/\b(deploy\w*|bugs?|404|compil\w*|reboot\w*|ctrl|loading|install\w*|update|patch\w*|release|launch\w*|roadmap|features?|status|errors?|systems?|downtime|archived)\b/i);
       }
     }
+  });
+
+  it("keeps the same rules in every wish group, and every audience brings a group", () => {
+    const ids = new Set(WISH_GROUPS.map((g) => g.id));
+    expect(ids.size).toBe(WISH_GROUPS.length);
+    for (const g of WISH_GROUPS) {
+      expect(g.wishes.length).toBeGreaterThanOrEqual(4);
+      expect(WISH_STYLES).toContain(g.style);
+      for (const w of g.wishes) {
+        expect(w.length).toBeLessThanOrEqual(LIMITS.messageMax);
+        expect(w).not.toMatch(/happy new year|happy 2027|from all of us/i);
+      }
+    }
+    for (const a of AUDIENCES) {
+      expect(a.length).toBeLessThanOrEqual(LIMITS.nameMax);
+      expect(ids.has(AUDIENCE_WISHES[a])).toBe(true);
+    }
+    // the earlier chips' names still count as groups on the greeting page
+    expect(BROADCAST_NAMES).toContain("Our Studio Team");
+  });
+
+  it("finds the group a saved wish came from, or the first of its style", () => {
+    const partners = WISH_GROUPS.find((g) => g.id === "partners")!;
+    expect(groupOfWish(partners.wishes[2], "family").id).toBe("partners");
+    expect(groupOfWish("Written by hand", "playful").id).toBe("team");
+    expect(wishGroup("nonsense").id).toBe(WISH_GROUPS[0].id);
   });
 
   it("speaks as the business", () => {

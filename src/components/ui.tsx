@@ -10,7 +10,7 @@ const base =
 const variants: Record<Variant, string> = {
   // Champagne gold is reserved for the one active action on screen; a band of light crosses it now and then.
   flame:
-    "glint min-h-14 px-7 text-[1.06rem] bg-gold text-night-950 shadow-[0_10px_30px_-10px_rgba(255,216,107,0.55),0_2px_6px_rgba(2,4,14,0.45)] hover:bg-[#ffe08a] hover:shadow-[0_14px_36px_-10px_rgba(255,216,107,0.7),0_2px_6px_rgba(2,4,14,0.45)] hover:scale-[1.015] disabled:hover:bg-gold disabled:hover:scale-100",
+    "glint min-h-14 px-7 text-[1.06rem] bg-gold text-night-950 shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-gold)_55%,transparent),0_2px_6px_rgba(2,4,14,0.45)] hover:bg-[color-mix(in_srgb,var(--color-gold)_84%,white)] hover:shadow-[0_14px_36px_-10px_color-mix(in_srgb,var(--color-gold)_70%,transparent),0_2px_6px_rgba(2,4,14,0.45)] hover:scale-[1.015] disabled:hover:bg-gold disabled:hover:scale-100",
   ring: "min-h-12 px-5 text-[0.98rem] text-ink star-ring bg-night-900/40 hover:bg-night-700/70 hover:text-starlight hover:scale-[1.03] hover:shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--color-gold)_55%,transparent)]",
   quiet: "min-h-11 px-3 text-[0.95rem] text-ink-dim hover:text-starlight underline-offset-4 hover:underline",
 };
