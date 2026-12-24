@@ -11,7 +11,6 @@ const Send = lazy(() => import("./pages/Send.tsx"));
 
 export function App() {
   const path = usePath();
-  const fromRecipient = Boolean((history.state as { fromRecipient?: boolean } | null)?.fromRecipient);
   const business = path.match(/^\/(business|team)\/?$/);
   if (business) {
     return (
@@ -33,5 +32,5 @@ export function App() {
   // A business's greeting has its name after the id (/g/<id>/apex-studio); only the id matters.
   const greeting = path.match(/^\/g\/([A-Za-z0-9]{6,24})(?:\/[^/]*)?\/?$/);
   if (greeting) return <GreetingPage key={greeting[1]} id={greeting[1]} />;
-  return <Create key={path} fromRecipient={fromRecipient} />;
+  return <Create key={path} />;
 }

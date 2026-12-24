@@ -23,6 +23,8 @@ const BROWSERS: Array<[RegExp, string]> = [
   [/Firefox\/|FxiOS/i, "Firefox"],
   [/MiuiBrowser|XiaoMi/i, "Mi Browser"],
   [/UCBrowser/i, "UC Browser"],
+  [/GSA\//i, "Google app"],
+  [/; wv\)/i, "In-app browser"],
   [/CriOS\//i, "Chrome"],
   [/Chrome\/|Chromium/i, "Chrome"],
   [/Version\/[\d.]+.*Safari\//i, "Safari"],
@@ -38,13 +40,15 @@ const SYSTEMS: Array<[RegExp, string]> = [
   [/Linux/i, "Linux"],
 ];
 
-/** `touchPoints` from the page fixes iPads, which say they are Macs. */
+/** `touchPoints` from the page fixes iPads, which say they are Macs. Cubot makes phones, not robots. */
 export function parseAgent(ua: string, touchPoints = 0): Agent {
   const text = ua ?? "";
-  const browser = BROWSERS.find(([re]) => re.test(text))?.[1] ?? "Other";
+  let browser = BROWSERS.find(([re]) => re.test(text))?.[1] ?? "Other";
   let os = SYSTEMS.find(([re]) => re.test(text))?.[1] ?? "Other";
   if (os === "macOS" && touchPoints > 1) os = "iPadOS";
+  // A page on an iPhone or iPad that names no browser is open inside an app (mail, chat, work).
+  if (browser === "Other" && (os === "iOS" || os === "iPadOS")) browser = "In-app browser";
   const tablet = os === "iPadOS" || /Tablet/i.test(text) || (/Android/i.test(text) && !/Mobile/i.test(text));
   const mobile = !tablet && /Mobi|iPhone|iPod|Android/i.test(text);
-  return { browser, os, device: tablet ? "tablet" : mobile ? "mobile" : "desktop", automated: AUTOMATED.test(text) };
+  return { browser, os, device: tablet ? "tablet" : mobile ? "mobile" : "desktop", automated: AUTOMATED.test(text.replace(/\bcubot\b/gi, "")) };
 }

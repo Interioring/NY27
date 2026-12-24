@@ -296,7 +296,7 @@ export function GreetingPage({ id }: { id: string }) {
 
   const makeOwn = (draft?: object) => {
     track("recipient_create_start");
-    navigate(kit.home, { fromRecipient: true, ...(draft ? { draft } : {}) });
+    navigate(kit.home, draft ? { draft } : undefined);
   };
 
   // From Amma's greeting from Srini: one back to Srini, signed by Amma.

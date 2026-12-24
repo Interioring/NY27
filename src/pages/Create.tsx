@@ -54,7 +54,7 @@ const SHORT_STYLE: Record<WishStyle, string> = {
 };
 
 /** The maker: a name, a wish and a signature become a New Year 2027 film. */
-export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
+export function Create() {
   const [draft, setDraft] = useState<Draft>(loadDraft);
   const [wishIndex, setWishIndex] = useState(() => Math.max(0, CURATED_WISHES[draft.style].indexOf(draft.message)));
   const [nameError, setNameError] = useState("");
@@ -69,9 +69,10 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
   const startedRef = useRef(false);
 
   useEffect(() => {
-    track(fromRecipient ? "recipient_create_start" : "landing_view", { once: true });
+    // A recipient making their own was counted by the button that brought them here (GreetingPage).
+    track("landing_view", { once: true });
     recordVisit("home");
-  }, [fromRecipient]);
+  }, []);
 
   useEffect(() => {
     document.title = "Ring in 2027 · A New Year greeting film by Interioring";
@@ -207,6 +208,8 @@ export function Create({ fromRecipient = false }: { fromRecipient?: boolean }) {
     }
     const message = cleanText(draft.message, LIMITS.messageMax) || CURATED_WISHES[draft.style][0];
     const senderName = cleanText(draft.sender, LIMITS.senderMax);
+    // One sent as it came (Edit, "Make another") was never typed in, but it was started all the same.
+    track("create_start", { once: true });
     setSaving(true);
     setSaveError("");
     try {

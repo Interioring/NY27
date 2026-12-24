@@ -27,7 +27,7 @@ export interface VideoShareOptions {
   gentle?: () => boolean;
   /** Make the video quietly as soon as it can: the sender's own greeting, so one tap sends it. */
   auto?: boolean;
-  /** Count exports and shares in the funnel (not for the team's own greetings). Default true. */
+  /** Count videos asked for, and shares, in the funnel (not for the team's own greetings). Default true. */
   count?: boolean;
 }
 
@@ -63,6 +63,21 @@ export function useVideoShare(options: VideoShareOptions) {
     if (opts.current.count !== false) track(event);
   };
 
+  // A video counts once, when someone wants it: from the start when a tap made it, or at the
+  // first tap to send or save one that was made ahead. One nobody asks for isn't counted.
+  const tallyRef = useRef({ asked: false, made: false, counted: false });
+  const tally = (patch: { asked?: boolean; made?: boolean }) => {
+    const v = tallyRef.current;
+    if (patch.asked && !v.asked) count("export_started");
+    Object.assign(v, patch);
+    if (v.asked && v.made && !v.counted) {
+      v.counted = true;
+      count("export_completed");
+    }
+  };
+  // The phone wanted a fresh tap to open its share sheet: that tap finishes the same share.
+  const blockedRef = useRef(false);
+
   const reveal = () => {
     revealedRef.current = true;
     setRevealed(true);
@@ -72,12 +87,15 @@ export function useVideoShare(options: VideoShareOptions) {
 
   /** Hand off from the tap so the native share sheet has user activation. */
   const sendVideo = async (file: File, blob: Blob) => {
-    count("share_whatsapp");
+    tally({ asked: true });
+    if (!blockedRef.current) count("share_whatsapp");
+    blockedRef.current = false;
     const caption = opts.current.caption;
     // Copied first, inside the tap: WhatsApp on some phones (iPhone often) drops the words when a video is shared.
     const copying = copyText(caption);
     const result = await shareVideoWithText(file, caption);
     if (result === "blocked") {
+      blockedRef.current = true;
       say("Your video is ready. Tap Send on WhatsApp.");
       return;
     }
@@ -93,7 +111,7 @@ export function useVideoShare(options: VideoShareOptions) {
     say(copied ? "Caption copied." : "Use Copy caption to get the wish.");
   };
 
-  /** Make the MP4. `quiet`: made ahead for the sender, not asked for, so not counted as an export. */
+  /** Make the MP4. `quiet`: made ahead for the sender, not asked for, so not counted until it is. */
   const start = async (quiet = false) => {
     if (method === null) {
       setVideo({ kind: "unsupported" });
@@ -102,13 +120,15 @@ export function useVideoShare(options: VideoShareOptions) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setVideo({ kind: "working", progress: 0 });
-    if (!quiet) count("export_started");
+    tallyRef.current = { asked: false, made: false, counted: false };
+    blockedRef.current = false;
+    if (!quiet) tally({ asked: true });
     const { data, film, filename, gentle } = opts.current;
     try {
       const { blob, withMusic } = await exportGreetingVideo(data, (p) => setVideo({ kind: "working", progress: p }), ctrl.signal, film, gentle);
       const file = new File([blob], filename, { type: "video/mp4" });
       setVideo({ kind: "ready", file, blob, withMusic });
-      if (!quiet) count("export_completed");
+      tally({ made: true });
       // Asked for while it was being made: open WhatsApp now. If the phone says the tap has
       // expired, the button turns into "Tap to Send on WhatsApp" for one more tap.
       if (forWhatsAppRef.current && revealedRef.current) void sendVideo(file, blob);
@@ -117,7 +137,7 @@ export function useVideoShare(options: VideoShareOptions) {
         setVideo({ kind: "idle" });
         return;
       }
-      if (!quiet) count("export_failed");
+      if (tallyRef.current.asked) count("export_failed");
       setVideo({ kind: "failed", message: "This phone couldn't finish the video." });
     }
   };
@@ -137,12 +157,14 @@ export function useVideoShare(options: VideoShareOptions) {
   }, [options.auto, video.kind, method]);
 
   const saveVideo = async (file: File, blob: Blob) => {
-    if (canShareFile(file)) {
+    tally({ asked: true });
+    // One save, one count, even when the share sheet is closed and it downloads instead.
+    const viaSheet = canShareFile(file);
+    if (viaSheet) {
       count("share_video");
-      const ok = await shareFile(file);
-      if (ok) return;
+      if (await shareFile(file)) return;
     }
-    count("download_video");
+    if (!viaSheet) count("download_video");
     downloadBlob(blob, file.name);
     say(isInAppBrowser() ? "If nothing downloads, open this page in Chrome or Safari." : "Downloading your video. Check your Downloads.");
   };
@@ -160,7 +182,8 @@ export function useVideoShare(options: VideoShareOptions) {
     }
     forWhatsAppRef.current = true;
     reveal();
-    if (video.kind !== "working") void start(); // else the one being made shows its progress
+    if (video.kind !== "working") void start();
+    else tally({ asked: true }); // the one being made shows its progress
   };
 
   const downloadVideo = () => {
@@ -171,12 +194,14 @@ export function useVideoShare(options: VideoShareOptions) {
     forWhatsAppRef.current = false;
     reveal();
     if (video.kind !== "working") void start();
+    else tally({ asked: true });
   };
 
   /** A tap on the Send button while the video is still being made: send it the moment it's ready. */
   const askEarly = () => {
     forWhatsAppRef.current = true;
     reveal();
+    tally({ asked: true });
     say("Almost ready. WhatsApp opens as soon as it's done.");
   };
 

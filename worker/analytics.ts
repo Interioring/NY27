@@ -144,6 +144,12 @@ export async function authorised(request: Request, env: Env): Promise<"ok" | "un
 
 type Count = { key: string | null; visits: number; visitors: number };
 
+/** The site's own addresses: moving between them isn't coming from another site. */
+const OWN_HOSTS = ["ny27.interioring.com", "diwali2026.interioring.com", "ny2027-interioring.vercel.app", "diwali2026-theta.vercel.app", "satya-sathvik.github.io"];
+
+/** Everything that sends a greeting on: one count for each time someone asks, not for each tap it takes. */
+const SHARES = ["share_whatsapp", "share_native", "share_copy", "share_video", "download_video", "share_post_message"];
+
 /** GET /api/stats?days=30: everything the stats page shows, in one response. */
 export async function stats(env: Env, days: number) {
   const span = Math.min(Math.max(Math.floor(days) || 30, 1), 366);
@@ -159,11 +165,11 @@ export async function stats(env: Env, days: number) {
       )
       .bind(since);
   const createdDay = "date((created_at + 19800000) / 1000, 'unixepoch')"; // India time
-  const [byDay, greetingsByDay, eventsByDay, totals, countries, cities, devices, browsers, systems, referrers, pages, sources, languages, senders, senderGreetings, feedback] =
+  const [byDay, greetingsByDay, eventsByDay, totals, countries, cities, devices, browsers, systems, referrers, pages, sources, languages, senders, senderGreetings, leads, feedback] =
     await db.batch([
       db.prepare(
         `SELECT day, COUNT(*) AS visits, COUNT(DISTINCT visitor) AS visitors,
-                SUM(page = 'home') AS home, SUM(page = 'greeting') AS greeting
+                SUM(page = 'home') AS home, SUM(page = 'greeting') AS greeting, SUM(page = 'business') AS business
          FROM visits WHERE day >= ? GROUP BY day ORDER BY day`,
       ).bind(since),
       db.prepare(`SELECT ${createdDay} AS day, COUNT(*) AS greetings FROM greetings WHERE ${createdDay} >= ? GROUP BY day`).bind(since),
@@ -178,16 +184,23 @@ export async function stats(env: Env, days: number) {
       breakdown("country"),
       breakdown("CASE WHEN city IS NULL THEN NULL ELSE city || ', ' || COALESCE(region, country, '') END", 15),
       breakdown("device"),
-      breakdown("browser"),
+      // Visits kept before an app's own browser had a name call it "Other" on an iPhone.
+      breakdown("CASE WHEN browser = 'Other' AND os IN ('iOS', 'iPadOS') THEN 'In-app browser' ELSE browser END"),
       breakdown("os"),
-      breakdown("referrer"),
-      breakdown("CASE WHEN page = 'greeting' THEN 'Greeting page (' || COALESCE(role, 'unknown') || ')' WHEN page = 'newyear' THEN 'New Year cards' ELSE 'Home / maker' END"),
+      breakdown(`CASE WHEN referrer IN (${OWN_HOSTS.map((h) => `'${h}'`).join(", ")}) THEN NULL ELSE referrer END`),
+      breakdown("CASE WHEN page = 'greeting' THEN 'Greeting page (' || COALESCE(role, 'unknown') || ')' WHEN page = 'business' THEN 'Business studio' WHEN page = 'newyear' THEN 'New Year cards' ELSE 'Home / maker' END"),
       breakdown("utm_source"),
       breakdown("lang", 8),
       breakdown("utm_sender", 15),
       db.prepare(
-        `SELECT sender_name AS key, COUNT(*) AS visits, 0 AS visitors FROM greetings
-         WHERE ${createdDay} >= ? AND sender_name IS NOT NULL GROUP BY lower(sender_name) ORDER BY visits DESC LIMIT 15`,
+        // Who made them: the "With love" name, else the business; those who left it empty are one row. The newest come first among equals.
+        `SELECT COALESCE(sender_name, business_name) AS key, COUNT(*) AS visits, 0 AS visitors FROM greetings
+         WHERE ${createdDay} >= ? GROUP BY lower(COALESCE(sender_name, business_name)) ORDER BY visits DESC, MAX(created_at) DESC LIMIT 200`,
+      ).bind(since),
+      db.prepare(
+        `SELECT l.source, COUNT(DISTINCT CASE WHEN ${createdDay.replace("created_at", "l.created_at")} >= ?1 THEN l.id END) AS leads,
+                COUNT(CASE WHEN ${createdDay.replace("created_at", "g.created_at")} >= ?1 THEN g.id END) AS greetings
+         FROM business_leads l LEFT JOIN greetings g ON g.lead_id = l.id GROUP BY l.source`,
       ).bind(since),
       db.prepare(
         "SELECT at, message, name, business, contact, role, country, city, device, utm_sender FROM feedback ORDER BY at DESC LIMIT 100",
@@ -202,22 +215,35 @@ export async function stats(env: Env, days: number) {
   }
   const greetingDays = Object.fromEntries((greetingsByDay.results as Array<{ day: string; greetings: number }>).map((r) => [r.day, r.greetings]));
   const visitDays = Object.fromEntries((byDay.results as Array<{ day: string }>).map((r) => [r.day, r]));
-  const series: Array<{ day: string; visits: number; visitors: number; home: number; greeting: number; greetings: number; videos: number }> = [];
+  const series: Array<{ day: string; visits: number; visitors: number; home: number; greeting: number; business: number; greetings: number; videos: number }> = [];
   for (let i = span - 1; i >= 0; i--) {
     const day = istDay(Date.now() - i * 86_400_000);
-    const v = (visitDays[day] ?? {}) as { visits?: number; visitors?: number; home?: number; greeting?: number };
+    const v = (visitDays[day] ?? {}) as { visits?: number; visitors?: number; home?: number; greeting?: number; business?: number };
     series.push({
       day,
       visits: v.visits ?? 0,
       visitors: v.visitors ?? 0,
       home: v.home ?? 0,
       greeting: v.greeting ?? 0,
+      business: v.business ?? 0,
       greetings: greetingDays[day] ?? 0,
       videos: eventDays[day]?.export_completed ?? 0,
     });
   }
   const sum = (k: "visits" | "visitors" | "greetings" | "videos") => series.reduce((a, d) => a + d[k], 0);
   const rows = (r: D1Result) => r.results as Count[];
+  // Made by people on the site's pages; every other greeting came from the bulk sender or the team.
+  const madeOnSite = (events.greeting_created ?? 0) + (events.business_created ?? 0);
+  const shares = SHARES.reduce((a, k) => a + (events[k] ?? 0), 0);
+  // Counted from what was saved, not from the pages' events, so nothing blocked or lost is missed.
+  const studio = { leads: 0, made: 0, team: 0 };
+  for (const r of leads.results as Array<{ source: string; leads: number; greetings: number }>) {
+    if (r.source === "team") studio.team += r.greetings;
+    else {
+      studio.leads += r.leads;
+      studio.made += r.greetings;
+    }
+  }
   return {
     days: span,
     since,
@@ -226,20 +252,31 @@ export async function stats(env: Env, days: number) {
       visits: sum("visits"),
       visitors: sum("visitors"),
       greetings: sum("greetings"),
+      greetings_site: madeOnSite,
       videos: events.export_completed ?? 0,
-      shares: ["share_whatsapp", "share_native", "share_copy", "share_video", "download_video", "share_post_message"].reduce((a, k) => a + (events[k] ?? 0), 0),
+      shares,
       recipientViews: events.recipient_view ?? 0,
       ...(totals.results[0] as Record<string, number>),
     },
     funnel: [
-      ["Opened the maker", events.landing_view ?? 0],
+      ["Opened the maker or the studio", (events.landing_view ?? 0) + (events.business_view ?? 0)],
       ["Started a greeting", events.create_start ?? 0],
-      ["Made a greeting", events.greeting_created ?? 0],
+      ["Made a greeting", madeOnSite],
       ["Made the video", events.export_completed ?? 0],
-      ["Shared the link", (events.share_whatsapp ?? 0) + (events.share_native ?? 0) + (events.share_copy ?? 0)],
-      ["Recipients who opened one", events.recipient_view ?? 0],
-      ["Recipients who made their own", (events.recipient_create_start ?? 0) + (events.send_back ?? 0)],
+      ["Sent, copied or saved it", shares],
+      ["Greetings opened by recipients", events.recipient_view ?? 0],
+      // "Send one back" is counted here too (send_back only says which button it was).
+      ["Recipients who started their own", events.recipient_create_start ?? 0],
     ],
+    business: [
+      ["Tapped a link to the studio", events.business_cta ?? 0],
+      ["Opened the studio", events.business_view ?? 0],
+      ["Left their details", studio.leads],
+      ["Added a logo", events.business_logo ?? 0],
+      ["Made a greeting", studio.made],
+      ["Made for a business by our team", studio.team],
+    ],
+    // The old /new-year cards (4 to 7 Dec 2026); the page shows these only where there are any.
     newYear: [
       ["Opened the cards", events.ny_view ?? 0],
       ["Opened one to finish it", events.ny_open ?? 0],

@@ -603,6 +603,7 @@ export default function Business({ team = false }: { team?: boolean }) {
       go("share");
       return;
     }
+    if (!team) track("create_start", { once: true });
     const message = cleanText(draft.message, LIMITS.messageMax) || group.wishes[0];
     const senderName = cleanText(draft.sender, LIMITS.senderMax);
     const email = draft.email.trim();
@@ -691,8 +692,10 @@ export default function Business({ team = false }: { team?: boolean }) {
   /** Enter in a field, or the step's gold button. */
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (screen === "film") go("details");
-    else if (screen === "details") void create();
+    if (screen === "film") {
+      if (!team) track("create_start", { once: true });
+      go("details");
+    } else if (screen === "details") void create();
   };
 
   if (team && !teamKey) return <TeamKeyGate onKey={setTeamKey} />;

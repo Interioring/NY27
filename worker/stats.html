@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
-<title>Usage · Diwali 2026</title>
+<title>Usage · New Year 2027</title>
 <link rel="icon" href="/favicon.svg" />
 <style>
   :root {
@@ -22,6 +22,7 @@
   .range button { border: 0; background: none; border-radius: 999px; padding: 6px 14px; cursor: pointer; color: var(--dim); font-size: 0.92rem; }
   .range button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 650; }
   .updated { color: var(--faint); font-size: 0.85rem; }
+  .updated.stale { color: var(--bad); }
 
   .lead { display: grid; grid-template-columns: minmax(220px, 1fr) 3fr; gap: 16px; margin-top: 20px; }
   @media (max-width: 860px) { .lead { grid-template-columns: 1fr; } }
@@ -47,6 +48,7 @@
   .tip span { display: flex; justify-content: space-between; gap: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
   details { margin-top: 10px; }
   summary { cursor: pointer; color: var(--dim); font-size: 0.9rem; }
+  #day-table { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
   th, td { text-align: right; padding: 6px 8px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
   th:first-child, td:first-child { text-align: left; }
@@ -56,6 +58,7 @@
   ol.rank { list-style: none; margin: 0; padding: 0; }
   ol.rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.92rem; }
   ol.rank li:first-child { border-top: 0; }
+  ol.rank.long { max-height: 420px; overflow-y: auto; padding-right: 10px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   .rk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rk-val { font-variant-numeric: tabular-nums; text-align: right; }
   .rk-val small { color: var(--faint); margin-left: 6px; }
@@ -81,7 +84,7 @@
 <div class="wrap">
   <form class="gate panel" id="gate" hidden>
     <h1>Usage</h1>
-    <p class="label">Enter the stats key to see how Diwali 2026 is being used.</p>
+    <p class="label">Enter the stats key to see how New Year 2027 is being used.</p>
     <input id="key" type="password" autocomplete="current-password" aria-label="Stats key" placeholder="Stats key" required />
     <p class="error" id="gate-error" role="alert"></p>
     <button class="btn" type="submit">Show usage</button>
@@ -89,7 +92,7 @@
 
   <div id="app" hidden>
     <header>
-      <h1>Diwali 2026 · Usage</h1>
+      <h1>New Year 2027 · Usage</h1>
       <div class="range" role="group" aria-label="Period">
         <button type="button" data-days="1">Today</button>
         <button type="button" data-days="7">7 days</button>
@@ -115,8 +118,9 @@
     </section>
 
     <div class="grid2">
-      <section class="panel"><h2>From visit to share <small>actions started</small></h2><ol class="rank" id="funnel"></ol></section>
-      <section class="panel"><h2>New Year cards <small>actions started</small></h2><ol class="rank" id="newyear"></ol></section>
+      <section class="panel"><h2>From visit to share <small>times, not people</small></h2><ol class="rank" id="funnel"></ol></section>
+      <section class="panel"><h2>Business studio <small>times, not people</small></h2><ol class="rank" id="business"></ol></section>
+      <section class="panel" id="newyear-panel" hidden><h2>New Year cards <small>the old /new-year page</small></h2><ol class="rank" id="newyear"></ol></section>
       <section class="panel"><h2>Countries <small>visits · visitors</small></h2><ol class="rank" id="countries"></ol></section>
       <section class="panel"><h2>Cities</h2><ol class="rank" id="cities"></ol></section>
       <section class="panel"><h2>Devices</h2><ol class="rank" id="devices"></ol></section>
@@ -126,7 +130,7 @@
       <section class="panel"><h2>Pages</h2><ol class="rank" id="pages"></ol></section>
       <section class="panel"><h2>Channels <small>utm_source</small></h2><ol class="rank" id="sources"></ol></section>
       <section class="panel"><h2>Senders who brought visits <small>utm_sender</small></h2><ol class="rank" id="senders"></ol></section>
-      <section class="panel"><h2>Senders by greetings made <small>“With love” name</small></h2><ol class="rank" id="senderGreetings"></ol></section>
+      <section class="panel"><h2>Who made greetings <small>“With love” name, or the business</small></h2><ol class="rank long" id="senderGreetings" tabindex="0" aria-label="Who made greetings"></ol></section>
       <section class="panel"><h2>Languages</h2><ol class="rank" id="languages"></ol></section>
     </div>
 
@@ -135,7 +139,7 @@
       <ol class="feedback" id="feedback"></ol>
     </section>
 
-    <p class="foot">Days are India time. A visit is one page view. Visitors are counted once per day: nothing identifies a visitor, no IP addresses or cookies are stored, and visits from people who ask browsers not to track them (Global Privacy Control or Do Not Track) aren't recorded. Automated browsers, including the greeting bot's video maker, are left out. Location comes from Cloudflare and is approximate. Links people share carry utm_source (the channel) and utm_sender (the sender's “With love” name), which is how visits are credited to senders. Feedback contact details are only what people chose to type in.</p>
+    <p class="foot">Days are India time. A visit is one page view. Visitors are counted once per day: nothing identifies a visitor, no IP addresses or cookies are stored, and visits from people who ask browsers not to track them (Global Privacy Control or Do Not Track) aren't recorded. The steps from visit to share, and the studio's, are plain counts that say nothing about who, so they do include those people; one person can make several greetings, so a later step can be larger than an earlier one. Greetings made counts every greeting saved; “by people on the site” leaves out those the bulk sender and the team made. A video counts when someone sends or saves it. Automated browsers, including the greeting bot's video maker, are left out. Location comes from Cloudflare and is approximate. Links people share carry utm_source (the channel) and utm_sender (the sender's “With love” name), which is how visits are credited to senders. Feedback contact details are only what people chose to type in.</p>
     <p><button class="linkbtn" id="forget" type="button">Forget the key on this device</button></p>
   </div>
 </div>
@@ -152,29 +156,45 @@
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (n) { return Number(n || 0).toLocaleString("en-IN"); };
   var days = Number(store.get(DAYS)) || 7;
-  var timer = null;
+  var timer = null, asked = 0, last = null, lastAt = "";
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
   function showGate(msg) {
+    last = null;
     $("app").hidden = true; $("gate").hidden = false; $("gate-error").textContent = msg || ""; $("key").focus();
   }
 
   function load() {
-    var key = store.get(KEY);
+    var key = store.get(KEY), mine = ++asked; // only the newest request may draw
     if (!key) return showGate("");
+    if (/[^\x20-\x7e]/.test(key)) { store.del(KEY); return showGate("That key didn't work."); }
     fetch("/api/stats?days=" + days, { headers: { authorization: "Bearer " + key } })
       .then(function (res) {
-        if (res.status === 401) { store.del(KEY); throw new Error("That key didn't work."); }
+        if (mine !== asked) return null;
+        if (res.status === 401) { store.del(KEY); last = null; throw new Error("That key didn't work."); }
         if (res.status === 503) throw new Error("The stats key isn't set on the server yet (STATS_KEY).");
         if (!res.ok) throw new Error("Couldn't load the numbers (" + res.status + ").");
         return res.json();
+      }, function () { throw new Error("Couldn't reach the server."); })
+      .then(function (d) {
+        if (!d || mine !== asked) return;
+        lastAt = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+        render(d);
       })
-      .then(render)
-      .catch(function (e) { showGate(e.message); });
+      .catch(function (e) {
+        if (mine !== asked) return;
+        if (!last) return showGate(e.message);
+        // Numbers already on the page stay, marked as old; the next refresh tries again.
+        days = last.days;
+        $("updated").textContent = e.message + " Showing the numbers from " + lastAt + ".";
+        $("updated").classList.add("stale");
+      });
   }
 
   function render(d) {
+    last = d;
+    $("updated").classList.remove("stale");
     $("gate").hidden = true; $("app").hidden = false;
     var buttons = document.querySelectorAll(".range button[data-days]");
     for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute("aria-pressed", String(Number(buttons[i].dataset.days) === d.days));
@@ -184,10 +204,10 @@
     $("hero-sub").textContent = (d.days === 1 ? "Today" : "Last " + d.days + " days") + " · counted once a day each";
     var tiles = [
       ["Page views", t.visits, fmt(t.visits_all) + " all time"],
-      ["Greetings made", t.greetings, fmt(t.greetings_all) + " all time"],
-      ["Videos made", t.videos, "downloads from the page"],
-      ["Shares started", t.shares, "WhatsApp, copy, share, save"],
-      ["Recipients opened", t.recipientViews, "greeting links opened"],
+      ["Greetings made", t.greetings, fmt(t.greetings_site) + " by people on the site · " + fmt(t.greetings_all) + " all time"],
+      ["Videos made", t.videos, "to send or save"],
+      ["Shares started", t.shares, "WhatsApp, copy, save"],
+      ["Opened by recipients", t.recipientViews, "times a greeting was opened"],
     ];
     var box = $("tiles"); box.replaceChildren();
     tiles.forEach(function (x) {
@@ -195,25 +215,30 @@
       tile.append(el("div", "label", x[0]), el("div", "v", fmt(x[1])), el("div", "sub", x[2]));
       box.append(tile);
     });
-    $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) + " · today " + fmt(t.visitors_today) + " visitors, " + fmt(t.greetings_today) + " greetings";
+    $("updated").textContent = "Updated " + lastAt + " · today " + fmt(t.visitors_today) + " visitors, " + fmt(t.greetings_today) + " greetings";
     drawChart(d.series);
     dayTable(d.series);
     rank("funnel", d.funnel.map(function (f) { return { key: f[0], visits: f[1] }; }), false);
-    rank("newyear", (d.newYear || []).map(function (f) { return { key: f[0], visits: f[1] }; }), false);
+    rank("business", d.business.map(function (f) { return { key: f[0], visits: f[1] }; }), false);
+    rank("newyear", d.newYear.map(function (f) { return { key: f[0], visits: f[1] }; }), false);
+    $("newyear-panel").hidden = !d.newYear.some(function (f) { return f[1]; });
     var names = null;
     try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {}
     d.breakdowns.countries.forEach(function (r) { if (r.key && names) { try { r.key = names.of(r.key) || r.key; } catch (e) {} } });
     d.breakdowns.devices.forEach(function (r) { if (r.key) r.key = r.key[0].toUpperCase() + r.key.slice(1); });
     ["countries", "cities", "devices", "browsers", "systems", "referrers", "pages", "sources", "languages", "senders"].forEach(function (k) {
-      rank(k, d.breakdowns[k], true, k === "referrers" ? "Direct, or the app hid it" : k === "sources" ? "No tag" : k === "senders" ? "Untagged link" : "Unknown");
+      rank(k, d.breakdowns[k], true, k === "referrers" ? "Direct, or the app hid it" : k === "sources" ? "No tag" : k === "senders" ? "Untagged link" : "Unknown", t.visits);
     });
-    rank("senderGreetings", d.breakdowns.senderGreetings, false, "No name");
+    rank("senderGreetings", d.breakdowns.senderGreetings, false, "No name", t.greetings);
     feedback(d.feedback || []);
     $("chart-note").textContent = period;
   }
 
-  function rank(id, rows, withVisitors, unknown) {
+  // `total`: what the rows should add up to; a list holds only the largest, so the rest are one last row.
+  function rank(id, rows, withVisitors, unknown, total) {
     var list = $(id); list.replaceChildren();
+    var rest = (total || 0) - rows.reduce(function (a, r) { return a + r.visits; }, 0);
+    if (total && rest > 0) rows = rows.concat([{ key: "All others", visits: rest }]);
     if (!rows.length || rows.every(function (r) { return !r.visits; })) { list.append(el("li", "empty", "No data yet.")); return; }
     var max = Math.max.apply(null, rows.map(function (r) { return r.visits; })) || 1;
     rows.forEach(function (r) {
@@ -221,8 +246,8 @@
       var name = el("span", "rk-name", r.key == null || r.key === "" ? unknown || "Unknown" : r.key);
       name.title = name.textContent;
       var val = el("span", "rk-val", fmt(r.visits));
-      if (withVisitors) val.append(el("small", null, fmt(r.visitors)));
-      var bar = el("span", "rk-bar"); bar.style.width = Math.max(1, (r.visits / max) * 100) + "%";
+      if (withVisitors && r.visitors != null) val.append(el("small", null, fmt(r.visitors)));
+      var bar = el("span", "rk-bar"); bar.style.width = (r.visits ? Math.max(1, (r.visits / max) * 100) : 0) + "%";
       li.append(name, val, bar);
       list.append(li);
     });
@@ -250,9 +275,12 @@
   }
 
   function niceMax(v) {
-    if (v <= 4) return 4;
-    var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
-    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+    // Always a multiple of four: the axis has four steps, and half a visit means nothing.
+    var tops = [4, 8, 12, 20, 40, 60, 80], p = 1;
+    for (;;) {
+      for (var i = 0; i < tops.length; i++) if (v <= tops[i] * p) return tops[i] * p;
+      p *= 10;
+    }
   }
 
   function drawChart(series) {
@@ -310,11 +338,11 @@
   function dayTable(series) {
     var table = el("table");
     var head = el("tr");
-    ["Day", "Page views", "Visitors", "Home", "Greeting pages", "Greetings made", "Videos made"].forEach(function (h) { head.append(el("th", null, h)); });
+    ["Day", "Page views", "Visitors", "Home", "Business studio", "Greeting pages", "Greetings made", "Videos made"].forEach(function (h) { head.append(el("th", null, h)); });
     table.append(head);
     series.slice().reverse().forEach(function (s) {
       var tr = el("tr");
-      [s.day, s.visits, s.visitors, s.home, s.greeting, s.greetings, s.videos].forEach(function (v, i) { tr.append(el("td", null, i ? fmt(v) : v)); });
+      [s.day, s.visits, s.visitors, s.home, s.business, s.greeting, s.greetings, s.videos].forEach(function (v, i) { tr.append(el("td", null, i ? fmt(v) : v)); });
       table.append(tr);
     });
     $("day-table").replaceChildren(table);
@@ -328,9 +356,9 @@
   document.querySelectorAll(".range button[data-days]").forEach(function (b) {
     b.addEventListener("click", function () { days = Number(b.dataset.days); store.set(DAYS, String(days)); load(); });
   });
-  $("forget").addEventListener("click", function () { store.del(KEY); showGate("Key forgotten on this device."); });
-  window.addEventListener("resize", function () { clearTimeout(timer); timer = setTimeout(load, 300); });
-  setInterval(load, 60000);
+  $("forget").addEventListener("click", function () { asked++; store.del(KEY); showGate("Key forgotten on this device."); });
+  window.addEventListener("resize", function () { clearTimeout(timer); timer = setTimeout(function () { if (last) drawChart(last.series); }, 200); });
+  setInterval(function () { if (last) load(); }, 60000); // not while the key is being typed
   load();
 })();
 </script>
