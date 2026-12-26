@@ -35,7 +35,6 @@ export type RecapPart = "film" | "business" | "recipient" | "wish";
  */
 export function ShareStep({
   greeting,
-  team,
   stageRef,
   head,
   onChange,
@@ -43,7 +42,6 @@ export function ShareStep({
   onOpen,
 }: {
   greeting: Greeting;
-  team: boolean;
   /** The film's box: the page's night is drawn around it. */
   stageRef: React.RefObject<HTMLDivElement | null>;
   /** The step's heading. */
@@ -63,10 +61,6 @@ export function ShareStep({
   const [captionOpen, setCaptionOpen] = useState(false);
   // The preview plays its first pass as this step opens; the video gives way to it until then.
   const filmEndsAt = useRef(performance.now() + FILM_SECONDS * 1000);
-  const count = (event: Parameters<typeof track>[0]) => {
-    if (!team) track(event);
-  };
-
   const say = (message: string) => {
     setToast(message);
     clearTimeout(toastTimer.current);
@@ -83,7 +77,6 @@ export function ShareStep({
     say,
     gentle: () => performance.now() < filmEndsAt.current,
     auto: true,
-    count: !team,
   });
   const { video, view, stepsFile } = share;
 
@@ -124,13 +117,13 @@ export function ShareStep({
 
   // ——— Copying: each Copy button says "Copied" itself; only a failure needs words here ———
   const copyLink = async () => {
-    count("share_copy");
+    track("share_copy");
     const ok = await copyText(words.linkFor("copy"));
     if (!ok) say("Couldn't copy the link. Select it to copy.");
     return ok;
   };
   const copyPostMessage = async () => {
-    count("share_post_message");
+    track("share_post_message");
     const ok = await copyText(words.postText);
     if (!ok) say("Couldn't copy the message. Select it to copy.");
     return ok;

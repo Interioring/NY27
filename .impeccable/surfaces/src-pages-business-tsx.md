@@ -7,7 +7,7 @@ related_targets: ["src/components/HouseNumbers.tsx","src/pages/BusinessShare.tsx
 
 # Surface: the business studio, and its film of numbers
 
-Scope: `/business` (and `/team`), the three-step wizard, with the film "The Full House" (`sky:milestones`) added on 22 Dec 2026. Visitor mode: **Operate**: a studio owner finishes a film and sends it. The film itself is watched by their clients.
+Scope: `/business`, the three-step wizard (`/team` is a plain list of business owners since 26 Dec 2026, `src/pages/Team.tsx`), with the film "The Full House" (`sky:milestones`) added on 22 Dec 2026. Visitor mode: **Operate**: a studio owner finishes a film and sends it. The film itself is watched by their clients.
 
 Audience and job: owners of interior design and architecture studios, mostly on a phone, who want their own record in the film they send: homes finished, happy homeowners, years of design, and other small facts. Action: type one to four numbers, the business's details and who it is for; send the film on WhatsApp.
 

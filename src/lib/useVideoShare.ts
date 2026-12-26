@@ -27,8 +27,6 @@ export interface VideoShareOptions {
   gentle?: () => boolean;
   /** Make the video quietly as soon as it can: the sender's own greeting, so one tap sends it. */
   auto?: boolean;
-  /** Count videos asked for, and shares, in the funnel (not for the team's own greetings). Default true. */
-  count?: boolean;
 }
 
 /**
@@ -59,20 +57,16 @@ export function useVideoShare(options: VideoShareOptions) {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const count = (event: Parameters<typeof track>[0]) => {
-    if (opts.current.count !== false) track(event);
-  };
-
   // A video counts once, when someone wants it: from the start when a tap made it, or at the
   // first tap to send or save one that was made ahead. One nobody asks for isn't counted.
   const tallyRef = useRef({ asked: false, made: false, counted: false });
   const tally = (patch: { asked?: boolean; made?: boolean }) => {
     const v = tallyRef.current;
-    if (patch.asked && !v.asked) count("export_started");
+    if (patch.asked && !v.asked) track("export_started");
     Object.assign(v, patch);
     if (v.asked && v.made && !v.counted) {
       v.counted = true;
-      count("export_completed");
+      track("export_completed");
     }
   };
   // The phone wanted a fresh tap to open its share sheet: that tap finishes the same share.
@@ -88,7 +82,7 @@ export function useVideoShare(options: VideoShareOptions) {
   /** Hand off from the tap so the native share sheet has user activation. */
   const sendVideo = async (file: File, blob: Blob) => {
     tally({ asked: true });
-    if (!blockedRef.current) count("share_whatsapp");
+    if (!blockedRef.current) track("share_whatsapp");
     blockedRef.current = false;
     const caption = opts.current.caption;
     // Copied first, inside the tap: WhatsApp on some phones (iPhone often) drops the words when a video is shared.
@@ -137,7 +131,7 @@ export function useVideoShare(options: VideoShareOptions) {
         setVideo({ kind: "idle" });
         return;
       }
-      if (tallyRef.current.asked) count("export_failed");
+      if (tallyRef.current.asked) track("export_failed");
       setVideo({ kind: "failed", message: "This phone couldn't finish the video." });
     }
   };
@@ -161,10 +155,10 @@ export function useVideoShare(options: VideoShareOptions) {
     // One save, one count, even when the share sheet is closed and it downloads instead.
     const viaSheet = canShareFile(file);
     if (viaSheet) {
-      count("share_video");
+      track("share_video");
       if (await shareFile(file)) return;
     }
-    if (!viaSheet) count("download_video");
+    if (!viaSheet) track("download_video");
     downloadBlob(blob, file.name);
     say(isInAppBrowser() ? "If nothing downloads, open this page in Chrome or Safari." : "Downloading your video. Check your Downloads.");
   };
@@ -176,7 +170,7 @@ export function useVideoShare(options: VideoShareOptions) {
       return;
     }
     if (method === null) {
-      count("share_whatsapp");
+      track("share_whatsapp");
       window.open(whatsappTextHref(opts.current.linkCaption()), "_blank", "noopener");
       return;
     }

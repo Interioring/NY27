@@ -87,13 +87,9 @@ export interface Lead {
   phone?: string;
 }
 
-/** The lead gate. With a team key, email and phone may be left out. */
-export function createLead(input: LeadInput, teamKey?: string): Promise<Lead> {
-  return request<Lead>("/api/business-leads", {
-    method: "POST",
-    body: JSON.stringify(input),
-    ...(teamKey ? { headers: { authorization: `Bearer ${teamKey}` } } : {}),
-  });
+/** The lead gate. */
+export function createLead(input: LeadInput): Promise<Lead> {
+  return request<Lead>("/api/business-leads", { method: "POST", body: JSON.stringify(input) });
 }
 
 export type { LeadField };

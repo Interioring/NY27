@@ -20,7 +20,7 @@ export default defineConfig(({ command }) => {
 /**
  * The studio is a chunk of its own, which the browser would only hear of once the app's main script
  * had arrived and run. Every page is the same index.html, so a line in its head asks for that chunk
- * at once when the address is the studio's (or the team's), and for nothing on any other page.
+ * at once when the address is the studio's, and for nothing on any other page.
  */
 function preloadStudio(): Plugin {
   let base = "/";
@@ -36,7 +36,7 @@ function preloadStudio(): Plugin {
         if (!studio) return;
         const entries = new Set(chunks.filter((f) => f.isEntry).map((f) => f.fileName));
         const files = [studio.fileName, ...studio.imports.filter((f) => !entries.has(f))].map((f) => base + f);
-        const path = `^${base.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(business|team)\\/?$`;
+        const path = `^${base.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}business\\/?$`;
         const js = `if(/${path}/.test(location.pathname))for(const h of ${JSON.stringify(files)}){const l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=h;document.head.append(l)}`;
         return [{ tag: "script", children: js, injectTo: "head" }];
       },

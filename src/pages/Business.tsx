@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, ImagePlus, Eraser, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Check, ImagePlus, Eraser, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import { LIMITS, WISH_STYLES, cleanText, greetingPath, type Greeting } from "../../shared/greeting.ts";
 import { AUDIENCES, AUDIENCE_WISHES, BUSINESS_LIMITS, validateLeadInput, type LeadField } from "../../shared/business.ts";
 import { WISH_GROUPS, groupOfWish, wishGroup, type WishGroupId } from "../../shared/businessWishes.ts";
@@ -10,12 +10,10 @@ import { StyleArrow } from "../components/FilmPicker.tsx";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
 import { Button, MakerMark, StepNumber } from "../components/ui.tsx";
 import { randomSeed } from "../greeting/random.ts";
-import { ApiError, createGreeting, createLead, fetchLeads, fetchLeadsCsv, uploadLogo, type Lead, type TeamLead } from "../lib/api.ts";
+import { ApiError, createGreeting, createLead, uploadLogo, type Lead } from "../lib/api.ts";
 import { recordVisit, track } from "../lib/analytics.ts";
 import {
   BUSINESS_DRAFT_KEY,
-  TEAM_DRAFT_KEY,
-  TEAM_KEY_KEY,
   blankBusinessDraft,
   draftMilestones,
   isNumbersFilm,
@@ -27,7 +25,7 @@ import {
 import { prefersReducedMotion } from "../lib/fonts.ts";
 import { LOGO_ACCEPT, LogoError, prepareLogo } from "../lib/logoFile.ts";
 import { rememberMine } from "../lib/mine.ts";
-import { href, navigate, slipHomeUnder } from "../lib/router.ts";
+import { navigate, slipHomeUnder } from "../lib/router.ts";
 import { midnightFilm } from "../midnight/film.ts";
 import { nightLook } from "../midnight/ambience.ts";
 import { ShareStep, type RecapPart } from "./BusinessShare.tsx";
@@ -87,12 +85,12 @@ function draftKey(d: BusinessDraft): string {
   return JSON.stringify([cleanText(d.name, LIMITS.nameMax), d.message, d.style, d.sender, d.seed, d.filmStyle, d.displayName, d.email, d.showEmail, d.logoId ?? "", isNumbersFilm(d) ? [d.numbers, d.numbersNote] : ""]);
 }
 
-function loadDraft(team: boolean, lead: Lead | null, fromLink: string, wantsNumbers: boolean): BusinessDraft {
+function loadDraft(lead: Lead | null, fromLink: string, wantsNumbers: boolean): BusinessDraft {
   const fallback = blankBusinessDraft();
   let d: BusinessDraft | null = null;
   try {
     const fromNav = (history.state as { draft?: BusinessDraft } | null)?.draft;
-    const raw = sessionStorage.getItem(team ? TEAM_DRAFT_KEY : BUSINESS_DRAFT_KEY);
+    const raw = sessionStorage.getItem(BUSINESS_DRAFT_KEY);
     d = fromNav ?? (raw ? (JSON.parse(raw) as BusinessDraft) : null);
   } catch {
     d = null;
@@ -128,7 +126,7 @@ function useWide(): boolean {
 type GateErrors = Partial<Record<LeadField, string>>;
 
 /**
- * The business studio (/business), and the team's version of it (/team): a wizard in three steps
+ * The business studio (/business): a wizard in three steps
  * (the user's request, 21 Dec 2026: fewer steps, simpler to start and to finish).
  *
  * 1. Film: a New Year film (the twenty-three, each playing in the picker, with the page's night dressed for the
@@ -140,11 +138,8 @@ type GateErrors = Partial<Record<LeadField, string>>;
  *    lead's token, so the details can't be skipped).
  * 3. Send: the film, every way to send it, and its details as a drawing's title block, each part
  *    a way back to change it.
- *
- * On /team, a team key (the TEAM_KEY secret) opens the page; the team makes greetings on a business's
- * behalf (email and phone optional) and lists and exports the leads.
  */
-export default function Business({ team = false }: { team?: boolean }) {
+export default function Business() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const refId = params.get("ref") ?? "";
   const linkBusiness = cleanText(params.get("business") ?? "", BUSINESS_LIMITS.leadNameMax);
@@ -152,15 +147,8 @@ export default function Business({ team = false }: { team?: boolean }) {
   const linkNumbers = params.get("film") === "numbers" && !(history.state as { draft?: unknown } | null)?.draft && !readEntry();
   const wide = useWide();
 
-  const [teamKey, setTeamKey] = useState(() => {
-    try {
-      return team ? (sessionStorage.getItem(TEAM_KEY_KEY) ?? "") : "";
-    } catch {
-      return "";
-    }
-  });
-  const [lead, setLead] = useState<Lead | null>(() => loadLead(team));
-  const [draft, setDraft] = useState<BusinessDraft>(() => loadDraft(team, loadLead(team), linkBusiness, linkNumbers));
+  const [lead, setLead] = useState<Lead | null>(loadLead);
+  const [draft, setDraft] = useState<BusinessDraft>(() => loadDraft(loadLead(), linkBusiness, linkNumbers));
   /** What "Make my film" is doing: saving the details, uploading the logo, making the greeting. */
   const [stage, setStage] = useState<"idle" | "lead" | "logo" | "greeting">("idle");
 
@@ -226,7 +214,7 @@ export default function Business({ team = false }: { team?: boolean }) {
   // This entry now says where the wizard is (and lets go of the draft it brought, which is in the session now).
   useEffect(() => {
     // Opened straight from a link: Back goes to the maker, not off the site.
-    if (!team) slipHomeUnder();
+    slipHomeUnder();
     trailRef.current[posRef.current] = screen;
     history.replaceState(entryFor(screen, posRef.current, created), "", here());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -318,22 +306,21 @@ export default function Business({ team = false }: { team?: boolean }) {
   }, [screen, wide]);
 
   useEffect(() => {
-    if (team) return;
     track("business_view", { once: true });
     recordVisit("business");
-  }, [team]);
+  }, []);
 
   useEffect(() => {
-    document.title = team ? "Team · Business greetings · New Year 2027" : "Your New Year film, with your logo · Interioring";
-  }, [team]);
+    document.title = "Your New Year film, with your logo · Interioring";
+  }, []);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(team ? TEAM_DRAFT_KEY : BUSINESS_DRAFT_KEY, JSON.stringify(draft));
+      sessionStorage.setItem(BUSINESS_DRAFT_KEY, JSON.stringify(draft));
     } catch {
       // storage unavailable
     }
-  }, [draft, team]);
+  }, [draft]);
 
   useLayoutEffect(() => {
     const fit = () => {
@@ -460,7 +447,7 @@ export default function Business({ team = false }: { team?: boolean }) {
   /** The business's part of the form, else the field to fix (with its error shown). */
   const checkBusiness = (): string | null => {
     if (!lead) {
-      const check = validateLeadInput(gate, { team });
+      const check = validateLeadInput(gate);
       if (!check.ok) {
         setGateErrors({ [check.field]: check.error });
         return LEAD_FIELD_ID[check.field];
@@ -495,7 +482,7 @@ export default function Business({ team = false }: { team?: boolean }) {
   /** The lead for this session: the one already saved, or a new one from the details; else the field to fix. */
   const ensureLead = async (): Promise<Lead | { field: LeadField }> => {
     if (lead) return lead;
-    const result = validateLeadInput({ ...gate, ...(refId ? { sourceGreetingId: refId } : {}) }, { team });
+    const result = validateLeadInput({ ...gate, ...(refId ? { sourceGreetingId: refId } : {}) });
     if (!result.ok) {
       setGateErrors({ [result.field]: result.error });
       return { field: result.field };
@@ -503,10 +490,10 @@ export default function Business({ team = false }: { team?: boolean }) {
     setGateErrors({});
     setStage("lead");
     try {
-      const saved = await createLead(result.value, team ? teamKey : undefined);
-      saveLead(team, saved);
+      const saved = await createLead(result.value);
+      saveLead(saved);
       setLead(saved);
-      if (!team) track("business_lead");
+      track("business_lead");
       return saved;
     } catch (err) {
       if (err instanceof ApiError && err.field && ["businessName", "email", "phone"].includes(err.field)) {
@@ -519,13 +506,13 @@ export default function Business({ team = false }: { team?: boolean }) {
 
   /** Forget the saved lead, keeping what is typed: the business's fields show again. */
   const dropLead = () => {
-    saveLead(team, null);
+    saveLead(null);
     setLead(null);
     setGate((g) => ({ ...g, businessName: g.businessName || draft.displayName, email: g.email || draft.email }));
   };
 
   const startOver = () => {
-    saveLead(team, null);
+    saveLead(null);
     setLead(null);
     setGate({ businessName: "", email: "", phone: "" });
     setDraft((d) => ({ ...blankBusinessDraft(), filmStyle: d.filmStyle }));
@@ -554,7 +541,7 @@ export default function Business({ team = false }: { team?: boolean }) {
         const { logoId, logoUrl } = await uploadLogo(prepared.blob, lead.token);
         setPendingLogo(null);
         update({ logoId, logoUrl });
-        if (!team) track("business_logo");
+        track("business_logo");
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) dropLead(); // kept as pending; uploaded with the greeting
@@ -624,7 +611,7 @@ export default function Business({ team = false }: { team?: boolean }) {
       go("share");
       return;
     }
-    if (!team) track("create_start", { once: true });
+    track("create_start", { once: true });
     const message = cleanText(draft.message, LIMITS.messageMax) || group.wishes[0];
     const senderName = cleanText(draft.sender, LIMITS.senderMax);
     const email = draft.email.trim();
@@ -643,7 +630,7 @@ export default function Business({ team = false }: { team?: boolean }) {
         logoId = up.logoId;
         setPendingLogo(null);
         update({ logoId: up.logoId, logoUrl: up.logoUrl });
-        if (!team) track("business_logo");
+        track("business_logo");
       }
       setStage("greeting");
       const greeting = await createGreeting({
@@ -663,7 +650,7 @@ export default function Business({ team = false }: { team?: boolean }) {
           ...(numbersFilm && milestones ? { milestones } : {}),
         },
       });
-      if (!team) track("business_created");
+      track("business_created");
       rememberMine(greeting.id);
       createdKey.current = draftKey({ ...draft, logoId });
       setCreated(greeting);
@@ -697,7 +684,7 @@ export default function Business({ team = false }: { team?: boolean }) {
 
   // Same business, logo, style and wish; a new name and a new seed: the quick way to make many.
   const another = () => {
-    if (!team) track("create_another");
+    track("create_another");
     repeatRef.current = true;
     update({ name: "", seed: randomSeed() });
     setNameError("");
@@ -714,12 +701,10 @@ export default function Business({ team = false }: { team?: boolean }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (screen === "film") {
-      if (!team) track("create_start", { once: true });
+      track("create_start", { once: true });
       go("details");
     } else if (screen === "details") void create();
   };
-
-  if (team && !teamKey) return <TeamKeyGate onKey={setTeamKey} />;
 
   const showEmailOn = draft.showEmail && Boolean(draft.email.trim());
   const from = cleanText(draft.sender, LIMITS.senderMax);
@@ -756,16 +741,10 @@ export default function Business({ team = false }: { team?: boolean }) {
               // centred in the window's height below the step list (up to a point on very tall screens).
               <div className="flex flex-col lg:grid lg:min-h-[min(calc(100dvh-6.5rem),44rem)] lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-16">
                 <div className="lg:col-start-1 lg:row-start-2">
-                  <ScreenHead hero title={team ? "A business's New Year film" : "Your New Year film, with your logo"}>
-                    {team ? (
-                      "Pick a style, add the business's details, send."
-                    ) : (
-                      // the step list above already names the steps; a phone keeps its height for the film
-                      <>
-                        Free, in three quick steps<span className="lg:hidden">.</span>
-                        <span className="hidden lg:inline">: pick a style, add your details, send it on WhatsApp.</span>
-                      </>
-                    )}
+                  <ScreenHead hero title="Your New Year film, with your logo">
+                    {/* the step list above already names the steps; a phone keeps its height for the film */}
+                    Free, in three quick steps<span className="lg:hidden">.</span>
+                    <span className="hidden lg:inline">: pick a style, add your details, send it on WhatsApp.</span>
                   </ScreenHead>
                   <FilmKinds numbers={numbersFilm} onChoose={chooseKind} />
                 </div>
@@ -795,7 +774,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                     <GoButton type="submit" className="w-full max-w-[24rem] lg:w-auto">
                       {numbersFilm ? "Choose this film" : "Choose this style"}
                     </GoButton>
-                    <p className="text-[0.88rem] text-ink-faint">Next: {numbersFilm ? (team ? "the studio's numbers" : "add your numbers") : team ? "the business's details" : "your details"}</p>
+                    <p className="text-[0.88rem] text-ink-faint">Next: {numbersFilm ? "add your numbers" : "your details"}</p>
                   </div>
                 </div>
               </div>
@@ -807,14 +786,10 @@ export default function Business({ team = false }: { team?: boolean }) {
               <div className="lg:grid lg:grid-cols-[minmax(0,34rem)_auto] lg:justify-between lg:gap-x-16">
                 {/* The numbers film's street of houses keeps to the preview's side: its lines ran behind the house the numbers are typed into */}
                 <div ref={numbersFilm ? asideRef : undefined} className="relative min-w-0">
-                  <ScreenHead title={team ? "The details" : "Your details"}>
+                  <ScreenHead title="Your details">
                     {numbersFilm
-                      ? team
-                        ? "The studio's numbers, the business, and who the film is for."
-                        : "Your numbers, your business, and who the film is for. About two minutes."
-                      : team
-                        ? "The business, and who the film is for."
-                        : "Your business, and who the film is for. About a minute."}
+                      ? "Your numbers, your business, and who the film is for. About two minutes."
+                      : "Your business, and who the film is for. About a minute."}
                   </ScreenHead>
 
                   <div className="relative mt-8 flex flex-col gap-11">
@@ -823,7 +798,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                     {/* The numbers the film is made of, typed into the house they will stand in */}
                     {numbersFilm && (
                       <section aria-labelledby="sec-numbers" className="flex flex-col gap-5">
-                        <SectionHead id="sec-numbers">{team ? "The studio's numbers" : "Your numbers"}</SectionHead>
+                        <SectionHead id="sec-numbers">Your numbers</SectionHead>
                         <HouseNumbers
                           rows={draft.numbers}
                           error={numbersError}
@@ -850,7 +825,7 @@ export default function Business({ team = false }: { team?: boolean }) {
 
                     {/* The business */}
                     <section aria-labelledby="sec-business" className="flex flex-col gap-4">
-                      <SectionHead id="sec-business">{team ? "The business" : "Your business"}</SectionHead>
+                      <SectionHead id="sec-business">Your business</SectionHead>
 
                       {lead ? (
                         <>
@@ -862,7 +837,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                               </span>
                             </p>
                             <button type="button" onClick={startOver} className="-my-2 py-2 text-ink-dim underline underline-offset-4 hover:text-starlight">
-                              {team ? "Another business" : "Not your business? Start again"}
+                              Not your business? Start again
                             </button>
                           </div>
                           <DraftField id="display-name" label="Business name on the film" error={displayError}>
@@ -909,7 +884,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                           <div className="grid gap-4 sm:grid-cols-2">
                             <GateField
                               id="lead-email"
-                              label={team ? "Email · optional" : "Email"}
+                              label="Email"
                               type="email"
                               inputMode="email"
                               value={gate.email}
@@ -917,12 +892,11 @@ export default function Business({ team = false }: { team?: boolean }) {
                               error={gateErrors.email}
                               autoComplete="email"
                               placeholder="e.g. hello@apexstudio.in"
-                              required={!team}
                               onChange={(v) => setGateField("email", v)}
                             />
                             <GateField
                               id="lead-phone"
-                              label={team ? "Phone · optional" : "Phone"}
+                              label="Phone"
                               type="tel"
                               inputMode="tel"
                               value={gate.phone}
@@ -930,15 +904,12 @@ export default function Business({ team = false }: { team?: boolean }) {
                               error={gateErrors.phone}
                               autoComplete="tel"
                               placeholder="e.g. +91 98765 43210"
-                              required={!team}
                               onChange={(v) => setGateField("phone", v)}
                             />
                           </div>
-                          {!team && (
-                            <p className="-mt-1 text-[0.82rem] leading-snug text-ink-faint">
-                              Interioring keeps these to talk to you about your film and our work. We don't share them.
-                            </p>
-                          )}
+                          <p className="-mt-1 text-[0.82rem] leading-snug text-ink-faint">
+                            Interioring keeps these to talk to you about your film and our work. We don't share them.
+                          </p>
                         </>
                       )}
 
@@ -1208,7 +1179,6 @@ export default function Business({ team = false }: { team?: boolean }) {
               <ShareStep
                 key={created.id}
                 greeting={created}
-                team={team}
                 stageRef={stageRef}
                 head={
                   <ScreenHead title="Your film is ready">
@@ -1222,8 +1192,6 @@ export default function Business({ team = false }: { team?: boolean }) {
             )}
           </div>
         </form>
-
-        {team && <LeadsPanel teamKey={teamKey} onDenied={() => setTeamKey("")} />}
 
         <footer className="mt-12 flex flex-col items-start gap-3">
           <MakerMark />
@@ -1423,171 +1391,5 @@ function GateField(props: {
         className={fieldInput}
       />
     </DraftField>
-  );
-}
-
-/** /team without a key: ask for it once for the session; the server checks it. */
-function TeamKeyGate({ onKey }: { onKey: (key: string) => void }) {
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const open = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!key.trim()) {
-      setErr("Enter the team key.");
-      return;
-    }
-    setBusy(true);
-    setErr("");
-    try {
-      await fetchLeads(key.trim());
-      try {
-        sessionStorage.setItem(TEAM_KEY_KEY, key.trim());
-      } catch {
-        // storage unavailable
-      }
-      onKey(key.trim());
-    } catch (error) {
-      setErr(error instanceof ApiError && error.status === 401 ? "That team key isn't right." : error instanceof Error ? error.message : "We couldn't check the key.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  useEffect(() => {
-    document.title = "Team · Business greetings · New Year 2027";
-  }, []);
-  return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[26rem] flex-col justify-center px-6">
-      <form onSubmit={open} noValidate className="rise-in flex flex-col gap-4">
-        <h1 className="font-display text-[2.2rem] font-semibold leading-none text-starlight">Team</h1>
-        <p className="text-[0.98rem] text-ink-dim">Business greetings and leads. Enter the team key to open.</p>
-        <DraftField id="team-key" label="Team key" error={err}>
-          <input
-            id="team-key"
-            type="password"
-            autoComplete="current-password"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            aria-invalid={Boolean(err)}
-            aria-describedby="team-key-error"
-            className={fieldInput}
-          />
-        </DraftField>
-        <Button type="submit" variant="flame" disabled={busy} aria-busy={busy}>
-          {busy ? "Checking…" : "Open"}
-        </Button>
-      </form>
-    </main>
-  );
-}
-
-function saveFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-/** The team's list of leads, with their greetings, and exports. */
-function LeadsPanel({ teamKey, onDenied }: { teamKey: string; onDenied: () => void }) {
-  const [leads, setLeads] = useState<TeamLead[] | null>(null);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const load = async () => {
-    setBusy(true);
-    setErr("");
-    try {
-      setLeads((await fetchLeads(teamKey)).leads);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        try {
-          sessionStorage.removeItem(TEAM_KEY_KEY);
-        } catch {
-          // ignore
-        }
-        onDenied();
-      } else setErr(error instanceof Error ? error.message : "We couldn't load the leads.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamKey]);
-  const day = new Date().toISOString().slice(0, 10);
-  const fmt = (ms: number) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-  return (
-    <section aria-labelledby="leads-title" className="mt-16">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 id="leads-title" className="font-display text-[1.8rem] font-semibold leading-none text-starlight">
-          Leads {leads ? <span className="font-ui text-[1rem] font-medium text-ink-dim">({leads.length})</span> : null}
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="quiet" onClick={() => void load()} disabled={busy}>
-            <RefreshCw className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            Refresh
-          </Button>
-          <Button
-            onClick={async () => {
-              try {
-                saveFile(await fetchLeadsCsv(teamKey), `business-leads-${day}.csv`);
-              } catch (error) {
-                setErr(error instanceof Error ? error.message : "We couldn't export the leads.");
-              }
-            }}
-          >
-            <Download className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            CSV
-          </Button>
-          <Button
-            disabled={!leads}
-            onClick={() => leads && saveFile(new Blob([JSON.stringify(leads, null, 2)], { type: "application/json" }), `business-leads-${day}.json`)}
-          >
-            <Download className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            JSON
-          </Button>
-        </div>
-      </div>
-      <p role="alert" className={err ? "mt-3 text-[0.9rem] text-alert" : ""}>
-        {err}
-      </p>
-      {leads && leads.length === 0 && <p className="mt-4 text-ink-dim">No leads yet. They appear here as businesses pass step 1.</p>}
-      <ol className="mt-4 flex flex-col">
-        {leads?.map((l) => (
-          <li key={l.id} className="star-edge flex flex-col gap-1 py-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="text-[1.08rem] font-semibold text-ink">{l.businessName}</span>
-              <span className="text-[0.82rem] text-ink-faint tabular-nums">
-                {fmt(l.createdAt)} · {l.source}
-              </span>
-            </div>
-            <span className="text-[0.92rem] text-ink-dim [overflow-wrap:anywhere]">
-              {[l.email, l.phone].filter(Boolean).join(" · ") || "No contact details"}
-            </span>
-            {l.sourceGreetingId && (
-              <a href={href(`/g/${l.sourceGreetingId}`)} target="_blank" rel="noopener" className="w-fit text-[0.85rem] text-ink-faint underline underline-offset-4 hover:text-ink">
-                Came from greeting {l.sourceGreetingId}
-              </a>
-            )}
-            {l.greetings.length > 0 && (
-              <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[0.88rem]">
-                {l.greetings.map((g) => (
-                  <li key={g.id}>
-                    <a href={g.url} target="_blank" rel="noopener" className={`underline underline-offset-4 hover:text-starlight ${g.live ? "text-ink" : "text-ink-faint line-through"}`}>
-                      For {g.recipientName}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

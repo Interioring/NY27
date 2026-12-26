@@ -17,10 +17,8 @@ export const NUMBERS_PATH = "/business?film=numbers";
 export const TEAM_PATH = "/team";
 
 const LEAD_KEY = "newyear2027:business-lead";
-const TEAM_LEAD_KEY = "newyear2027:team-lead";
 export const TEAM_KEY_KEY = "newyear2027:team-key";
 export const BUSINESS_DRAFT_KEY = "newyear2027:business-draft";
-export const TEAM_DRAFT_KEY = "newyear2027:team-draft";
 
 export interface BusinessDraft {
   /** Who it's for: a person, or an audience such as "Our Homeowners". */
@@ -113,9 +111,9 @@ export function businessDraftFrom(g: Greeting, mode: "edit" | "another"): Busine
   };
 }
 
-export function loadLead(team: boolean): Lead | null {
+export function loadLead(): Lead | null {
   try {
-    const raw = sessionStorage.getItem(team ? TEAM_LEAD_KEY : LEAD_KEY);
+    const raw = sessionStorage.getItem(LEAD_KEY);
     const lead = raw ? (JSON.parse(raw) as Lead) : null;
     return lead && typeof lead.token === "string" && typeof lead.businessName === "string" ? lead : null;
   } catch {
@@ -123,11 +121,10 @@ export function loadLead(team: boolean): Lead | null {
   }
 }
 
-export function saveLead(team: boolean, lead: Lead | null) {
+export function saveLead(lead: Lead | null) {
   try {
-    const key = team ? TEAM_LEAD_KEY : LEAD_KEY;
-    if (lead) sessionStorage.setItem(key, JSON.stringify(lead));
-    else sessionStorage.removeItem(key);
+    if (lead) sessionStorage.setItem(LEAD_KEY, JSON.stringify(lead));
+    else sessionStorage.removeItem(LEAD_KEY);
   } catch {
     // storage unavailable: the lead lives as long as the page
   }

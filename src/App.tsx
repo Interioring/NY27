@@ -5,11 +5,11 @@ import { currentPath, usePath } from "./lib/router.ts";
 import { SENDER_URL } from "./lib/sender.ts";
 import { SendGate } from "./components/SendGate.tsx";
 
-// The business studio (and the team's version) is its own chunk too.
+// The business studio is its own chunk too.
 const loadStudio = () => import("./pages/Business.tsx");
 const LazyBusiness = lazy(loadStudio);
-const STUDIO = /^\/(business|team)\/?$/;
-let studio: ComponentType<{ team?: boolean }> | null = null;
+const STUDIO = /^\/business\/?$/;
+let studio: ComponentType | null = null;
 
 /**
  * What the page being opened needs before it is first drawn: the studio's chunk, on the studio.
@@ -23,15 +23,23 @@ export async function readyToOpen(): Promise<void> {
 }
 
 const Send = lazy(() => import("./pages/Send.tsx"));
+// The team's list of the business owners who left their details.
+const Team = lazy(() => import("./pages/Team.tsx"));
 
 export function App() {
   const path = usePath();
-  const business = path.match(STUDIO);
-  if (business) {
+  if (STUDIO.test(path)) {
     const Business = studio ?? LazyBusiness;
     return (
       <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#080c1c" }} />}>
-        <Business key={path} team={business[1] === "team"} />
+        <Business key={path} />
+      </Suspense>
+    );
+  }
+  if (/^\/team\/?$/.test(path)) {
+    return (
+      <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#080c1c" }} />}>
+        <Team />
       </Suspense>
     );
   }
