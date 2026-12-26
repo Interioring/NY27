@@ -32,8 +32,9 @@ import { midnightFilm } from "../midnight/film.ts";
 import { nightLook } from "../midnight/ambience.ts";
 import { ShareStep, type RecapPart } from "./BusinessShare.tsx";
 import { BackButton, GoButton } from "../components/StudioButtons.tsx";
-import { pageTheme } from "../lib/pageTheme.ts";
+import { filmSky, pageTheme } from "../lib/pageTheme.ts";
 import { usePageChrome } from "../lib/usePageChrome.ts";
+import { pageIsUp, whenIdle } from "../lib/idle.ts";
 import { DraftField, fieldInput } from "../components/DraftField.tsx";
 import { HouseNumbers, type NumbersError } from "../components/HouseNumbers.tsx";
 
@@ -231,7 +232,10 @@ export default function Business({ team = false }: { team?: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A page opened on the studio shows its first screen at once: the rise is for moving between screens.
+  const [rises, setRises] = useState(pageIsUp);
   const show = (next: Screen, focus?: string) => {
+    setRises(true);
     pendingFocus.current = focus ?? "screen-title";
     setScreen(next);
     setSaveError("");
@@ -379,6 +383,23 @@ export default function Business({ team = false }: { team?: boolean }) {
     }),
     [sceneData, displayName, logoUrl, numbersFilm, milestones],
   );
+
+  // The night behind the page is drawn after everything else on it: until then its sky is plain CSS in the same colours.
+  const [night, setNight] = useState(pageIsUp);
+  const nightFades = useRef(!night).current;
+  useEffect(() => {
+    if (night) return;
+    // the film first (it says when it is on: `onReady`), then the night behind it; a screen without a film just gives the page a moment
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const first = whenIdle(() => (soon = setTimeout(() => setNight(true), 2000)));
+    return () => {
+      first();
+      clearTimeout(soon);
+    };
+  }, [night]);
+  const filmIsOn = () => {
+    if (!night) whenIdle(() => setNight(true));
+  };
 
   // The page behind the wizard takes on the world of the chosen style (midnight/ambience.ts).
   const skyData = useMemo(() => ({ recipientName: "", message: "", seed: draft.seed, look: nightLook(draft.filmStyle) }), [draft.seed, draft.filmStyle]);
@@ -711,8 +732,11 @@ export default function Business({ team = false }: { team?: boolean }) {
     // so its fields, chips, words and buttons belong to each film and fade when the film changes.
     <div className="style-themed relative min-h-dvh overflow-x-clip bg-night-950 text-ink" style={pageTheme(draft.filmStyle)}>
       {/* The night behind the page, dressed for the chosen film style; the films play in their own frames. */}
-      <div className={`pointer-events-none absolute inset-0 transition-opacity ${skyDip ? "opacity-30 duration-150" : "opacity-100 duration-500"}`}>
-        <SceneCanvas mode="stage" film={midnightFilm} data={skyData} stageRef={stageRef} asideRef={asideRef} stageKey={stageKey} />
+      <div
+        className={`pointer-events-none absolute inset-0 transition-opacity ${skyDip ? "opacity-30 duration-150" : "opacity-100 duration-500"}`}
+        style={{ background: filmSky(draft.filmStyle) }}
+      >
+        {night && <SceneCanvas className={nightFades ? "night-in" : ""} mode="stage" film={midnightFilm} data={skyData} stageRef={stageRef} asideRef={asideRef} stageKey={stageKey} />}
       </div>
       {/* Behind the form the night steps back, so the fields read clearly. */}
       <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-night-950 transition-opacity duration-500 ${screen === "details" ? "opacity-50" : "opacity-0"}`} />
@@ -725,7 +749,7 @@ export default function Business({ team = false }: { team?: boolean }) {
         </div>
 
         <form onSubmit={submit} noValidate className="mt-6">
-          <div key={screen} className="swap-in">
+          <div key={screen} className={rises ? "swap-in" : undefined}>
             {screen === "film" && (
               // A phone: the heading, the film, then the style's words with the gold button right under them.
               // A computer: the words and the button beside the film, so all of it is on the first screen,
@@ -751,7 +775,7 @@ export default function Business({ team = false }: { team?: boolean }) {
                   <div ref={stageRef} className="flex items-center justify-center gap-3">
                     {!numbersFilm && <StyleArrow dir={-1} label={`Previous style: ${FILMS[(styleIndex + FILMS.length - 1) % FILMS.length].name}`} onClick={() => stepStyle(-1)} />}
                     <div className={`${FILM_FRAME} rounded-[1rem] ${FILM_BOX}`}>
-                      <FilmPreview data={previewData} playKey={numbersFilm ? -1 : styleIndex} label={`The ${filmStyle.name} film: ${filmStyleLine(filmStyle.id, previewData.branding.businessName)}`} />
+                      <FilmPreview data={previewData} playKey={numbersFilm ? -1 : styleIndex} onReady={filmIsOn} label={`The ${filmStyle.name} film: ${filmStyleLine(filmStyle.id, previewData.branding.businessName)}`} />
                       <span aria-hidden="true" className="star-ring pointer-events-none absolute inset-0 rounded-[1rem]" />
                     </div>
                     {!numbersFilm && <StyleArrow dir={1} label={`Next style: ${FILMS[(styleIndex + 1) % FILMS.length].name}`} onClick={() => stepStyle(1)} />}

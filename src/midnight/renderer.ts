@@ -126,7 +126,16 @@ const ease = {
   back: (x: number) => 1 + 2.1 * Math.pow(x - 1, 3) + 1.1 * Math.pow(x - 1, 2),
 };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+/** The stage's sky is painted this many times smaller and drawn up. */
+const SKY_SCALE = 4;
 const rgba = ([r, g, b]: Rgb, a: number) => `rgba(${r},${g},${b},${a < 0 ? 0 : a > 1 ? 1 : a})`;
+
+let motionQuery: MediaQueryList | null = null;
+/** Whether the visitor asked for less motion. The query is kept: asking the page for a new one on every frame made it work out its layout each time. */
+function reducedMotion(): boolean {
+  if (typeof matchMedia !== "function") return false;
+  return (motionQuery ??= matchMedia("(prefers-reduced-motion: reduce)")).matches;
+}
 
 let grainCanvas: HTMLCanvasElement | null | undefined;
 /** The stage's grain: a seeded tile of faint light and dark specks, about the per-pixel grain's ±1.5 levels. */
@@ -394,11 +403,97 @@ export class MidnightRenderer implements FilmRenderer {
     return sky;
   }
 
+  opening(data: SceneData): Array<() => void> {
+    // a face's first measure is the slow one: each face takes its own turn, then the words are laid out quickly
+    const measure = (font: string, text: string) => () => {
+      this.ctx.save();
+      this.ctx.font = font;
+      this.ctx.measureText(text || "2027");
+      this.ctx.restore();
+    };
+    const { W, H } = this;
+    const style = filmStyleOf(data.look);
+    const { sky, steps } = this.filmSky(paletteOf(style));
+    return [
+      measure(`700 140px ${FONT_DISPLAY}`, data.recipientName),
+      measure(`420 48px ${FONT_UI}`, data.message),
+      () => this.setData(data),
+      ...steps,
+      () => {
+        if (this.W === W && this.H === H) this.skies.set(style, sky);
+      },
+    ];
+  }
+
   /** The night itself: the palette's sky deepening upward, a faint warm haze at the foot. */
   private buildSky(pal: FilmPalette): HTMLCanvasElement {
+    if (this.mode === "stage") return this.buildStageSky(pal);
+    const { sky, steps } = this.filmSky(pal);
+    for (const step of steps) step();
+    return sky;
+  }
+
+  /** The film's own sky, and the steps that paint it (`opening` spreads them out). */
+  private filmSky(pal: FilmPalette): { sky: HTMLCanvasElement; steps: Array<() => void> } {
     const { W, H } = this;
     const sky = makeCanvas(W, H);
+    // painted where its grain can read it back: a readback from the GPU held a page that had just opened for half a second
+    const cpu = makeCanvas(W, H);
+    const c = cpu.getContext("2d", { willReadFrequently: true }) ?? ctx2d(cpu);
+    // A whisper of grain keeps the gradient from banding in the video.
+    const n = mulberry32(91);
+    const BANDS = 4;
+    const grain = (band: number) => () => {
+      const y = Math.round((H * band) / BANDS);
+      try {
+        const img = c.getImageData(0, y, W, Math.max(1, Math.round((H * (band + 1)) / BANDS) - y));
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const k = (n() - 0.5) * 3;
+          d[i] += k;
+          d[i + 1] += k;
+          d[i + 2] += k;
+        }
+        c.putImageData(img, 0, y);
+      } catch {
+        // a tainted or oversized canvas just goes without grain
+      }
+    };
+    const steps = [
+      () => this.paintSky(c, W, H, pal),
+      ...Array.from({ length: BANDS }, (_, i) => grain(i)),
+      // then handed to a plain canvas, which the GPU keeps: one the CPU keeps would be sent over again on every frame
+      () => void ctx2d(sky).drawImage(cpu, 0, 0),
+    ];
+    return { sky, steps };
+  }
+
+  /**
+   * The stage's sky (the page-tall backdrop, never exported). Its shades are so soft that they are
+   * painted at a quarter of the size and drawn up, and its grain is a cached tile laid over them at
+   * full size: painted whole and grained pixel by pixel, a page-tall sky took a phone a third of a
+   * second on every change of film.
+   */
+  private buildStageSky(pal: FilmPalette): HTMLCanvasElement {
+    const { W, H } = this;
+    const w = Math.max(2, Math.ceil(W / SKY_SCALE));
+    const h = Math.max(2, Math.ceil(H / SKY_SCALE));
+    const small = makeCanvas(w, h);
+    this.paintSky(ctx2d(small), w, h, pal);
+    const sky = makeCanvas(W, H);
     const c = ctx2d(sky);
+    c.imageSmoothingQuality = "high";
+    c.drawImage(small, 0, 0, W, H);
+    const tile = grainTile();
+    const pattern = tile && c.createPattern(tile, "repeat");
+    if (pattern) {
+      c.fillStyle = pattern;
+      c.fillRect(0, 0, W, H);
+    }
+    return sky;
+  }
+
+  private paintSky(c: CanvasRenderingContext2D, W: number, H: number, pal: FilmPalette) {
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, pal.sky[0]);
     g.addColorStop(0.45, pal.sky[1]);
@@ -423,33 +518,6 @@ export class MidnightRenderer implements FilmRenderer {
     haze.addColorStop(1, rgba(pal.haze, pal.hazeA));
     c.fillStyle = haze;
     c.fillRect(0, H * 0.82, W, H * 0.18);
-    // A whisper of grain keeps the gradient from banding in the video. The stage (the maker's
-    // page-tall backdrop, never exported) lays a cached tile of the same faint grain instead: done
-    // pixel by pixel, a page-tall sky took a phone a third of a second on every change of film.
-    if (this.mode === "stage") {
-      const tile = grainTile();
-      const pattern = tile && c.createPattern(tile, "repeat");
-      if (pattern) {
-        c.fillStyle = pattern;
-        c.fillRect(0, 0, W, H);
-      }
-      return sky;
-    }
-    try {
-      const img = c.getImageData(0, 0, W, H);
-      const d = img.data;
-      const n = mulberry32(91);
-      for (let i = 0; i < d.length; i += 4) {
-        const k = (n() - 0.5) * 3;
-        d[i] += k;
-        d[i + 1] += k;
-        d[i + 2] += k;
-      }
-      c.putImageData(img, 0, 0);
-    } catch {
-      // a tainted or oversized canvas just goes without grain
-    }
-    return sky;
   }
 
   /** Stars across the whole canvas, in three depths, placed once per greeting and size. */
@@ -488,14 +556,21 @@ export class MidnightRenderer implements FilmRenderer {
     if (fade <= 0) return;
     c.save();
     c.globalCompositeOperation = "lighter";
-    for (const [i, st] of this.stars.entries()) {
+    // One colour set once, and each star's brightness as its alpha: a colour written out for every star,
+    // hundreds of them on every frame, was nearly half the time a frame took.
+    c.fillStyle = rgba(this.pal.star, 1);
+    c.strokeStyle = rgba(this.pal.white, 1);
+    const pace = this.faded ? 0.5 : 1;
+    const foot = only ? this.Y(only.to) : 0;
+    for (let i = 0; i < this.stars.length; i++) {
+      const st = this.stars[i]!;
       let y = (st.y + travel * st.v * s) % H;
       if (y < 0) y += H;
-      if (only && (y > this.Y(only.to) || (i * 0.618034) % 1 >= only.share)) continue;
-      const tw = 0.62 + 0.38 * Math.sin(t * st.w * (this.faded ? 0.5 : 1) + st.ph);
+      if (only && (y > foot || (i * 0.618034) % 1 >= only.share)) continue;
+      const tw = 0.62 + 0.38 * Math.sin(t * st.w * pace + st.ph);
       const a = st.a * tw * fade * dim;
       const r = Math.max(0.55, st.r * s);
-      c.fillStyle = rgba(this.pal.star, a);
+      c.globalAlpha = a;
       if (r < 1.3) c.fillRect(st.x - r, y - r, r * 2, r * 2);
       else {
         c.beginPath();
@@ -505,7 +580,7 @@ export class MidnightRenderer implements FilmRenderer {
       if (st.glint) {
         // a four-point glint on the brightest few
         const L = r * (5 + 3 * tw);
-        c.strokeStyle = rgba(this.pal.white, a * 0.55);
+        c.globalAlpha = a * 0.55;
         c.lineWidth = Math.max(0.6, 0.7 * s);
         c.beginPath();
         c.moveTo(st.x - L, y);
@@ -1800,7 +1875,7 @@ export class MidnightRenderer implements FilmRenderer {
       f.at = t;
       f.pending = false;
     }
-    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reducedMotion();
     const k = still ? 1 : ease.inOut(clamp01((t - f.at) / 0.4));
     if (k >= 1) {
       f.from = null;
@@ -1816,7 +1891,7 @@ export class MidnightRenderer implements FilmRenderer {
   /** How far the backdrop has crossfaded from the last style to the chosen one (0.9 s; at once with reduced motion). */
   private backdropMix(t: number): number {
     const amb = this.ambience;
-    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reducedMotion();
     if (amb.pending) {
       amb.at = t;
       amb.pending = false;
@@ -1882,7 +1957,7 @@ export class MidnightRenderer implements FilmRenderer {
    */
   private drawBackdrop(c: CanvasRenderingContext2D, t: number, k: number) {
     const amb = this.ambience;
-    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reducedMotion();
     const intro = still ? 1 : ease.out(seg(t, [0.2, 1.6]));
     const r = this.region;
     const a = this.aside;
@@ -1964,7 +2039,7 @@ export class MidnightRenderer implements FilmRenderer {
     // the expired page's quiet sky keeps its place
     const want = this.faded || this.nameText ? 1 : 0;
     if (want !== n.target) {
-      const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const still = reducedMotion();
       n.from = n.drawn && !still ? this.roomAt(t) : want;
       n.target = want;
       n.at = t;

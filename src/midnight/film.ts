@@ -53,6 +53,7 @@ export const midnightFilm: Film = {
     await room;
     await within(FONT_WAIT_MS, faces);
   },
+  prepare: (data) => roomNow(filmStyleOf(data.look))?.prepare?.() ?? false,
   // the mandala keeps the site's score; every other style has its own
   renderMusic: (data) => {
     const style = filmStyleOf(data?.look);

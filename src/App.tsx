@@ -1,18 +1,34 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ComponentType } from "react";
 import { GreetingPage } from "./pages/GreetingPage.tsx";
 import { Create } from "./pages/Create.tsx";
-import { usePath } from "./lib/router.ts";
+import { currentPath, usePath } from "./lib/router.ts";
 import { SENDER_URL } from "./lib/sender.ts";
 import { SendGate } from "./components/SendGate.tsx";
 
 // The business studio (and the team's version) is its own chunk too.
-const Business = lazy(() => import("./pages/Business.tsx"));
+const loadStudio = () => import("./pages/Business.tsx");
+const LazyBusiness = lazy(loadStudio);
+const STUDIO = /^\/(business|team)\/?$/;
+let studio: ComponentType<{ team?: boolean }> | null = null;
+
+/**
+ * What the page being opened needs before it is first drawn: the studio's chunk, on the studio.
+ * Drawn without it, the page would show its placeholder first, and React then keeps that up for
+ * at least 300 ms however soon the chunk arrives.
+ */
+export async function readyToOpen(): Promise<void> {
+  if (!STUDIO.test(currentPath())) return;
+  // a chunk that can't be had is asked for again, and dealt with, by the lazy page
+  studio = await loadStudio().then((m) => m.default, () => null);
+}
+
 const Send = lazy(() => import("./pages/Send.tsx"));
 
 export function App() {
   const path = usePath();
-  const business = path.match(/^\/(business|team)\/?$/);
+  const business = path.match(STUDIO);
   if (business) {
+    const Business = studio ?? LazyBusiness;
     return (
       <Suspense fallback={<div style={{ position: "fixed", inset: 0, background: "#080c1c" }} />}>
         <Business key={path} team={business[1] === "team"} />

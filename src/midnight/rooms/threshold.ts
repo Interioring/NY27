@@ -29,6 +29,7 @@ import {
   motes,
   oval,
   pin,
+  prepareOne,
   rgba,
   rr,
   seg,
@@ -55,13 +56,18 @@ const AY = TOP + (X1 - X0) / 2;
 const PLATE_TOP = 340;
 const PLATE_LOGO_H = 210;
 
+const stone = () => travertine("t:trav", W, 970, "#8d6f4e");
+const stoneWall = () => wall("threshold", stone, 130, 1100);
+const doorTimber = () => wood("t:door", 300, 640, "#4a2c18", 12);
+
 export const threshold: Room = {
   stars: { share: 0, to: H },
+  prepare: () => prepareOne([stone, stoneWall, doorTimber]),
   draw(env) {
     const { c, ft, t, s, pal, art, left, right } = env;
     const on = lit(ft);
     const open = E.inOut(seg(ft, 3.6, 5.6));
-    layWall(env, wall("threshold", () => travertine("t:trav", W, 970, "#8d6f4e"), 130, 1100), appear(ft, 0, 1.2));
+    layWall(env, stoneWall(), appear(ft, 0, 1.2));
     shade(env, pal.sky[0], lerp(0.66, 0.44, on));
     // the stone's joints, on past the frame's edges
     stroke(c, "rgba(20,12,6,.42)", 2);
@@ -153,7 +159,7 @@ export const threshold: Room = {
 
     // two pivot doors, swinging edge-on
     const dw = ((X1 - X0) / 2) * (1 - 0.84 * open);
-    const timber = wood("t:door", 300, 640, "#4a2c18", 12);
+    const timber = doorTimber();
     for (const dir of [1, -1]) {
       const x = dir === 1 ? X0 : X1 - dw;
       c.drawImage(timber, x, TOP, dw, FOOT - TOP);

@@ -26,6 +26,7 @@ export function currentPath(): string {
 
 /** Whether the app has moved to another page since this document loaded. */
 let navigated = false;
+export const hasNavigated = () => navigated;
 let homeSlipped = false;
 
 /**

@@ -106,35 +106,92 @@ export const RES = 0.62;
 /** The oldest go first: the studio steps through all ten rooms. */
 const MAX_LAYERS = 16;
 const layers = new Map<string, HTMLCanvasElement>();
+type Painter = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+/** Textures begun and not finished: the canvas each is on, its parts, and the next of them. */
+const begun = new Map<string, { cv: HTMLCanvasElement; parts: readonly Painter[]; next: number }>();
+/** While `prepareOne` is asking: a texture paints only the next of its parts. */
+let stepping = false;
+/** How many parts have been painted: `prepareOne` tells by it whether a call painted one. */
+let painted = 0;
 
-export function layer(key: string, w: number, h: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void): HTMLCanvasElement {
+/**
+ * For a room's `prepare` (a page that has just opened, in idle time): paints the next part of the first
+ * of these textures that isn't done, and says whether there was one. List them leaf first, a texture
+ * after the ones it is painted from.
+ */
+export function prepareOne(makers: ReadonlyArray<() => unknown>): boolean {
+  stepping = true;
+  try {
+    for (const make of makers) {
+      const before = painted;
+      make();
+      if (painted > before) return true;
+    }
+  } finally {
+    stepping = false;
+  }
+  return false;
+}
+
+/** A texture painted once and kept. One that takes long to paint may be given in parts, painted in order. */
+export function layer(key: string, w: number, h: number, paint: Painter | readonly Painter[]): HTMLCanvasElement {
   const known = layers.get(key);
   if (known) {
     layers.delete(key);
     layers.set(key, known);
     return known;
   }
-  const cv = document.createElement("canvas");
-  cv.width = Math.ceil(w * RES);
-  cv.height = Math.ceil(h * RES);
+  let it = begun.get(key);
+  if (!it) begun.set(key, (it = { cv: document.createElement("canvas"), parts: typeof paint === "function" ? [paint] : paint, next: 0 }));
+  const { cv, parts } = it;
   // read back once for its grain: kept in memory, a texture's readback doesn't wait on the GPU
   // (that wait was most of the stall when the maker's deck landed on a room for the first time)
   const c = cv.getContext("2d", { willReadFrequently: true });
   if (c) {
-    // to the canvas's last pixel: a part-covered edge would show as a seam where walls are mirrored
-    c.scale(cv.width / w, cv.height / h);
-    paint(c, w, h);
+    if (it.next === 0) {
+      cv.width = Math.ceil(w * RES);
+      cv.height = Math.ceil(h * RES);
+      // to the canvas's last pixel: a part-covered edge would show as a seam where walls are mirrored
+      c.scale(cv.width / w, cv.height / h);
+    }
+    do parts[it.next]!(c, w, h);
+    while (++it.next < parts.length && !stepping);
+    painted++;
+    if (it.next < parts.length) {
+      // a canvas saves its strokes up until something reads it: read, so that this part is paid for now and not by the last
+      c.getImageData(0, 0, 1, 1);
+      return cv;
+    }
   }
-  layers.set(key, cv);
+  begun.delete(key);
+  // handed to a plain canvas, which the GPU keeps: one the CPU keeps is sent over again on every frame it is drawn
+  const kept = document.createElement("canvas");
+  kept.width = cv.width;
+  kept.height = cv.height;
+  kept.getContext("2d")?.drawImage(cv, 0, 0);
+  layers.set(key, kept);
   if (layers.size > MAX_LAYERS) layers.delete(layers.keys().next().value!);
-  return cv;
+  return kept;
 }
 
 function grain(c: CanvasRenderingContext2D, amount: number, seed: number) {
+  for (const band of grainBands(amount, seed, 1)) band(c);
+}
+
+/** The same grain, laid in `n` bands down the canvas, for a texture painted in parts. */
+function grainBands(amount: number, seed: number, n: number): Array<(c: CanvasRenderingContext2D) => void> {
+  const r = mulberry32(seed);
+  return Array.from({ length: n }, (_, i) => (c) => {
+    const { width, height } = c.canvas;
+    const y0 = Math.round((height * i) / n);
+    grainBand(c, amount, r, y0, width, Math.round((height * (i + 1)) / n) - y0);
+  });
+}
+
+function grainBand(c: CanvasRenderingContext2D, amount: number, r: () => number, y0: number, width: number, height: number) {
   try {
-    const img = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
+    const img = c.getImageData(0, y0, width, height);
     const d = img.data;
-    const r = mulberry32(seed);
     for (let i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
       const k = (r() - 0.5) * amount;
@@ -142,18 +199,21 @@ function grain(c: CanvasRenderingContext2D, amount: number, seed: number) {
       d[i + 1] = d[i + 1]! + k;
       d[i + 2] = d[i + 2]! + k;
     }
-    c.putImageData(img, 0, 0);
+    c.putImageData(img, 0, y0);
   } catch {
     // an oversized canvas just goes without grain
   }
 }
 
+/** In parts, since it is the wall of the film the studio opens on. */
 export function travertine(key: string, w: number, h: number, base: string) {
-  return layer(key, w, h, (c) => {
-    const r = mulberry32(41);
-    c.fillStyle = base;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 190; i++) {
+  const r = mulberry32(41);
+  const veins = (from: number, to: number): Painter => (c) => {
+    if (from === 0) {
+      c.fillStyle = base;
+      c.fillRect(0, 0, w, h);
+    }
+    for (let i = from; i < to; i++) {
       const y = r() * h;
       const th = 2 + r() * r() * 26;
       const light = r() < 0.5;
@@ -165,15 +225,16 @@ export function travertine(key: string, w: number, h: number, base: string) {
       c.closePath();
       c.fill();
     }
-    // the stone's pores
-    for (let i = 0; i < 900; i++) {
+  };
+  const pores: Painter = (c) => {
+    for (let i = 0; i < 450; i++) {
       c.fillStyle = rgba("#3a2412", 0.18 + r() * 0.3);
       c.beginPath();
       c.ellipse(r() * w, r() * h, 1.5 + r() * r() * 11, 0.8 + r() * 2.2, 0, 0, TAU);
       c.fill();
     }
-    grain(c, 14, 42);
-  });
+  };
+  return layer(key, w, h, [veins(0, 64), veins(64, 128), veins(128, 190), pores, pores, ...grainBands(14, 42, 6)]);
 }
 
 export function plaster(key: string, w: number, h: number, base: string, seed = 7) {
@@ -248,7 +309,7 @@ export function marble(key: string, w: number, h: number, base: string, vein: st
 }
 
 export function wood(key: string, w: number, h: number, base: string, seed = 5) {
-  return layer(key, w, h, (c) => {
+  const lines: Painter = (c) => {
     const r = mulberry32(seed);
     c.fillStyle = base;
     c.fillRect(0, 0, w, h);
@@ -266,8 +327,8 @@ export function wood(key: string, w: number, h: number, base: string, seed = 5) 
       }
       c.stroke();
     }
-    grain(c, 10, seed + 1);
-  });
+  };
+  return layer(key, w, h, [lines, ...grainBands(10, seed + 1, 2)]);
 }
 
 export function linen(key: string, w: number, h: number, base: string, seed = 9) {

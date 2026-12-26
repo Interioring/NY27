@@ -1,0 +1,4 @@
+# Everything may be crawled. Greeting pages and the API say "noindex" themselves (X-Robots-Tag),
+# and link-preview crawlers must be able to read /g/<id>, so nothing is disallowed here.
+User-agent: *
+Allow: /

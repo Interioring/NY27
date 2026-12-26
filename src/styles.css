@@ -1064,6 +1064,21 @@ textarea {
   animation: swap-in 0.6s var(--ease-out-expo) both;
 }
 
+/* The studio's drawn night coming up over the plain CSS sky a page opens on (src/pages/Business.tsx). */
+@keyframes night-in {
+  from {
+    opacity: 0;
+  }
+}
+.night-in {
+  animation: night-in 0.5s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-in {
+    animation: none;
+  }
+}
+
 /* An empty logo well: a ring of starlight dots. */
 .logo-well {
   background:

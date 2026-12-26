@@ -1,4 +1,4 @@
-import { defineConfig, type UserConfig } from "vite";
+import { defineConfig, type Plugin, type UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
@@ -17,8 +17,35 @@ export default defineConfig(({ command }) => {
   return config;
 });
 
+/**
+ * The studio is a chunk of its own, which the browser would only hear of once the app's main script
+ * had arrived and run. Every page is the same index.html, so a line in its head asks for that chunk
+ * at once when the address is the studio's (or the team's), and for nothing on any other page.
+ */
+function preloadStudio(): Plugin {
+  let base = "/";
+  return {
+    name: "preload-studio",
+    apply: "build",
+    configResolved: (c) => void (base = c.base),
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, { bundle }) {
+        const chunks = Object.values(bundle ?? {}).filter((f) => f.type === "chunk");
+        const studio = chunks.find((f) => f.facadeModuleId?.replace(/\\/g, "/").endsWith("/src/pages/Business.tsx"));
+        if (!studio) return;
+        const entries = new Set(chunks.filter((f) => f.isEntry).map((f) => f.fileName));
+        const files = [studio.fileName, ...studio.imports.filter((f) => !entries.has(f))].map((f) => base + f);
+        const path = `^${base.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(business|team)\\/?$`;
+        const js = `if(/${path}/.test(location.pathname))for(const h of ${JSON.stringify(files)}){const l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=h;document.head.append(l)}`;
+        return [{ tag: "script", children: js, injectTo: "head" }];
+      },
+    },
+  };
+}
+
 const config: UserConfig = {
-  plugins: [react(), tailwindcss(), cloudflare()],
+  plugins: [react(), tailwindcss(), cloudflare(), preloadStudio()],
   // Dev only: lets a temporary Cloudflare tunnel (npx cloudflared tunnel --url http://localhost:5173)
   // reach the dev server, to try the site on a phone over https.
   server: { allowedHosts: [".trycloudflare.com"] },

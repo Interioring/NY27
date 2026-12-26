@@ -15,6 +15,11 @@ export interface FilmRenderer {
    * means call again (it works in steps), a promise means call again once it settles, false means done.
    */
   warm?(look: string): boolean | Promise<void>;
+  /**
+   * Takes the data as `setData` does and makes what the first frame needs (its words measured, its sky), in
+   * short pieces to be run in order: a page that has just opened gives each a task of its own.
+   */
+  opening?(data: SceneData): Array<() => void>;
   /** A pure function of the data and the time, so the page and the video are the same frames. */
   draw(t: number): void;
 }
@@ -40,6 +45,11 @@ export interface Film {
    * For a "video" a room or a picture that can't be had rejects: no video is better than one of an empty room.
    */
   loadFonts(data: SceneData, use?: "stage" | "video"): Promise<void>;
+  /**
+   * Makes one of the pictures this film's first frame is painted with, once its room is here: true
+   * while there may be more. A page that has just opened calls it once a task.
+   */
+  prepare?(data: SceneData): boolean;
   /** The score for this greeting (a business's film may sound different: no fireworks). */
   renderMusic(data?: SceneData): Promise<AudioBuffer>;
 }
