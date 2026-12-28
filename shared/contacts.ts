@@ -11,6 +11,29 @@ export const NO_NUMBER = "no phone number";
 /** The problem of the rows in a file that doesn't say which column holds the names. */
 export const NO_NAME_COLUMN = "no name column";
 
+/** The problem of a row whose name was damaged before we got it: "Amma ??" must not go on a film. */
+export const LETTERS_LOST = "letters are missing from the name (in Excel, save the file as “CSV UTF-8”)";
+
+/**
+ * The text of a contacts file, whichever way it was saved: UTF-8, Excel's "Unicode Text" (UTF-16), or
+ * Excel's plain "CSV", which on Windows is Windows-1252 and read as UTF-8 turns José into Jos\uFFFD.
+ * The mark in front (\uFEFF) stays, and a Windows-1252 file gains one, so a sheet written back opens right in Excel.
+ */
+export function decodeCsv(bytes: Uint8Array): string {
+  const read = (encoding: string, fatal = false) => new TextDecoder(encoding, { fatal, ignoreBOM: true }).decode(bytes);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return read("utf-16le");
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return read("utf-16be");
+  try {
+    return read("utf-8", true);
+  } catch {
+    // UTF-8 with a damaged letter or two is still UTF-8: read any other way, every name in it would be garbled.
+    const text = read("utf-8");
+    const lost = text.match(/\uFFFD/g)?.length ?? 0;
+    const good = text.match(/[^\p{ASCII}\uFFFD]/gu)?.length ?? 0;
+    return text.startsWith("\uFEFF") || good > lost ? text : `\uFEFF${read("windows-1252")}`;
+  }
+}
+
 /** RFC 4180 CSV with a sniffed delimiter. Keeps what's needed to write the file back the same way. */
 export function parseCsv(text: string) {
   const bom = text.startsWith("﻿");
@@ -193,6 +216,8 @@ export function parseContacts(text: string, cc = "91"): Contact[] {
     const name = !unclear && looksLikeName(rawName) ? cleanText(rawName, LIMITS.nameMax) : "";
     let { phone, problem } = normalizePhone(written, cc);
     if (!problem && unclear) problem = NO_NAME_COLUMN;
+    // Excel's plain CSV writes ? for each letter it can't hold (Telugu, Hindi, emoji): those can't be got back.
+    if (!problem && /\?\?|\uFFFD/.test(rawName ?? "")) problem = LETTERS_LOST;
     if (!problem && !name) problem = "no name";
     if (!problem && seen.has(phone)) problem = "listed twice";
     if (!problem) seen.add(phone);
