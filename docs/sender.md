@@ -22,8 +22,9 @@ with their own name as a video. Numbers not on WhatsApp are skipped.
 ## The risk
 
 Baileys is not an official WhatsApp API, and using it is against WhatsApp's terms. WhatsApp can
-restrict or ban the **sender's own number**. The page says so above a line that linking confirms it. The
-pacing and limits lower the risk; they don't remove it.
+restrict or ban the **sender's own number**. The WhatsApp step warns of it above the button, and while the
+QR or linking code is up: "Please don't spam. WhatsApp may block your number for 2 days or longer…". WhatsApp
+gives no fixed length for a block. The pacing and limits lower the risk; they don't remove it.
 
 ## Try it locally (nothing is sent)
 

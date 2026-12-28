@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, FileUp, LogOut, QrCode, ShieldCheck, Smartphone, X } from "lucide-react";
+import { Check, FileUp, LogOut, QrCode, ShieldCheck, Smartphone, TriangleAlert, X } from "lucide-react";
 import { MAX_CONTACTS, normalizePhone, parseContacts, type Contact } from "../../shared/contacts.ts";
 import { cleanText, greetingPath, LIMITS, type Greeting } from "../../shared/greeting.ts";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
@@ -541,6 +541,16 @@ export default function Send() {
         ) : step === "link" ? (
           <div key="link" className="swap-in flex flex-col gap-4">
             {!canExport && <p className="text-alert">This browser can't make the video. Open this page in Chrome or Safari.</p>}
+            {/* The user's request, 28 Dec 2026: the risk to their own number, said before they link and
+                while the code is up. Not coral, which is only for errors. */}
+            {!linked && (
+              <p className="flex items-start gap-3 text-[0.95rem] leading-snug text-ink text-pretty">
+                <TriangleAlert className="mt-px size-6 shrink-0 text-gold" strokeWidth={1.8} aria-hidden="true" />
+                <span>
+                  <strong className="font-semibold text-starlight">Please don't spam.</strong> WhatsApp may block your number for 2&nbsp;days or longer if you message too many people at once, or people who don't know you.
+                </span>
+              </p>
+            )}
             {link && link.state !== "closed" && link.state !== "linked" ? (
               <div className="flex flex-col items-center gap-3.5 py-2 text-center">
                 {link.state === "qr" && (
@@ -598,7 +608,7 @@ export default function Send() {
               </span>
             </div>
             <p className="text-[0.82rem] leading-snug text-ink-faint text-pretty">
-              By linking, you confirm these people know you. This isn't an official WhatsApp feature, and WhatsApp can restrict numbers that send in bulk. We don't read your chats, and unlink when the sending is done.
+              By linking, you confirm these people know you. This isn't an official WhatsApp feature. We don't read your chats, and unlink when the sending is done.
             </p>
           </div>
         ) : (
