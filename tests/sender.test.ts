@@ -54,6 +54,15 @@ async function linkedSoon(poll: () => Promise<{ state?: string }>) {
   }
   throw new Error("never linked");
 }
+/** What a poll says once a link that is just opening ("starting") has opened. */
+async function settled<T extends { state?: string }>(poll: () => Promise<T>): Promise<T> {
+  for (let i = 0; i < 100; i++) {
+    const now = await poll();
+    if (now.state !== "starting") return now;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error("never opened");
+}
 
 describe("sender", () => {
   it("sends once to numbers on WhatsApp, skips the rest and stops at the daily limit", async () => {
@@ -216,7 +225,7 @@ describe("a hundred at once", () => {
     films.forEach((f, i) => expect(arrived.get(`9198000${1000 + i}@s.whatsapp.net`)).toBe(sha(f)));
 
     await crowd[40]!.leave();
-    expect(await late.poll()).toMatchObject({ state: "linked" });
+    expect(await settled(late.poll)).toMatchObject({ state: "linked" });
   }, 30_000);
 
   it("keeps the order, says how many are ahead, and never lets in someone who left", async () => {
@@ -229,9 +238,9 @@ describe("a hundred at once", () => {
     expect((await b.poll()).code).toBe(404);
     await first.leave();
     expect((await c.poll()).state).toBe("waiting"); // it polled first, but it isn't its turn
-    expect((await a.poll()).state).toBe("linked");
+    expect((await settled(a.poll)).state).toBe("linked");
     await a.leave();
-    expect((await c.poll()).state).toBe("linked");
+    expect((await settled(c.poll)).state).toBe("linked");
     expect(links).toHaveLength(3); // nobody opened a link for the one who left
   });
 
@@ -242,7 +251,7 @@ describe("a hundred at once", () => {
     links[0]!.now = { state: "closed", note: "The code ran out." };
     for (let i = 0; i < 30 && links.length < 2; i++) await wait(100);
     expect(links).toHaveLength(2);
-    expect((await next.poll()).state).toBe("linked");
+    expect((await settled(next.poll)).state).toBe("linked");
   });
 
   it("passes over someone who is away, keeps their place, and forgets them in the end", async () => {
@@ -253,12 +262,12 @@ describe("a hundred at once", () => {
     await wait(400);
     expect((await here.poll()).ahead).toBe(1);
     await first.leave();
-    expect((await here.poll()).state).toBe("linked");
+    expect((await settled(here.poll)).state).toBe("linked");
     const last = await join();
     expect(await away.poll()).toMatchObject({ state: "waiting", ahead: 0 }); // still before anyone who came later
     expect((await last.poll()).ahead).toBe(1);
     await here.leave();
-    expect((await away.poll()).state).toBe("linked");
+    expect((await settled(away.poll)).state).toBe("linked");
     await wait(4300);
     expect((await last.poll()).code).toBe(404);
   }, 15_000);
