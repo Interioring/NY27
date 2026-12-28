@@ -449,17 +449,23 @@ export function Create() {
             <p className="mt-1.5 max-w-[46ch] text-[0.98rem] leading-snug text-ink-dim text-pretty">
               Send your clients a New Year film with your logo, your name and a wish of your own. Free, in three steps.
             </p>
-            <p className="mt-2.5 max-w-[46ch] text-[0.98rem] leading-snug text-ink-dim text-pretty">
-              Or{" "}
-              <a href={href(NUMBERS_PATH)} data-film="numbers" onClick={toBusiness} className="business-band-more">
-                show your work in numbers
-              </a>
-              : homes finished, happy homeowners, years of design.
-            </p>
           </div>
           <a href={href(BUSINESS_PATH)} onClick={toBusiness} className="business-band-go glint">
             Make a business card
             <span aria-hidden="true" className="go-disc">
+              <ChevronRight className="size-[1.05rem]" strokeWidth={2.4} />
+            </span>
+          </a>
+          {/* The other film a business can make, a row of its own (the user, 28 Dec 2026, of the underlined phrase it was: "somewhat odd"). */}
+          <a href={href(NUMBERS_PATH)} data-film="numbers" onClick={toBusiness} className="business-band-row floor floor-top">
+            <span className="business-band-plate" aria-hidden="true">
+              <LitHouse />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-[1.3rem] font-semibold leading-tight tracking-[-0.01em] text-starlight text-balance">Show your work in numbers</span>
+              <span className="mt-1 block text-[0.98rem] leading-snug text-ink-dim text-pretty">A film that counts your homes, happy homeowners and years of design.</span>
+            </span>
+            <span aria-hidden="true" className="row-disc">
               <ChevronRight className="size-[1.05rem]" strokeWidth={2.4} />
             </span>
           </a>
@@ -472,5 +478,22 @@ export function Create() {
         </footer>
       </main>
     </div>
+  );
+}
+
+/** The house the film of numbers fills, cut open: its rooms' lights come on one by one under the pointer. */
+function LitHouse() {
+  return (
+    <svg viewBox="0 0 26 26" fill="none" className="lit-house size-[1.7rem]">
+      {[
+        [6.4, 11.4],
+        [14.4, 11.4],
+        [6.4, 17.4],
+        [14.4, 17.4],
+      ].map(([x, y]) => (
+        <rect key={`${x} ${y}`} x={x} y={y} width="5.2" height="3.2" rx="0.4" />
+      ))}
+      <path d="M2.8 11.2 13 3.6l10.2 7.6M5 10v12h16V10M5 16h16M13 10v12M5 10h16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

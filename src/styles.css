@@ -119,6 +119,10 @@ body {
 a:not([class*="rounded"]):focus-visible {
   border-radius: 6px;
 }
+/* a whole row that is a link: the ring stands clear of its plate and its line */
+.business-band-row:focus-visible {
+  outline-offset: 0.5rem;
+}
 
 input,
 textarea {
@@ -431,7 +435,8 @@ textarea {
  * - `.floor`: something standing on the line (a row, the maker's nav); `.floor-top` has it above.
  * - `.floor-line`: the line by itself: between two steps (`.is-done` once the step is), after a
  *   heading, or lit as far as something has got (`ProgressLine` in src/components/ui.tsx).
- * - `.draft-field`, `.film-kind`, `.house-room`: a field, a choice and a room, whose lines light.
+ * - `.draft-field`, `.film-kind`, `.house-room`, `.business-band-row`: a field, a choice, a room and
+ *   a row to open, whose lines light.
  * Both are borders on one foot, not boxes: a border is rounded to whole pixels of the screen, so at
  * any scale (a laptop's 125%) every line is as thin as the next and the light lies on its floor.
  */
@@ -449,7 +454,7 @@ textarea {
 }
 :is(.floor, .floor-line, .draft-field, .film-kind)::before,
 .pick-row.has-icon::before,
-:is(.floor-line, .draft-field, .film-kind, .house-room)::after {
+:is(.floor-line, .draft-field, .film-kind, .house-room, .business-band-row)::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -465,7 +470,7 @@ textarea {
   inset: 0 0 auto;
 }
 /* the light along it: even, fading only where the floor does */
-:is(.floor-line, .draft-field, .film-kind, .house-room)::after {
+:is(.floor-line, .draft-field, .film-kind, .house-room, .business-band-row)::after {
   border-image: linear-gradient(90deg, var(--lit) 70%, transparent) 0 0 100%;
   transform: scaleX(0);
   transform-origin: left center;
@@ -474,9 +479,10 @@ textarea {
     transform 0.7s var(--ease-out-expo),
     opacity 0.3s ease;
 }
-/* on: a field or a room in use, the choice made */
+/* on: a field or a room in use, the choice made, a row about to be opened */
 :is(.draft-field, .house-room):is(:focus-within, .is-over, .is-invalid)::after,
-.film-kind[aria-checked="true"]::after {
+.film-kind[aria-checked="true"]::after,
+.business-band-row:hover::after {
   border-bottom-width: 1.6px;
   transform: none;
   opacity: 1;
@@ -498,7 +504,7 @@ textarea {
   transition: width 0.4s var(--ease-out-expo);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.floor-line, .draft-field, .film-kind, .house-room)::after {
+  :is(.floor-line, .draft-field, .film-kind, .house-room, .business-band-row)::after {
     transition: none;
   }
 }
@@ -1160,18 +1166,70 @@ textarea {
     inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 70%, transparent),
     0 0 0 6px color-mix(in srgb, var(--color-gold) 7%, transparent);
 }
-/* the other film a business can make: the one of its own numbers */
-.business-band-more {
-  padding-block: 0.65rem; /* a taller tap target; inline, so the line keeps its height */
-  font-weight: 600;
-  color: var(--color-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--color-gold);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
+/* the other film a business can make, the one of its own numbers: a row under the site's line, the
+   whole of it the link, its plate and its arrow in one column with those above */
+.business-band-row {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 1.25rem;
+  margin-block-start: 0.35rem;
+  padding-block-start: 1.35rem;
 }
-.business-band-more:hover {
-  text-decoration-thickness: 2px;
+.business-band-row::after {
+  inset: 0 0 auto;
+}
+.business-band-row .business-band-plate {
+  color: color-mix(in srgb, var(--color-starlight) 82%, transparent);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 40%, transparent);
+  transition: box-shadow 0.35s var(--ease-out-expo);
+}
+.business-band-row:is(:hover, :focus-visible) .business-band-plate {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 75%, transparent);
+}
+/* the rooms' lights: three on at rest, the last as you point at the row */
+.lit-house rect {
+  fill: var(--color-gold);
+  transition: opacity 0.45s var(--ease-out-expo);
+}
+.lit-house rect:nth-of-type(2) {
+  opacity: 0.6;
+}
+.lit-house rect:nth-of-type(3) {
+  opacity: 0.35;
+}
+.lit-house rect:nth-of-type(4) {
+  opacity: 0;
+}
+.business-band-row:is(:hover, :focus-visible) .lit-house rect {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .business-band-row:is(:hover, :focus-visible) .lit-house rect:nth-of-type(3) {
+    transition-delay: 0.09s;
+  }
+  .business-band-row:is(:hover, :focus-visible) .lit-house rect:nth-of-type(4) {
+    transition-delay: 0.18s;
+  }
+}
+.business-band-row .row-disc {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9999px;
+  margin-inline-end: 0.45rem;
+  color: var(--color-gold);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-gold) 55%, transparent);
+  transition:
+    transform 0.45s var(--ease-spring),
+    box-shadow 0.35s var(--ease-out-expo);
+}
+.business-band-row:hover .row-disc {
+  transform: translateX(4px);
+  box-shadow: inset 0 0 0 1.5px var(--color-gold);
 }
 .business-band-go {
   display: inline-flex;
@@ -1218,6 +1276,9 @@ textarea {
 @media (max-width: 39.99rem) {
   .business-band-go {
     width: 100%;
+  }
+  .business-band-row .row-disc {
+    margin-inline: -0.5rem 0;
   }
 }
 
@@ -1455,7 +1516,8 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .studio-go:hover:not(:disabled),
   .studio-go:hover:not(:disabled) .go-disc,
-  .studio-back:hover .back-disc {
+  .studio-back:hover .back-disc,
+  .business-band-row:hover .row-disc {
     transform: none;
   }
 }
