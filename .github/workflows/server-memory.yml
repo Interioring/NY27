@@ -1,0 +1,31 @@
+# Has the sender's server room for deploy/sender/compose.yaml's 1 GB? Run by hand (Actions, "Server
+# memory", Run workflow). It logs in as the Sender workflow does and reads one figure; it changes
+# nothing. The logs are public, so they show the verdict only, never the figures.
+name: Server memory
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: ny27-sender
+    steps:
+      - name: SSH key
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Room for 1 GB?
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          # Free memory in MB, the lowest of five readings two seconds apart.
+          free=$(ssh -o BatchMode=yes -o ConnectTimeout=20 "deploy@$HOST" \
+            'for i in 1 2 3 4 5; do awk "/^MemAvailable:/ {print int(\$2 / 1024)}" /proc/meminfo; sleep 2; done' 2>/dev/null | sort -n | head -1) || true
+          if [[ ! $free =~ ^[0-9]+$ ]]; then echo "::error::The server couldn't be read."; exit 1; fi
+          if (( free >= 1536 )); then said="Enough: 1 GB fits, with half a GB or more to spare."
+          elif (( free >= 1024 )); then said="Tight: 1 GB fits, with less than half a GB to spare."
+          else said="Not enough: less than 1 GB is free."; fi
+          echo "::notice title=Server memory::$said"
+          echo "$said" >> "$GITHUB_STEP_SUMMARY"
