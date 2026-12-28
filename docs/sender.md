@@ -105,6 +105,7 @@ and the real 8–15 s gap, through the library's real encryption with an upload 
 | The page before 28 Dec (two copies) | 6.1 | 213, 202, 411 MB | 61 ms | 29% |
 | Fast, held to 40% of a core | 5.9 | 232, 102, 330 MB | 167 ms | 25% |
 | Fast, held to 15% of a core | 3.1 | 229, 205, 433 MB | 799 ms | full |
+
 No send failed. A real, signed-in WhatsApp connection holds more than a stand-in, and by how much is not measured, so
 the container gets 1 GB. Watch it (`docker stats ny27-sender`) the first time many people link. One thread is enough.
 
