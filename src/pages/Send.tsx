@@ -7,7 +7,7 @@ import { Button, MakerMark, ProgressLine, StepNumber } from "../components/ui.ts
 import { DraftField, fieldInput } from "../components/DraftField.tsx";
 import { BackButton, GoButton } from "../components/StudioButtons.tsx";
 import { filmStyleOf } from "../../shared/filmStyles.ts";
-import { detectExport, ExportCancelled, exportGreetingVideo } from "../export/exportVideo.ts";
+import { detectExport, ExportCancelled, exportGreetingVideo, type ExportResult } from "../export/exportVideo.ts";
 import { greetingScene, greetingWords } from "../lib/greetingShare.ts";
 import { kitFor } from "../lib/occasion.ts";
 import { pageTheme } from "../lib/pageTheme.ts";
@@ -20,6 +20,7 @@ import { BUSINESS_PATH } from "../lib/business.ts";
 import { checkNumbers, endLink, linkState, sendVideoTo, SenderError, startLink, unlink, type LinkState, type SenderSession } from "../lib/sender.ts";
 
 const KEPT = "diwali2026:send";
+const TITLE = "Send to many · New Year 2027";
 
 /** The greeting to send: handed over by the page before, and kept for a reload. */
 function greetingToSend(): Greeting | null {
@@ -238,6 +239,8 @@ export default function Send() {
   const [saved, setSaved] = useState(false);
   // Back was tapped with that file not saved yet: it asks once.
   const [leaveAsked, setLeaveAsked] = useState(false);
+  // They waited in line, and their place has come: until they are linked, the tab's title says so.
+  const [turn, setTurn] = useState(false);
   // Who this link has looked up: the sender looks up MAX_CONTACTS people for each link.
   const tried = useRef({ link: "", phones: new Set<string>() });
   const stopper = useRef<AbortController | null>(null);
@@ -255,6 +258,7 @@ export default function Send() {
   const sky = useMemo(() => ({ recipientName: "", message: "", seed: greeting?.seed ?? 2027, look: nightLook(style) }), [greeting?.seed, style]);
 
   const linked = link?.state === "linked";
+  const inLine = link?.state === "waiting";
   const outcomeOf = (p: Person) => progress[p.phone]?.outcome ?? "waiting";
   const sent = list.filter((p) => outcomeOf(p) === "sent").length;
   const toGo = list.filter((p) => !["sent", "skipped"].includes(outcomeOf(p))).length;
@@ -272,7 +276,7 @@ export default function Send() {
   }, [greeting]);
 
   useEffect(() => {
-    document.title = "Send to many · New Year 2027";
+    document.title = TITLE;
     void detectExport().then((method) => setCanExport(method !== null));
     // Leaving the page unlinks: no WhatsApp stays linked behind a closed tab.
     const bye = () => sessionRef.current && unlink(sessionRef.current);
@@ -296,6 +300,7 @@ export default function Send() {
     // A link that was linked and ends by itself takes the Log out button with it, so the page
     // says so, and stops sending: nothing more can go from it.
     let wasLinked = false;
+    let wasInLine = false;
     const ended = () => {
       stopper.current?.abort();
       setLost(wasLinked);
@@ -306,17 +311,21 @@ export default function Send() {
         if (over) return;
         setLink(next);
         if (next.state === "linked") wasLinked = true;
+        const cameUp = wasInLine;
+        setTurn((was) => (was || cameUp) && !["waiting", "linked", "closed"].includes(next.state));
+        wasInLine = next.state === "waiting";
         if (next.state === "closed") {
           ended();
           unlink(session);
           setSession(null);
           return;
         }
-        timer = setTimeout(tick, next.state === "linked" ? 10_000 : 2000);
+        timer = setTimeout(tick, next.state === "linked" ? 10_000 : next.state === "waiting" ? 4000 : 2000);
       } catch (err) {
         if (over) return;
         if (err instanceof SenderError && err.status === 404) {
           ended();
+          if (wasInLine) setError("Your place in line has ended. Start again to join it.");
           setLink(null);
           setSession(null);
           return;
@@ -328,8 +337,39 @@ export default function Send() {
     return () => {
       over = true;
       clearTimeout(timer);
+      setTurn(false);
     };
   }, [session]);
+
+  // In line: the screen stays awake until they are linked, because a phone that sleeps is passed over.
+  // The browser lets go of the screen whenever the page is hidden, so it is asked again on coming back.
+  const awake = inLine || turn;
+  useEffect(() => {
+    if (!awake) return;
+    let over = false;
+    let lock: WakeLockSentinel | null | undefined;
+    const hold = async () => {
+      if (document.visibilityState !== "visible") return;
+      const got = await navigator.wakeLock?.request("screen").catch(() => null);
+      if (over) void got?.release().catch(() => {});
+      else lock = got;
+    };
+    void hold();
+    document.addEventListener("visibilitychange", hold);
+    return () => {
+      over = true;
+      document.removeEventListener("visibilitychange", hold);
+      void lock?.release().catch(() => {});
+    };
+  }, [awake]);
+
+  useEffect(() => {
+    if (!turn) return;
+    document.title = `It's your turn · ${TITLE}`;
+    return () => {
+      document.title = TITLE;
+    };
+  }, [turn]);
 
   // A warning before closing the tab mid-send, or with people left who aren't saved to a file yet.
   const unsaved = limited && !saved;
@@ -393,7 +433,7 @@ export default function Send() {
     listRef.current.forEach((p) => progressRef.current[p.phone]?.outcome === "failed" && mark(p, "waiting"));
     const lock = await navigator.wakeLock?.request("screen").catch(() => null);
     // Two people called the same share one video.
-    const videos = new Map<string, Blob>();
+    const videos = new Map<string, ExportResult>();
     const waiting = () => listRef.current.filter((p) => (progressRef.current[p.phone]?.outcome ?? "waiting") === "waiting");
     let now: Person | undefined;
     try {
@@ -416,7 +456,7 @@ export default function Send() {
         let video = videos.get(person.name);
         if (!video) {
           mark(person, "making", "0%");
-          video = (await exportGreetingVideo(greetingScene(theirs), (f) => mark(person, "making", `${Math.round(f * 100)}%`), stop.signal, kit.film)).blob;
+          video = await exportGreetingVideo(greetingScene(theirs), (f) => mark(person, "making", `${Math.round(f * 100)}%`), stop.signal, kit.film);
         }
         if (waiting().some((o) => o.name === person.name)) videos.set(person.name, video);
         else videos.delete(person.name);
@@ -620,7 +660,7 @@ export default function Send() {
         {!done && (
           <header className="flex flex-col gap-1.5">
             <h1 className="font-display text-[2rem] font-semibold leading-[1.05] text-starlight text-balance">
-              {!greeting ? "Send to many" : step === "people" ? "Who gets your film?" : step === "link" ? "Scan once" : sending ? "Sending…" : limited ? "That's all for today" : "Paused"}
+              {!greeting ? "Send to many" : step === "people" ? "Who gets your film?" : step === "link" ? (inLine ? "You're in line" : "Scan once") : sending ? "Sending…" : limited ? "That's all for today" : "Paused"}
             </h1>
             <p className="text-[0.95rem] text-ink-dim text-pretty">
               {!greeting
@@ -628,7 +668,9 @@ export default function Send() {
                 : step === "people"
                   ? "We find each person by their number. The name is what their film says."
                   : step === "link"
-                    ? "Sending starts by itself as soon as you're linked."
+                    ? inLine
+                      ? "Many people are sending just now. Your turn comes by itself."
+                      : "Sending starts by itself as soon as you're linked."
                     : sending
                       ? `Keep this page open. Each number is matched, then sent on its own.${list.length > MAX_CONTACTS ? ` We stop at ${MAX_CONTACTS} today.` : ""}`
                       : limited
@@ -705,7 +747,24 @@ export default function Send() {
                 </span>
               </p>
             )}
-            {link && link.state !== "closed" && link.state !== "linked" ? (
+            {link?.state === "waiting" ? (
+              <div className="flex flex-col items-center gap-3.5 py-2 text-center">
+                <p role="status" className="flex flex-col items-center gap-1.5">
+                  {link.ahead > 0 ? (
+                    <>
+                      <span className="font-display text-[3.4rem] font-semibold leading-none text-starlight">{link.ahead}</span>
+                      <span className="text-[1.05rem] font-medium">{link.ahead === 1 ? "person" : "people"} ahead of you</span>
+                    </>
+                  ) : (
+                    <span className="font-display text-[2.3rem] font-semibold leading-none text-starlight">You're next</span>
+                  )}
+                </p>
+                <p className="text-[0.95rem] text-ink-dim text-pretty">Keep this page open, or you lose your place.</p>
+                <Button variant="quiet" onClick={disconnect}>
+                  Cancel
+                </Button>
+              </div>
+            ) : link && link.state !== "closed" && link.state !== "linked" ? (
               <div className="flex flex-col items-center gap-3.5 py-2 text-center">
                 {link.state === "qr" && (
                   <>

@@ -10,10 +10,13 @@ services:
     env_file: .env
     environment:
       SENDER_TRUST_PROXY: "1"
-    mem_limit: 512m
+    # /tmp is memory too. Measured with 100 stand-in customers (docs/sender.md, "Memory"): up to 433 MB,
+    # without real WhatsApp connections, which the rest is for.
+    mem_limit: 1g
     read_only: true
     tmpfs:
-      - /tmp
+      # Videos on their way through: the sender uses 320 MB of it at most (videoRoom in sender/app.ts).
+      - /tmp:size=384m
     networks: [edge]
 networks:
   edge:
