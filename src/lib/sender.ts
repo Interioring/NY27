@@ -2,6 +2,7 @@
 // feature shows only when the build names one (VITE_SENDER_URL) and that server answers
 // its health check: when it is down, "Send to many" is simply not offered.
 import { useEffect, useState } from "react";
+import type { ExportResult } from "../export/exportVideo.ts";
 import { probeSender } from "./senderProbe.ts";
 
 export const SENDER_URL = String(import.meta.env.VITE_SENDER_URL ?? "").replace(/\/$/, "");
@@ -35,6 +36,8 @@ export interface SenderSession {
 }
 
 export type LinkState =
+  /** Every place is taken: in line, with this many people before them. */
+  | { state: "waiting"; ahead: number }
   | { state: "starting" }
   | { state: "qr"; qr: string }
   | { state: "code"; code: string }
@@ -74,11 +77,12 @@ const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "cont
 export const startLink = (phone?: string) => call<SenderSession>("/sessions", null, json(phone ? { phone } : {}));
 export const linkState = (s: SenderSession) => call<LinkState>(`/sessions/${s.id}`, s);
 export const checkNumbers = (s: SenderSession, phones: string[]) => call<{ found: Record<string, boolean> }>(`/sessions/${s.id}/check`, s, json({ phones }));
-export const sendVideoTo = (s: SenderSession, phone: string, video: Blob, caption: string) =>
-  call<SendResult>(`/sessions/${s.id}/send?phone=${phone}`, s, {
+/** The video's length and size go along, or the sender has to keep a second copy to read them from. They are in the address, not in a header: a sender older than this page refuses headers it doesn't know. */
+export const sendVideoTo = (s: SenderSession, phone: string, video: ExportResult, caption: string) =>
+  call<SendResult>(`/sessions/${s.id}/send?${new URLSearchParams({ phone, seconds: String(video.seconds), width: String(video.width), height: String(video.height) })}`, s, {
     method: "POST",
     headers: { "content-type": "video/mp4", "x-caption": encodeURIComponent(caption) },
-    body: video,
+    body: video.blob,
   });
 /** Unlinks this server from their WhatsApp. `keepalive` so it still goes as the page closes. */
 export const unlink = (s: SenderSession) => void call(`/sessions/${s.id}`, s, { method: "DELETE", keepalive: true }).catch(() => {});

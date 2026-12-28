@@ -21,6 +21,8 @@ const FPS = 30;
 const BITRATE_1080 = 2_500_000;
 const BITRATE_720 = 1_500_000;
 const KEYFRAME_EVERY_S = 5;
+/** The size MediaRecorder records at. */
+const RECORDED = { width: 720, height: 1280 };
 
 export type ExportMethod = "webcodecs" | "mediarecorder";
 
@@ -91,6 +93,10 @@ export interface ExportResult {
   blob: Blob;
   /** False when this device can't encode AAC: the video is then silent. */
   withMusic: boolean;
+  width: number;
+  height: number;
+  /** The film's length, in whole seconds. */
+  seconds: number;
 }
 
 export async function exportGreetingVideo(
@@ -105,7 +111,7 @@ export async function exportGreetingVideo(
   const choice = await pickEncoder();
   if (choice) return encodeWithWebCodecs(film, data, choice, onProgress, signal, gentle);
   const type = recorderMp4Type();
-  if (type) return { blob: await recordWithMediaRecorder(film, data, type, onProgress, signal), withMusic: false };
+  if (type) return { blob: await recordWithMediaRecorder(film, data, type, onProgress, signal), withMusic: false, ...RECORDED, seconds: Math.ceil(film.duration) };
   throw new Error("This browser can't make MP4 video.");
 }
 
@@ -172,7 +178,7 @@ async function encodeWithWebCodecs(
     }
     muxer.finalize();
     onProgress(1);
-    return { blob: new Blob([target.buffer], { type: "video/mp4" }), withMusic: Boolean(audioConfig && music) };
+    return { blob: new Blob([target.buffer], { type: "video/mp4" }), withMusic: Boolean(audioConfig && music), width, height, seconds: Math.ceil(DURATION) };
   } finally {
     if (encoder.state !== "closed") encoder.close();
   }
@@ -221,7 +227,7 @@ async function recordWithMediaRecorder(
   const canvas = document.createElement("canvas");
   const renderer = film.create(canvas, "play");
   renderer.showInvite = true;
-  renderer.resize(720, 1280);
+  renderer.resize(RECORDED.width, RECORDED.height);
   renderer.setData(data);
   renderer.draw(0);
   const stream = canvas.captureStream(FPS);

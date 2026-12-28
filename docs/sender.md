@@ -28,15 +28,28 @@ with their own name as a video. Numbers not on WhatsApp are skipped.
 - **The browser makes the videos**, one per name, so the page has to stay open. The server only sends.
 - **`sender/`** is a small Node server (`app.ts` the API, `link.ts` WhatsApp through Baileys,
   `server.ts` the entry). It keeps no database and logs no names or numbers. WhatsApp sign-in keys
-  sit in a temporary folder, and are deleted when the send finishes, the page closes, the link is
+  are held in memory only, and forgotten when the send finishes, the page closes, the link is
   idle for 15 minutes, or the server stops.
+- **100 people at once, then a line** (the user's request, 28 Dec 2026). A place is any link that is opening or
+  open; a QR code that ran out frees its place at once. Whoever comes after the 100th waits: the page says how many
+  are ahead, keeps the screen awake, and says in the tab's title when their turn comes. Places go in order to the
+  first in line whose page has called in the last 15 s. Someone whose phone went quiet is passed over and keeps their
+  place for 10 minutes. The line holds 500, then the page says the sender is busy. Links open one at a time, 0.3 s
+  apart, so the last of 100 who come in the same second waits half a minute for a code.
+- **Videos pass straight through.** Everything that can be checked without the video is checked first; then the send
+  waits its turn and its gap, and only then is the video read, from the browser into WhatsApp's library, which writes it
+  encrypted to a temporary file and uploads that. All videos together get 320 MB of `/tmp`; a send that doesn't fit waits.
+  The page sends each video's length and size in the address, or the library would keep a second copy to read them
+  from. A refused send is answered only after the rest of the file is read away, or the browser would see a broken
+  connection instead of the reason. A file we refuse, or a browser that goes away, is not one of the three failures.
 - **More than 100 people:** a list holds up to 500 (`MAX_LIST`) and goes out 100 a day (`MAX_CONTACTS`); the page says
   so under the list. When the day's sends are used up it unlinks, says "That's all for today" and offers **Save the
   remaining people**: a CSV of those still to go, to upload the next day, because the page keeps no contacts and doesn't
   know tomorrow who got it. People already sent to, or not on WhatsApp, are never in the file. Leaving or closing the
   page before saving it asks first. A send that stops for another reason offers the same file.
 - Limits: 100 people per link, 100 videos a day per WhatsApp number (the day starts at 5:30 am India time; held in memory, so a restart
-  resets it), 8–15 s between sends, 3 failures in a row stop the link, 6 new links an hour per address.
+  resets it), 8–15 s between sends, 3 failures in a row stop the link, 150 new links an hour per address (many mobile
+  customers share one), and 5 linking codes an hour for one phone number (kept as a hash), so nobody can be pestered with codes.
 
 ## The risk
 
@@ -44,6 +57,8 @@ Baileys is not an official WhatsApp API, and using it is against WhatsApp's term
 restrict or ban the **sender's own number**. The WhatsApp step warns of it above the button, and while the
 QR or linking code is up: "Please don't spam. WhatsApp may block your number for 2 days or longer…". WhatsApp
 gives no fixed length for a block. The pacing and limits lower the risk; they don't remove it.
+Many accounts linked from one server's address can look suspicious to WhatsApp in itself, and 100 at once is a lot.
+Nothing here hides that, and nothing should.
 
 ## Try it locally (nothing is sent)
 
@@ -71,11 +86,27 @@ can't run it. Run one instance only (links live in memory): `npm ci`, then `npm 
 | `SENDER_TRUST_PROXY` | off | `1` behind a proxy that sets `X-Forwarded-For` |
 | `SENDER_GAP` | 8-15 | Seconds between sends |
 | `SENDER_DAILY_LIMIT` | 100 | |
-| `SENDER_MAX_SESSIONS` | 20 | People linked at once |
-| `SENDER_DIR` | the temp folder | Wiped when the server starts |
+| `SENDER_MAX_SESSIONS` | 100 | People linked at once; the rest wait in line |
+| `SENDER_STARTS_PER_HOUR` | 150 | New links an hour from one address |
 
 Then build the site with `VITE_SENDER_URL=https://<the server>`. Without it, `/send` and its
 buttons don't appear, so today's builds are unchanged.
+
+### Memory
+
+`node scripts/sender-load.mjs` runs the real server with 100 stand-in customers who link and send at once, 4.6 MB videos
+and the real 8–15 s gap, through the library's real encryption with an upload that only waits 1–2 s. On 28 Dec 2026
+(a cloud machine; nothing reached WhatsApp):
+
+| | Videos a second | Peak memory: server, its files, both at once | Slowest `/health` | Thread |
+| --- | --- | --- | --- | --- |
+| Fast connections | 6.3 | 226, 88, 312 MB | 42 ms | 26% of a core |
+| 3 Mbit/s each | 4.2 | 263, 160, 402 MB | 61 ms | 15% |
+| The page before 28 Dec (two copies) | 6.1 | 213, 202, 411 MB | 61 ms | 29% |
+| Fast, held to 40% of a core | 5.9 | 232, 102, 330 MB | 167 ms | 25% |
+| Fast, held to 15% of a core | 3.1 | 229, 205, 433 MB | 799 ms | full |
+No send failed. A real, signed-in WhatsApp connection holds more than a stand-in, and by how much is not measured, so
+the container gets 1 GB. Watch it (`docker stats ny27-sender`) the first time many people link. One thread is enough.
 
 ## Our server (ny27-sender.interioring.com)
 
