@@ -2,8 +2,14 @@
 // bulk send page (/send), the sender server and the operator's scripts.
 import { cleanText, LIMITS } from "./greeting.ts";
 
-/** The most people one send goes to. The sender server holds the same line. */
+/** The most people one send goes to, and one WhatsApp number a day. The sender server holds the same line. */
 export const MAX_CONTACTS = 100;
+/** The most people a list holds: it goes out MAX_CONTACTS a day. */
+export const MAX_LIST = 500;
+
+export const NO_NUMBER = "no phone number";
+/** The problem of the rows in a file that doesn't say which column holds the names. */
+export const NO_NAME_COLUMN = "no name column";
 
 /** RFC 4180 CSV with a sniffed delimiter. Keeps what's needed to write the file back the same way. */
 export function parseCsv(text: string) {
@@ -40,22 +46,33 @@ export function parseCsv(text: string) {
     row.push(field);
     rows.push(row);
   }
-  return { rows: rows.filter((r) => r.some((c) => c.trim() !== "")), delim, bom, eol };
+  // Blank rows go; `at` keeps each row's number as the spreadsheet shows it.
+  const kept = rows.map((cells, i) => ({ cells, at: i + 1 })).filter((r) => r.cells.some((c) => c.trim() !== ""));
+  return { rows: kept.map((r) => r.cells), at: kept.map((r) => r.at), delim, bom, eol };
 }
+
+// Text copied from a phone or a web page can carry marks nobody sees (text direction, zero-width
+// spaces) and full-width digits and + signs.
+const plain = (cell: unknown) => String(cell ?? "").normalize("NFKC").replace(/\p{Cf}/gu, "").trim();
 
 /** Digits with country code (WhatsApp's form), or a reason the number can't be used. */
 export function normalizePhone(raw: unknown, cc = "91"): { phone: string; problem: string } {
-  const text = String(raw ?? "").trim();
-  if (!text) return { phone: "", problem: "no phone number" };
+  const text = plain(raw);
+  if (!text) return { phone: "", problem: NO_NUMBER };
   if (/e\+?\d/i.test(text)) return { phone: "", problem: `"${text}" was mangled by the spreadsheet (format the column as text)` };
-  const international = text.startsWith("+") || text.startsWith("00");
-  let digits = text.replace(/^00/, "").replace(/\D/g, "");
-  if (!international) {
+  // A + or 00 in front says the country code is there. Whatever stands before it (an apostrophe, a
+  // bracket, "tel:") must not hide it: a Singapore number would get 91 and go to a stranger in India.
+  const international = /^[^\d+]*(\+|00)/.test(text);
+  let digits = text.replace(/\D/g, "");
+  if (international) digits = digits.replace(/^00/, "");
+  else {
     if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
     if (digits.length === 10) digits = cc + digits;
   }
+  // A + after a digit ("Phone 2: +65…", two numbers in one cell): which digits are theirs is a guess.
+  const unclear = /\d.*\+/s.test(text);
   // With a + it's already international: Singapore or Denmark numbers are only 10 digits in all.
-  if (digits.length < (international ? 8 : 11) || digits.length > 15) return { phone: "", problem: `"${text}" doesn't look like a WhatsApp number` };
+  if (unclear || digits.length < (international ? 8 : 11) || digits.length > 15) return { phone: "", problem: `"${text}" doesn't look like a WhatsApp number` };
   return { phone: digits, problem: "" };
 }
 
@@ -66,35 +83,132 @@ export interface Contact {
   phone: string;
   /** Why the row is left out; "" when it is fine. */
   problem: string;
+  /** The row's number in the file, as a spreadsheet shows it. */
+  row: number;
+  /** The number as the file has it, to find a row that was left out. */
+  written: string;
 }
 
-const NAME_HEADERS = ["name", "recipient", "recipient name", "their name", "to", "first name", "full name"];
-const PHONE_HEADERS = ["phone", "mobile", "number", "whatsapp", "phone number", "mobile number", "whatsapp number", "contact", "phone 1 - value"];
+const words = (list: string) => new Set(list.split(" "));
+// A heading is read word by word, so "Customer Name", "customer_name" and "Name of the client" all
+// count, and "Project Name", "Last Name" or "Phone 1 - Label" don't: every word has to be known.
+const PEOPLE = words("customer client guest recipient person contact member friend family party relative buyer homeowner owner partner architect designer vendor dealer supplier employee staff");
+// Those that mean the person even without "name" (a "Designer" column may be whoever looks after them).
+const PERSON = words("customer client guest recipient person contact member friend party buyer homeowner to");
+const COMPANY = words("company business firm studio shop organisation organization");
+const FILLER = words("the of their your to for s");
+const NAME_FILLER = words("full first given display saved greeting preferred");
+const PHONE = words("phone mobile whatsapp cell cellphone telephone tel ph mob contact");
+const PHONE_FILLER = words("no nos num number numbers 1 value primary main");
+
+const headingWords = (heading: string) =>
+  heading
+    .replace(/whats\s?app/gi, "whatsapp")
+    .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean)
+    .map((w) => (w === "names" || PEOPLE.has(w.replace(/s$/, "")) ? w.replace(/s$/, "") : w));
+
+/** How surely a heading is the name's: 1 "Name", 2 "Customer Name", 3 "Customer", 4 "Company Name"; 0 when it isn't. */
+function nameHeading(heading = ""): number {
+  const all = headingWords(heading).map((w) => (/^(full|first)name$/.test(w) ? "name" : w));
+  const only = (...sets: Set<string>[]) => all.every((w) => w === "name" || sets.some((set) => set.has(w)));
+  if (all.includes("name")) return only(NAME_FILLER) ? 1 : only(NAME_FILLER, PEOPLE, FILLER) ? 2 : only(COMPANY) ? 4 : 0;
+  if (!all.length) return 0;
+  return only(PERSON, FILLER) && all.some((w) => PERSON.has(w)) ? 3 : only(COMPANY) ? 4 : 0;
+}
+
+function phoneHeading(heading = ""): boolean {
+  const all = headingWords(heading);
+  if (all.join(" ") === "number") return true;
+  return all.some((w) => PHONE.has(w)) && all.every((w) => PHONE.has(w) || PHONE_FILLER.has(w) || PEOPLE.has(w) || FILLER.has(w));
+}
+
 // A number a spreadsheet turned into 9.87E+11 counts, so its row says what happened to it.
-const looksLikePhone = (cell: string) => /^([+\d][\d\s().-]{6,}|\d(\.\d+)?e\+\d+)$/i.test(cell.trim());
+const looksLikePhone = (cell = "") => /^(['‘’(\s]*[+\d][\d\s().-]{6,}|\d(\.\d+)?e\+\d+)$/i.test(plain(cell));
+// A serial number, an amount or a phone number is never someone's name.
+const looksLikeName = (cell = "") => /\p{L}|\p{Extended_Pictographic}/u.test(cell) && !looksLikePhone(cell);
 
 /**
  * Contacts from a CSV file or typed lines. With a header row the name and phone
  * columns are used; without one, each line is "name, number" in either order.
+ * Where the file doesn't say which column holds the names, its rows are left out
+ * (`NO_NAME_COLUMN`): a wrong guess would greet someone by their city.
  * A number listed twice is used once.
  */
 export function parseContacts(text: string, cc = "91"): Contact[] {
-  const { rows } = parseCsv(text);
+  const { rows, at: rowNumbers } = parseCsv(text);
   if (!rows.length) return [];
-  const header = rows[0]!.map((h) => h.trim().toLowerCase());
-  const hasHeader = !rows[0]!.some(looksLikePhone) && header.some((h) => PHONE_HEADERS.includes(h));
-  const nameAt = header.findIndex((h) => NAME_HEADERS.includes(h));
-  const phoneAt = header.findIndex((h) => PHONE_HEADERS.includes(h));
+  const usable = (cell = "") => looksLikePhone(cell) && !normalizePhone(cell, cc).problem;
+  // The number in a line without a heading to go by: a date can look like one too.
+  const phoneIn = (cells: string[]) => {
+    const good = cells.findIndex((c) => usable(c));
+    return good >= 0 ? good : cells.findIndex((c) => looksLikePhone(c));
+  };
+
+  const heading = rows[0]!;
+  const hasHeader = !heading.some((c) => looksLikePhone(c)) && heading.some((h) => phoneHeading(h) || [1, 2].includes(nameHeading(h)));
+  const body = rows.slice(hasHeader ? 1 : 0);
+  const columns = Array.from({ length: Math.max(...rows.map((r) => r.length)) }, (_, i) => i);
+
+  let phoneAt = -1;
+  let nameAt = -1;
+  let unclear = false;
+  if (hasHeader) {
+    // "Contact" may hold names, so a column with numbers in it comes first.
+    const phones = columns.filter((i) => phoneHeading(heading[i]));
+    phoneAt = phones.find((i) => body.some((r) => looksLikePhone(r[i]))) ?? phones.find((i) => !nameHeading(heading[i])) ?? -1;
+    if (!phones.length) {
+      // Only when there is one it can be: an order number must never be taken for a phone.
+      const likely = columns.filter((i) => body.some((r) => usable(r[i])));
+      if (likely.length === 1) phoneAt = likely[0]!;
+    }
+    const names = columns.filter((i) => i !== phoneAt && nameHeading(heading[i])).sort((a, b) => nameHeading(heading[a]) - nameHeading(heading[b]) || a - b);
+    nameAt = names.find((i) => body.some((r) => looksLikeName(r[i]))) ?? names[0] ?? -1;
+    unclear = nameAt < 0;
+  } else {
+    // When every line has its number in the same place, the names are in one place too, so a line
+    // without one is left out instead of taking the next words along.
+    const places = new Set(body.map(phoneIn).filter((i) => i >= 0));
+    if (places.size === 1) {
+      phoneAt = [...places][0]!;
+      const lines = body.filter((r) => looksLikePhone(r[phoneAt]));
+      const named = (i: number) => lines.filter((r) => looksLikeName(r[i])).length;
+      const written = columns.filter((i) => i !== phoneAt && named(i));
+      // A note beside one or two of them is not a second column of words.
+      const mostly = written.filter((i) => named(i) > lines.length / 2);
+      const names = mostly.length ? mostly : written;
+      nameAt = names[0] ?? -1;
+      unclear = names.length > 1;
+    }
+  }
+  const eitherOrder = !hasHeader && phoneAt < 0;
+
   const seen = new Set<string>();
-  return rows.slice(hasHeader ? 1 : 0).map((cells) => {
-    const at = hasHeader ? phoneAt : cells.findIndex(looksLikePhone);
-    const rawPhone = at >= 0 ? (cells[at] ?? "") : "";
-    const rawName = hasHeader && nameAt >= 0 ? (cells[nameAt] ?? "") : (cells.find((c, i) => i !== at && c.trim() && !looksLikePhone(c)) ?? "");
-    const name = cleanText(rawName, LIMITS.nameMax);
-    let { phone, problem } = normalizePhone(rawPhone, cc);
+  return body.map((cells, i) => {
+    const at = eitherOrder ? phoneIn(cells) : phoneAt;
+    const written = (cells[at] ?? "").trim();
+    const rawName = eitherOrder ? cells.find((c, j) => j !== at && looksLikeName(c)) : cells[nameAt];
+    const name = !unclear && looksLikeName(rawName) ? cleanText(rawName, LIMITS.nameMax) : "";
+    let { phone, problem } = normalizePhone(written, cc);
+    if (!problem && unclear) problem = NO_NAME_COLUMN;
     if (!problem && !name) problem = "no name";
     if (!problem && seen.has(phone)) problem = "listed twice";
     if (!problem) seen.add(phone);
-    return { name, phone: problem ? "" : phone, problem };
+    return { name, phone: problem ? "" : phone, problem, row: rowNumbers[i + (hasHeader ? 1 : 0)]!, written };
   });
+}
+
+/**
+ * The same people as a CSV file that parseContacts reads back, for sending to them another day.
+ * The space in each number makes a spreadsheet keep it as text, not turn it into 9.19E+11.
+ */
+export function contactsCsv(list: Pick<Contact, "name" | "phone">[]): string {
+  const cell = (s: string) => (/[",;\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
+  const number = (digits: string) => {
+    const at = digits.length > 10 ? -10 : -5;
+    return `+${digits.slice(0, at)} ${digits.slice(at)}`;
+  };
+  return `\uFEFF${["name,phone", ...list.map((p) => `${cell(p.name)},${number(p.phone)}`)].join("\r\n")}\r\n`;
 }

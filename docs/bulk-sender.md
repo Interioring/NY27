@@ -46,7 +46,7 @@ Check the guessed names. Initials-only, place-only and business contacts are bes
 |---|---|---|
 | internal name | you | Your own label. Never sent. |
 | name | you | How the video greets them ("Hari annaya"), 40 characters at most. |
-| phone | you | 10-digit Indian numbers get +91; include the country code for others. |
+| phone | you | 10-digit Indian numbers get +91. For others, write the country code with its + (`+65 9123 4567`): without it, a foreign number of ten digits is read as an Indian one. |
 | wish | you | Shown in the film, 180 characters at most. Empty uses the default wish. |
 | from | you / desk | "With love, …". Empty uses the sender name. |
 | caption | desk | The exact WhatsApp message for this person. |
