@@ -18,7 +18,7 @@ function enterDiwali(): () => void {
   const root = document.documentElement;
   const meta = document.querySelector('meta[name="theme-color"]');
   const before = meta?.getAttribute("content") ?? null;
-  // An old Diwali link keeps its diya in the tab; the site's own icon is the New Year burst.
+  // An old Diwali link keeps its diya in the tab; the site's own icon is Interioring's house mark.
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   const iconBefore = icon?.getAttribute("href") ?? null;
   root.classList.add("diwali");
