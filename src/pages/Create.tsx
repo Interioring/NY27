@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Briefcase, ChevronRight, ImagePlus, RefreshCw, PencilLine } from "lucide-react";
-import { LIMITS, WISH_STYLES, cleanText } from "../../shared/greeting.ts";
+import { LIMITS, WISH_STYLES, cleanText, type WishStyle } from "../../shared/greeting.ts";
 import { FILMS, PERSONAL_STYLE, filmEntry, filmStyleLook, offeredFilm, type FilmStyleId } from "../../shared/filmStyles.ts";
-import { CURATED_WISHES, MAKER_WISHES } from "../../shared/wishes.ts";
+import { CURATED_WISHES } from "../../shared/wishes.ts";
 import { FilmStage } from "../components/FilmPicker.tsx";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
 import { mayWarm } from "../midnight/roomLoader.ts";
@@ -46,10 +46,17 @@ function loadDraft(): Draft {
   return fallback;
 }
 
+const SHORT_STYLE: Record<WishStyle, string> = {
+  warm: "Warm",
+  cheerful: "Joyful",
+  family: "Family",
+  playful: "Hopeful",
+};
+
 /** The maker: a name, a wish and a signature become a New Year 2027 film. */
 export function Create() {
   const [draft, setDraft] = useState<Draft>(loadDraft);
-  const [wishIndex, setWishIndex] = useState(() => MAKER_WISHES.findIndex((w) => w.message === draft.message));
+  const [wishIndex, setWishIndex] = useState(() => Math.max(0, CURATED_WISHES[draft.style].indexOf(draft.message)));
   const [nameError, setNameError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -143,16 +150,33 @@ export function Create() {
     if (id !== film.id) update({ film: id });
   };
 
-  // A typed wish set aside by "Another wish", so it can come back.
+  // A typed wish set aside by "Another wish" or a style change, so it can come back.
   const [setAside, setSetAside] = useState<string | null>(null);
   const keepTyped = () => {
     if (draft.edited && draft.message.trim()) setSetAside(draft.message);
+  };
+
+  const chooseStyle = (style: WishStyle) => {
+    keepTyped();
+    setWishIndex(0);
+    update({ style, message: CURATED_WISHES[style][0], edited: false });
   };
 
   const restoreWish = () => {
     if (setAside === null) return;
     update({ message: setAside, edited: true });
     setSetAside(null);
+  };
+
+  // Arrow keys move through the styles, as in any radio group.
+  const onStyleKey = (e: React.KeyboardEvent, style: WishStyle) => {
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = WISH_STYLES.indexOf(style);
+    const next = WISH_STYLES[(i + step + WISH_STYLES.length) % WISH_STYLES.length];
+    chooseStyle(next);
+    requestAnimationFrame(() => document.getElementById(`style-${next}`)?.focus());
   };
 
   // The step being worked on carries the lit numeral; before anything is
@@ -168,9 +192,10 @@ export function Create() {
 
   const anotherWish = () => {
     keepTyped();
-    const next = (wishIndex + 1) % MAKER_WISHES.length;
+    const wishes = CURATED_WISHES[draft.style];
+    const next = (wishIndex + 1) % wishes.length;
     setWishIndex(next);
-    update({ ...MAKER_WISHES[next], edited: false });
+    update({ message: wishes[next], edited: false });
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -303,7 +328,32 @@ export function Create() {
               </label>
             </div>
 
-            <div className={`spark-edge mt-2 ${draft.message ? "is-written" : ""}`}>
+            <div role="radiogroup" aria-label="Wish style" className="-mx-6 mt-1.5 flex gap-2 overflow-x-auto px-6 py-2 [scrollbar-width:none]">
+              {WISH_STYLES.map((style) => {
+                const on = draft.style === style;
+                return (
+                  <button
+                    key={style}
+                    id={`style-${style}`}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    tabIndex={on ? 0 : -1}
+                    onClick={() => chooseStyle(style)}
+                    onKeyDown={(e) => onStyleKey(e, style)}
+                    className={`min-h-11 shrink-0 rounded-full px-4 text-[0.95rem] font-medium transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] active:scale-95 active:duration-100 ${
+                      on
+                        ? "bg-starlight text-night-950 shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--color-gold)_70%,transparent)]"
+                        : "star-ring text-ink-dim hover:scale-[1.05] hover:text-starlight hover:shadow-[0_8px_20px_-12px_color-mix(in_srgb,var(--color-gold)_60%,transparent)]"
+                    }`}
+                  >
+                    {SHORT_STYLE[style]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={`spark-edge mt-4 ${draft.message ? "is-written" : ""}`}>
               <textarea
                 id="wish"
                 ref={wishRef}
@@ -321,7 +371,7 @@ export function Create() {
                   Bring back the wish you wrote
                 </button>
               ) : (
-                <span>{draft.message.trim() ? "Edit the wish to make it your own." : "Or tap “Another wish” for one of ours."}</span>
+                <span>{draft.message.trim() ? "Edit the wish to make it your own." : "Or pick a style above for one of ours."}</span>
               )}
               <span className="shrink-0 tabular-nums">{msgLeft <= 40 ? `${msgLeft} left` : ""}</span>
             </div>
