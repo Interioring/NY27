@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ImagePlus, Eraser, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import { LIMITS, WISH_STYLES, cleanText, greetingPath, type Greeting } from "../../shared/greeting.ts";
 import { AUDIENCES, AUDIENCE_WISHES, BUSINESS_LIMITS, validateLeadInput, type LeadField } from "../../shared/business.ts";
-import { WISH_GROUPS, groupOfWish, wishGroup, type WishGroupId } from "../../shared/businessWishes.ts";
+import { groupOfWish, isReadyWish, wishGroup } from "../../shared/businessWishes.ts";
 import { DEFAULT_FILM_STYLE, FILMS, FILM_GROUP_NAMES, NUMBERS_STYLE, filmEntry, filmStyleLine, filmStyleLook, studioFilm, type FilmStyleId } from "../../shared/filmStyles.ts";
 import { MILESTONE_LIMITS, SAMPLE_MILESTONES, validateMilestones } from "../../shared/milestones.ts";
 import { FilmPreview } from "../components/FilmPreview.tsx";
@@ -174,7 +174,7 @@ export default function Business() {
   const [saveError, setSaveError] = useState("");
   const [numbersError, setNumbersError] = useState<NumbersError | null>(null);
   const group = wishGroup(draft.wishGroup);
-  const [wishIndex, setWishIndex] = useState(() => Math.max(0, group.wishes.indexOf(draft.message)));
+  const [wishIndex, setWishIndex] = useState(() => group.wishes.indexOf(draft.message));
 
   const stageRef = useRef<HTMLDivElement>(null);
   // The film step's words, beside the picker on a computer: the night's scene keeps out of them.
@@ -565,36 +565,21 @@ export default function Business() {
 
   // ——— Who it's for, and the wish ———
 
-  const wishesFor = (id: WishGroupId): Partial<BusinessDraft> => {
-    const g = wishGroup(id);
-    return { wishGroup: g.id, style: g.style, message: g.wishes[0], edited: false };
-  };
-  const chooseGroup = (id: WishGroupId) => {
-    setWishIndex(0);
-    update(wishesFor(id));
-  };
-  const onGroupKey = (e: React.KeyboardEvent, id: WishGroupId) => {
-    const by = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!by) return;
-    e.preventDefault();
-    const at = WISH_GROUPS.findIndex((g) => g.id === id);
-    const next = WISH_GROUPS[(at + by + WISH_GROUPS.length) % WISH_GROUPS.length].id;
-    chooseGroup(next);
-    requestAnimationFrame(() => document.getElementById(`wgroup-${next}`)?.focus());
-  };
   const anotherWish = () => {
     const next = (wishIndex + 1) % group.wishes.length;
     setWishIndex(next);
-    update({ message: group.wishes[next], edited: false });
+    update({ message: group.wishes[next], style: group.style, edited: false });
   };
-  /** A ready-made audience; its own wishes come with it, unless the wish has been written by hand. */
+  /**
+   * A ready-made audience brings its own wish into "Your wish" (the only way in to a group's wishes since
+   * 28 Dec 2026). A wish written by hand stays as it is, and "Another wish" then starts on the audience's.
+   */
   const pickAudience = (a: (typeof AUDIENCES)[number]) => {
     setNameError("");
-    if (draft.edited) update({ name: a });
-    else {
-      setWishIndex(0);
-      update({ name: a, ...wishesFor(AUDIENCE_WISHES[a]) });
-    }
+    const g = wishGroup(AUDIENCE_WISHES[a]);
+    const own = draft.edited && draft.message.trim() !== "" && !isReadyWish(draft.message);
+    setWishIndex(own ? -1 : 0);
+    update({ name: a, wishGroup: g.id, style: g.style, ...(own ? {} : { message: g.wishes[0], edited: false }) });
   };
 
   // ——— Step 2 → 3: save the details, upload the logo, make the greeting ———
@@ -1045,32 +1030,9 @@ export default function Business() {
                       </div>
 
                       <div className="mt-3">
-                        <p id="wish-groups" className="text-[0.88rem] text-ink-dim">
-                          Ready-made wishes for
-                        </p>
-                        <div role="radiogroup" aria-labelledby="wish-groups" className="mt-1.5 flex flex-wrap gap-2">
-                          {WISH_GROUPS.map((g) => {
-                            const on = group.id === g.id;
-                            return (
-                              <Chip
-                                key={g.id}
-                                id={`wgroup-${g.id}`}
-                                role="radio"
-                                aria-checked={on}
-                                tabIndex={on ? 0 : -1}
-                                on={on}
-                                onClick={() => chooseGroup(g.id)}
-                                onKeyDown={(e) => onGroupKey(e, g.id)}
-                              >
-                                {g.label}
-                              </Chip>
-                            );
-                          })}
-                        </div>
                         <DraftField
                           id="wish"
                           label="Your wish"
-                          className="mt-4"
                           aside={
                             <span className="tabular-nums" aria-live="polite">
                               {draft.message.length}/{LIMITS.messageMax}
@@ -1347,7 +1309,7 @@ function Chip({ on, className = "", children, ...rest }: React.ButtonHTMLAttribu
   return (
     <button
       type="button"
-      aria-pressed={rest.role ? undefined : on}
+      aria-pressed={on}
       className={`min-h-10 shrink-0 rounded-full px-3.5 text-[0.92rem] font-medium transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] active:scale-95 ${
         on ? "bg-starlight text-night-950 shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--color-gold)_70%,transparent)]" : "star-ring text-ink-dim hover:scale-[1.04] hover:text-starlight"
       } ${className}`}

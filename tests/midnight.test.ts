@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CURATED_WISHES } from "../shared/wishes.ts";
+import { CURATED_WISHES, MAKER_WISHES } from "../shared/wishes.ts";
 import { POST_MESSAGE, postMessage, recipientPostMessage, shareMessage } from "../shared/messages.ts";
 import { LIMITS, MIDNIGHT_LOOK, isMidnightLook, validateGreetingInput, videoFilename } from "../shared/greeting.ts";
 import {
@@ -27,6 +27,16 @@ describe("New Year wishes", () => {
     for (const list of Object.values(CURATED_WISHES)) expect(list).toHaveLength(10);
     for (const w of all) expect(w.length).toBeLessThanOrEqual(LIMITS.messageMax);
     expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("go round the maker's one list, every wish once and never the same mood twice running", () => {
+    expect(MAKER_WISHES.map((w) => w.message).sort()).toEqual(Object.values(CURATED_WISHES).flat().sort());
+    MAKER_WISHES.forEach((w, i) => {
+      expect(CURATED_WISHES[w.style]).toContain(w.message);
+      expect(w.style).not.toBe(MAKER_WISHES[(i + 1) % MAKER_WISHES.length].style);
+    });
+    // the maker opens on the first
+    expect(MAKER_WISHES[0]).toEqual({ style: "warm", message: CURATED_WISHES.warm[0] });
   });
 
   it("are New Year wishes, soothing and heartfelt, never techy", () => {

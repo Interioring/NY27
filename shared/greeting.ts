@@ -4,14 +4,6 @@ import { slug, type BrandingInput, type GreetingBranding } from "./business.ts";
 export const WISH_STYLES = ["warm", "cheerful", "family", "playful"] as const;
 export type WishStyle = (typeof WISH_STYLES)[number];
 
-export const STYLE_LABELS: Record<WishStyle, string> = {
-  warm: "Warm and soothing",
-  cheerful: "Short and joyful",
-  family: "Family and togetherness",
-  // the id stays "playful" because saved greetings store it; the words are hopeful now
-  playful: "Hope and new beginnings",
-};
-
 /** Which film a greeting plays. Diwali is the default, so greetings made before New Year existed still open. */
 export const OCCASIONS = ["diwali", "newyear"] as const;
 export type Occasion = (typeof OCCASIONS)[number];

@@ -1,4 +1,4 @@
-import type { WishStyle } from "./greeting.ts";
+import { WISH_STYLES, type WishStyle } from "./greeting.ts";
 
 // Curated New Year 2027 wishes, cycled by "Another wish" on the maker page and used
 // by the bulk sender. Faith-neutral on purpose, so a greeting suits a colleague or a
@@ -58,6 +58,17 @@ export const CURATED_WISHES: Record<WishStyle, string[]> = {
     "Wishing you new paths, kind beginnings and a horizon that keeps getting brighter.",
   ],
 };
+
+/**
+ * The same wishes as one list, for the maker's "Another wish": a different mood each time, so there
+ * is no mood to choose first (the user's request, 28 Dec 2026).
+ */
+export const MAKER_WISHES: readonly { style: WishStyle; message: string }[] = CURATED_WISHES.warm.flatMap((_, i) =>
+  WISH_STYLES.flatMap((style) => {
+    const message = CURATED_WISHES[style][i];
+    return message ? [{ style, message }] : [];
+  }),
+);
 
 export function pickCurated(style: WishStyle, index: number): string {
   const list = CURATED_WISHES[style];

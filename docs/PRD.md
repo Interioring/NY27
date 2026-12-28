@@ -71,7 +71,7 @@ Provide a simple form with:
 
 - Recipient name — required.
 - Personal message — optional.
-- Wish style — optional, with a sensible default.
+- Wish style — optional, with a sensible default. (Since 28 Dec 2026 no page shows a choice of styles, at the user's request: a wish is already filled in, and "Another wish" goes through them all.)
 
 Suggested wish styles:
 

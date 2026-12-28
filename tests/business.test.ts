@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AUDIENCES, AUDIENCE_WISHES, BROADCAST_NAMES, BUSINESS_LIMITS, cleanPhone, isEmail, logoMime, slug, validateBrandingInput, validateLeadInput } from "../shared/business.ts";
-import { BUSINESS_WISHES, WISH_GROUPS, groupOfWish, wishGroup } from "../shared/businessWishes.ts";
+import { BUSINESS_WISHES, WISH_GROUPS, groupOfWish, isReadyWish, wishGroup } from "../shared/businessWishes.ts";
 import { LIMITS, WISH_STYLES, greetingPath, videoFilename } from "../shared/greeting.ts";
 import { businessPostMessage, businessShareMessage } from "../shared/messages.ts";
 
@@ -124,6 +124,8 @@ describe("words and files", () => {
       expect(a.length).toBeLessThanOrEqual(LIMITS.nameMax);
       expect(ids.has(AUDIENCE_WISHES[a])).toBe(true);
     }
+    // no row of wish groups is shown (28 Dec 2026): every group is reached through who it's for
+    expect(new Set(AUDIENCES.map((a) => AUDIENCE_WISHES[a]))).toEqual(ids);
     // the earlier chips' names still count as groups on the greeting page
     expect(BROADCAST_NAMES).toContain("Our Studio Team");
   });
@@ -133,6 +135,12 @@ describe("words and files", () => {
     expect(groupOfWish(partners.wishes[2], "family").id).toBe("partners");
     expect(groupOfWish("Written by hand", "playful").id).toBe("team");
     expect(wishGroup("nonsense").id).toBe(WISH_GROUPS[0].id);
+  });
+
+  it("tells one of our wishes from one written by hand, which a new audience must not replace", () => {
+    for (const g of WISH_GROUPS) for (const w of g.wishes) expect(isReadyWish(w)).toBe(true);
+    expect(isReadyWish(`${WISH_GROUPS[0].wishes[0]} See you soon!`)).toBe(false);
+    expect(isReadyWish("")).toBe(false);
   });
 
   it("speaks as the business", () => {

@@ -4,7 +4,8 @@ import type { WishStyle } from "./greeting.ts";
  * The studio's wishes, in groups named for who they are for (the user's request, 21 Dec 2026:
  * more choices, and words more people like: plain, warm and short, not poetic). Each group
  * saves as one of the four wish styles a greeting stores (`style`), so nothing on the server
- * changed; the group itself is only the studio's way in.
+ * changed. The groups are not shown: picking who a greeting is for brings that group's wish
+ * (`AUDIENCE_WISHES` in business.ts; the user's request, 28 Dec 2026).
  *
  * Rules every wish keeps (tested in tests/business.test.ts):
  * - The film's closing already says "Happy New Year 2027" and signs off "Warm New Year
@@ -17,8 +18,6 @@ export type WishGroupId = "clients" | "homeowners" | "architects" | "partners" |
 
 export interface WishGroup {
   id: WishGroupId;
-  /** The chip's words. */
-  label: string;
   /** What the greeting stores. */
   style: WishStyle;
   wishes: readonly string[];
@@ -27,7 +26,6 @@ export interface WishGroup {
 export const WISH_GROUPS: readonly WishGroup[] = [
   {
     id: "clients",
-    label: "Clients",
     style: "warm",
     wishes: [
       "Thank you for trusting us this year. Wishing you good health, steady growth and plenty of reasons to smile in 2027.",
@@ -39,7 +37,6 @@ export const WISH_GROUPS: readonly WishGroup[] = [
   },
   {
     id: "homeowners",
-    label: "Homeowners",
     style: "warm",
     wishes: [
       "Thank you for letting us be part of your home. May it be full of warmth, laughter and good company all year.",
@@ -51,7 +48,6 @@ export const WISH_GROUPS: readonly WishGroup[] = [
   },
   {
     id: "architects",
-    label: "Architects & designers",
     style: "family",
     wishes: [
       "Thank you for the ideas, the patience and the teamwork. Here’s to more beautiful projects together in 2027.",
@@ -62,7 +58,6 @@ export const WISH_GROUPS: readonly WishGroup[] = [
   },
   {
     id: "partners",
-    label: "Partners & vendors",
     style: "family",
     wishes: [
       "Thank you for being a partner we can count on. Wishing you steady growth and good health in 2027.",
@@ -73,7 +68,6 @@ export const WISH_GROUPS: readonly WishGroup[] = [
   },
   {
     id: "site",
-    label: "Site & craft",
     style: "cheerful",
     wishes: [
       "Your skill turns plans into real homes. Thank you, and may 2027 bring you and your family good health and good fortune.",
@@ -84,7 +78,6 @@ export const WISH_GROUPS: readonly WishGroup[] = [
   },
   {
     id: "team",
-    label: "Our team",
     style: "playful",
     wishes: [
       "Thank you for everything you gave this year. Rest well, celebrate well, and let’s make 2027 our best yet.",
@@ -95,7 +88,6 @@ export const WISH_GROUPS: readonly WishGroup[] = [
   },
   {
     id: "simple",
-    label: "Short & simple",
     style: "warm",
     wishes: [
       "Wishing you health, happiness and success in 2027.",
@@ -111,6 +103,11 @@ export const DEFAULT_WISH_GROUP: WishGroupId = "clients";
 
 export function wishGroup(id: string | undefined): WishGroup {
   return WISH_GROUPS.find((g) => g.id === id) ?? WISH_GROUPS[0];
+}
+
+/** Is this one of ours, word for word, and not a wish written by hand? */
+export function isReadyWish(message: string): boolean {
+  return WISH_GROUPS.some((g) => g.wishes.includes(message));
 }
 
 /** The group a saved wish came from, or the first group that stores its style (a wish written by hand). */
