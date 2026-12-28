@@ -4,7 +4,7 @@
  * draws the same way.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { FILMS, FILM_STYLES, PERSONAL_LOOK, filmStyleLook } from "../shared/filmStyles.ts";
+import { FILMS, FILM_STYLES, PERSONAL_LOOK, RETIRED_FILMS, filmStyleLook } from "../shared/filmStyles.ts";
 import { MIDNIGHT_LOOK } from "../shared/greeting.ts";
 import type { Milestones } from "../shared/milestones.ts";
 import type { LogoArt } from "../src/greeting/logo.ts";
@@ -277,5 +277,24 @@ describe("the maker's Drawing Set (the user's request, 15 Dec 2026)", () => {
     const calls = stage(MIDNIGHT_LOOK, "Meera", STAGE_SETTLE);
     expect(wrote(calls, "ELEVATION A  ·  LIVING")).toBe(false);
     expect(wrote(calls, "Meera")).toBe(true);
+  });
+
+  it("gives the site's address in the video of every film, at the foot and in the closing", () => {
+    const video = (look: string, t: number) => {
+      const r = recorder(1080, 1920);
+      const renderer = new MidnightRenderer(r.canvas as unknown as HTMLCanvasElement, "play");
+      renderer.showInvite = true; // as the exporter sets it
+      renderer.resize(1080, 1920);
+      renderer.setData({ recipientName: "Meera", message: "Joy in every room.", seed: 3, look });
+      renderer.draw(t);
+      return r.calls;
+    };
+    const retired = Object.keys(RETIRED_FILMS) as Array<keyof typeof RETIRED_FILMS>;
+    for (const look of new Set([...FILMS.map((f) => filmStyleLook(f.id)), ...retired.map((id) => filmStyleLook(id)), MIDNIGHT_LOOK])) {
+      expect(wrote(video(look, 5), "Made with love by Interioring · ny27.interioring.com"), look).toBe(true);
+      const closing = video(look, DURATION);
+      expect(wrote(closing, "Free at ny27.interioring.com"), look).toBe(true);
+      expect(JSON.stringify(closing), look).not.toContain("diwali2026");
+    }
   });
 });

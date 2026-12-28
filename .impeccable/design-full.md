@@ -323,7 +323,7 @@ Every Copy says so where it was tapped: the clipboard icon pops into a tick (`.c
 A starlight dot line (1.4px on a 10px pitch at 28%) overdrawn by gold dots with a soft gold drop-shadow, a gold tabular percentage, "Drawing your video", and a quiet Cancel. Never a spinner.
 
 ### Maker's Mark
-The official Interioring mark (the unaltered `MARK_PATH` from `src/greeting/brand.ts`, one `currentColor` fill) and "Made with love by **Interioring**", faint ink at 0.82rem. In the film it sits at the foot at 62% opacity, 27px (with "· diwali2026.interioring.com" in the video) until the closing lockup takes over.
+The official Interioring mark (the unaltered `MARK_PATH` from `src/greeting/brand.ts`, one `currentColor` fill) and "Made with love by **Interioring**", faint ink at 0.82rem. In the film it sits at the foot at 62% opacity, 27px (with "· ny27.interioring.com" in the video) until the closing lockup takes over.
 
 ### Midnight Film (signature)
 Seconds: sky 0–1.8; opening title out 0.7–1.4; dial 0.45–2.3, ticks 0.7–2.6, rosette 1.1–3.5, "2026" 2.4–3.3; the hour bead runs the dial 3.6–5.6, quickening; the 6 rolls to 7 at 5.3–5.72; midnight at 5.6 with a chime ring to 7.1; eleven seeded bursts 5.85–12.45 (peony, ring, willow, crackle), all out before 14s; name blooms 8.0–9.2 with a shimmer 8.45–9.75; wish 9.1–10.2; sender 10.1–10.8; gift-first closing 11.7–12.8, then "Happy New Year 2027 / May your lives and homes shine brighter.", the lockup, and in the video only the invitation. The maker preview runs a quicker stage timeline already in 2027, settling at 3.3s, with a quiet idle burst beside the dial every 3.2s. Reduced motion shows the still at 10.9s.

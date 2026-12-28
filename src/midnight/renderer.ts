@@ -57,7 +57,7 @@ export const FADED_LOOK = "sky:faded";
 
 
 /** The closing invitation. A video on someone's Status carries no link, so the address is spelled out. */
-export const SITE_HOST = "diwali2026.interioring.com";
+export const SITE_HOST = "ny27.interioring.com";
 const INVITE_LINE = "Make a video like this for your family, friends or customers";
 const INVITE_SITE = `Free at ${SITE_HOST}`;
 export const CLOSING_TITLE = "Happy New Year 2027";
