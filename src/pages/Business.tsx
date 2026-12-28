@@ -1173,7 +1173,8 @@ export default function Business() {
 /**
  * The two kinds of film (the user's request, 22 Dec 2026: "a separate film with their details on
  * that film"): a New Year film in one of the twenty-three styles, or the film made of the studio's own
- * numbers. Two halves of one floor, the chosen one lit.
+ * numbers. Each stands on its own stretch of the floor, as a field does; the chosen one's lamp and
+ * line are lit.
  */
 function FilmKinds({ numbers, onChoose }: { numbers: boolean; onChoose: (numbers: boolean) => void }) {
   const onKey = (e: React.KeyboardEvent) => {
@@ -1195,7 +1196,7 @@ function FilmKinds({ numbers, onChoose }: { numbers: boolean; onChoose: (numbers
           onClick={() => onChoose(n)}
           className="film-kind"
         >
-          {n ? "Your work in numbers" : "New Year films"}
+          <span>{n ? "Your work in numbers" : "New Year films"}</span>
         </button>
       ))}
     </div>
@@ -1231,7 +1232,7 @@ function StepRail({ step, onGo }: { step: 1 | 2 | 3; onGo: (screen: Screen) => v
                   </span>
                 </span>
               )}
-              {i < STEPS.length - 1 && <span aria-hidden="true" className={`h-px min-w-3 flex-1 ${done ? "bg-starlight/35" : "bg-starlight/15"}`} />}
+              {i < STEPS.length - 1 && <span aria-hidden="true" className={`floor-line min-w-3 flex-1 ${done ? "is-done" : ""}`} />}
             </li>
           );
         })}
@@ -1265,7 +1266,7 @@ function SectionHead({ id, children }: { id: string; children: React.ReactNode }
       <h2 id={id} className="shrink-0 font-display text-[1.45rem] font-semibold leading-none text-starlight">
         {children}
       </h2>
-      <span aria-hidden="true" className="h-px flex-1 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--color-starlight)_28%,transparent),transparent)]" />
+      <span aria-hidden="true" className="floor-line flex-1" />
     </div>
   );
 }

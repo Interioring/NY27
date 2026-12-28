@@ -100,12 +100,12 @@
       "css": ".ds-btn-quiet { font-family: 'Anek Latin', system-ui, sans-serif; min-height:44px; padding:0 12px; font-size:0.95rem; font-weight:600; border:none; background:none; border-radius:9999px; color:var(--color-ink-dim,#cfc8da); text-underline-offset:4px; cursor:pointer; transition:color .3s; } .ds-btn-quiet:hover { color:var(--color-starlight,#fbf8f1); text-decoration:underline; } .ds-btn-quiet:focus-visible { outline:2px solid var(--color-gold,#ffd86b); outline-offset:3px; }"
     },
     {
-      "name": "Star-edge Field",
+      "name": "Floor-line Field",
       "kind": "input",
-      "refersTo": "field-star-edge",
-      "description": "Boxless field edged by starlight dots; gold dots sweep in on focus, coral when invalid.",
-      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Their name</span><span class=\"ds-field-edge\"><input placeholder=\"Amma, Rohan, the Sharma family…\"></span></label>",
-      "css": ".ds-field { font-family: 'Anek Latin', system-ui, sans-serif; display:block; color:var(--color-ink,#f6f1e7); } .ds-field-label { display:block; font-size:1.08rem; font-weight:600; margin-bottom:8px; } .ds-field-edge { position:relative; display:block; padding-bottom:8px; background-image:radial-gradient(circle, rgba(251,248,241,0.62) 1.3px, transparent 1.8px); background-size:10px 4px; background-repeat:repeat-x; background-position:0 100%; } .ds-field-edge::after { content:''; position:absolute; inset:auto 0 0 0; height:4px; background-image:radial-gradient(circle, var(--color-gold,#ffd86b) 1.6px, transparent 2.1px); background-size:10px 4px; background-repeat:repeat-x; clip-path:inset(0 100% 0 0); filter:drop-shadow(0 0 3px rgba(255,216,107,0.7)); transition:clip-path .7s cubic-bezier(0.16,1,0.3,1); pointer-events:none; } .ds-field-edge:focus-within::after { clip-path:inset(0 0 0 0); } .ds-field input { font-family: 'Anek Latin', system-ui, sans-serif; width:100%; border:none; background:transparent; font-size:1.35rem; font-weight:500; color:var(--color-starlight,#fbf8f1); caret-color:var(--color-gold,#ffd86b); outline:none; } .ds-field input::placeholder { color:var(--color-ink-faint,#9d95b0); }"
+      "refersTo": "field-draft",
+      "description": "Boxless field standing on the site's one line: a starlight hairline fading out to the right, lit from the left on focus with the label's lamp, coral when invalid.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Business name</span><input placeholder=\"e.g. Aarna Design Studio\"></label>",
+      "css": ".ds-field { font-family: 'Anek Latin', system-ui, sans-serif; position:relative; display:block; padding-bottom:9px; color:var(--color-ink,#f6f1e7); background:linear-gradient(90deg, rgba(251,248,241,0.26) 65%, transparent) 0 100% / 100% 1px no-repeat; } .ds-field::after { content:''; position:absolute; inset:auto 0 -0.5px; height:1.5px; border-radius:2px; background:linear-gradient(90deg, var(--color-gold,#ffd86b) 70%, transparent); transform:scaleX(0); transform-origin:left center; opacity:0; transition:transform .7s cubic-bezier(0.16,1,0.3,1), opacity .3s; pointer-events:none; } .ds-field:focus-within::after { transform:none; opacity:1; } .ds-field-label { display:inline-flex; align-items:center; gap:9px; margin-bottom:6px; font-size:0.74rem; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:var(--color-ink-dim,#cfc8da); transition:color .3s; } .ds-field-label::before { content:''; width:6px; height:6px; border-radius:9999px; background:rgba(251,248,241,0.32); transition:background-color .3s, box-shadow .4s; } .ds-field:focus-within .ds-field-label { color:var(--color-gold,#ffd86b); } .ds-field:focus-within .ds-field-label::before { background:var(--color-gold,#ffd86b); box-shadow:0 0 0 3px rgba(255,216,107,0.18), 0 0 12px 2px rgba(255,216,107,0.7); } .ds-field input { font-family: 'Anek Latin', system-ui, sans-serif; display:block; width:100%; border:none; background:transparent; font-size:1.12rem; font-weight:500; color:var(--color-starlight,#fbf8f1); caret-color:var(--color-gold,#ffd86b); outline:none; } .ds-field input::placeholder { font-weight:400; color:var(--color-ink-faint,#9d95b0); }"
     },
     {
       "name": "Wish Style Chip",
@@ -134,9 +134,9 @@
     {
       "name": "Export Progress",
       "kind": "custom",
-      "description": "A starlight dot line lighting champagne as the video renders.",
+      "description": "The site's one line, lit from the left as far as the video has got.",
       "html": "<div class=\"ds-progress\"><div class=\"ds-progress-head\"><span>Drawing your video</span><span class=\"ds-progress-pct\">42%</span></div><div class=\"ds-progress-track\"><div class=\"ds-progress-fill\" style=\"width:42%\"></div></div></div>",
-      "css": ".ds-progress { font-family: 'Anek Latin', system-ui, sans-serif; color:var(--color-ink,#f6f1e7); } .ds-progress-head { display:flex; justify-content:space-between; align-items:baseline; font-size:0.95rem; font-weight:600; margin-bottom:8px; } .ds-progress-pct { color:var(--color-gold,#ffd86b); font-variant-numeric:tabular-nums; font-weight:400; } .ds-progress-track { position:relative; height:12px; background-image:radial-gradient(circle, rgba(251,248,241,0.28) 1.4px, transparent 1.9px); background-size:10px 12px; } .ds-progress-fill { position:absolute; inset:0 auto 0 0; background-image:radial-gradient(circle, var(--color-gold,#ffd86b) 2px, transparent 2.6px); background-size:10px 12px; filter:drop-shadow(0 0 3px rgba(255,216,107,0.6)); transition:width .2s; }"
+      "css": ".ds-progress { font-family: 'Anek Latin', system-ui, sans-serif; color:var(--color-ink,#f6f1e7); } .ds-progress-head { display:flex; justify-content:space-between; align-items:baseline; font-size:0.95rem; font-weight:600; margin-bottom:8px; } .ds-progress-pct { color:var(--color-gold,#ffd86b); font-variant-numeric:tabular-nums; font-weight:400; } .ds-progress-track { position:relative; height:1px; margin:6px 0; background:linear-gradient(90deg, rgba(251,248,241,0.26) 65%, transparent); } .ds-progress-fill { position:absolute; inset:auto auto -0.5px 0; height:1.5px; border-radius:2px; background:linear-gradient(90deg, var(--color-gold,#ffd86b) calc(100% - 1.5rem), transparent); transition:width .4s cubic-bezier(0.16,1,0.3,1); }"
     },
     {
       "name": "Maker's Mark",
@@ -155,7 +155,7 @@
       "One clockwork mandala in champagne linework; fireworks after the stroke of midnight.",
       "Champagne gold reserved for lit things.",
       "Bodoni Moda for lettering, Anek Latin (Interioring's face) for UI, Eczar as the Devanagari fallback.",
-      "Fields are starlight-dotted lines; controls are champagne rings, never cards.",
+      "Every line is the floor line, under fields and rows alike; controls are champagne rings, never cards.",
       "Springy controls, ease-out-expo arrivals, one glint."
     ],
     "rules": [
@@ -167,7 +167,7 @@
     "dos": [
       "Do derive every greeting surface from the one Midnight renderer and timeline, so preview, replay and MP4 stay identical.",
       "Do keep gold (#ffd86b) for lit things: the name, jewels, firework cores, focus and the one active control.",
-      "Do draw field edges and progress as starlight dot lines and controls as champagne rings.",
+      "Do draw every line (under a field or a choice, between steps and rows, progress) as the one floor line, a starlight hairline that fades out to the right and lights from the left, and controls as champagne rings.",
       "Do use the spring easing on pills, chips and share actions, and ease-out-expo for arrivals, the drawer and the field sweep.",
       "Do keep the glint to the flame button only, and off under reduced motion.",
       "Do use the official Interioring mark path, filled with one colour, and the copy \"Made with love by Interioring\".",

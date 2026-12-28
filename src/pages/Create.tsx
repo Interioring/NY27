@@ -262,7 +262,7 @@ export function Create() {
       />
 
       <main className="card-studio card-studio--midnight">
-        <nav aria-label="Card studios" className="card-studio-nav rise-in">
+        <nav aria-label="Card studios" className="card-studio-nav floor rise-in">
           <MakerMark />
           <a href={href(BUSINESS_PATH)} onClick={toBusiness} className="business-pill glint">
             <Briefcase className="pill-icon size-4" strokeWidth={1.9} aria-hidden="true" />
@@ -292,7 +292,7 @@ export function Create() {
                 Their name
               </label>
             </div>
-            <div className={`spark-edge mt-2 ${nameError ? "is-invalid" : ""} ${draft.name ? "is-written" : ""}`}>
+            <div className={`draft-field mt-2 ${nameError ? "is-invalid" : ""} ${draft.name ? "is-written" : ""}`}>
               <input
                 id="recipient"
                 aria-required="true"
@@ -353,7 +353,7 @@ export function Create() {
               })}
             </div>
 
-            <div className={`spark-edge mt-4 ${draft.message ? "is-written" : ""}`}>
+            <div className={`draft-field mt-4 ${draft.message ? "is-written" : ""}`}>
               <textarea
                 id="wish"
                 ref={wishRef}
@@ -401,7 +401,7 @@ export function Create() {
                 From <span className="font-normal text-ink-faint">(optional)</span>
               </label>
             </div>
-            <div className={`spark-edge mt-2 ${draft.sender ? "is-written" : ""}`}>
+            <div className={`draft-field mt-2 ${draft.sender ? "is-written" : ""}`}>
               <input
                 id="sender"
                 ref={senderRef}

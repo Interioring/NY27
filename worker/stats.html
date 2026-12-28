@@ -10,13 +10,15 @@
   :root {
     --bg: #1c0a06; --panel: #2a100a; --raise: #36160e; --line: rgba(244, 239, 228, 0.12); --line-strong: rgba(244, 239, 228, 0.26);
     --ink: #f3ece0; --dim: #d9c8b6; --faint: #b9a28e; --gold: #ffc95c; --bar: #c27d3d; --bar-hover: #e0a056; --bad: #ff8f7a;
+    /* the site's one line (`.floor` in src/styles.css), fading away to the right; quieter between rows */
+    --floor: linear-gradient(90deg, var(--line-strong) 65%, transparent); --row: linear-gradient(90deg, var(--line) 65%, transparent);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   button, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 16px 56px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding-bottom: 16px; background: var(--floor) 0 100% / 100% 1px no-repeat; }
   h1 { font: 700 1.5rem/1.1 Georgia, serif; margin: 0 auto 0 0; }
   .range { display: inline-flex; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line-strong); padding: 3px; }
   .range button { border: 0; background: none; border-radius: 999px; padding: 6px 14px; cursor: pointer; color: var(--dim); font-size: 0.92rem; }
@@ -50,14 +52,16 @@
   summary { cursor: pointer; color: var(--dim); font-size: 0.9rem; }
   #day-table { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
-  th, td { text-align: right; padding: 6px 8px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  /* a row's line runs even under every column and fades in the last */
+  th, td { text-align: right; padding: 7px 8px 6px; background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat; font-variant-numeric: tabular-nums; }
+  th:last-child, td:last-child { background-image: linear-gradient(90deg, var(--line), transparent); }
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--faint); font-weight: 500; }
 
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
   ol.rank { list-style: none; margin: 0; padding: 0; }
-  ol.rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.92rem; }
-  ol.rank li:first-child { border-top: 0; }
+  ol.rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 8px 0 7px; background: var(--row) 0 0 / 100% 1px no-repeat; font-size: 0.92rem; }
+  ol.rank li:first-child { background: none; }
   ol.rank.long { max-height: 420px; overflow-y: auto; padding-right: 10px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
   .rk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rk-val { font-variant-numeric: tabular-nums; text-align: right; }
@@ -65,13 +69,20 @@
   .rk-bar { grid-column: 1 / -1; height: 4px; border-radius: 0 2px 2px 0; background: var(--bar); }
   .empty { color: var(--faint); font-size: 0.9rem; }
   ol.feedback { list-style: none; margin: 0; padding: 0; }
-  ol.feedback li { padding: 12px 0; border-top: 1px solid var(--line); }
-  ol.feedback li:first-child { border-top: 0; }
+  ol.feedback li { padding: 13px 0 12px; background: var(--row) 0 0 / 100% 1px no-repeat; }
+  ol.feedback li:first-child { background: none; }
   .fb-msg { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
   .fb-meta { color: var(--faint); font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .fb-meta b { color: var(--gold); font-weight: 650; }
   .gate { max-width: 420px; margin: 12vh auto 0; }
-  .gate input { width: 100%; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 12px; padding: 12px 14px; margin: 14px 0 12px; }
+  /* the key's field, as the site's: the writing stands on the floor, which lights from the left */
+  .field { position: relative; margin: 12px 0 18px; background: var(--floor) 0 100% / 100% 1px no-repeat; }
+  .field::after { content: ""; position: absolute; inset: auto 0 -0.5px; height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, var(--gold) 70%, transparent); transform: scaleX(0); transform-origin: left center; pointer-events: none; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+  .field:focus-within::after { transform: none; }
+  .field input { display: block; width: 100%; min-height: 44px; border: 0; background: none; padding: 8px 0; outline: none; }
+  .field input::placeholder { color: var(--faint); opacity: 1; }
+  .field input:autofill { background-clip: text; -webkit-text-fill-color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { .field::after { transition: none; } }
   .btn { border: 0; border-radius: 999px; min-height: 44px; padding: 0 20px; background: var(--gold); color: var(--bg); font-weight: 650; cursor: pointer; }
   .error { color: var(--bad); font-weight: 600; }
   .foot { color: var(--faint); font-size: 0.82rem; margin-top: 22px; max-width: 80ch; }
@@ -85,7 +96,7 @@
   <form class="gate panel" id="gate" hidden>
     <h1>Usage</h1>
     <p class="label">Enter the stats key to see how New Year 2027 is being used.</p>
-    <input id="key" type="password" autocomplete="current-password" aria-label="Stats key" placeholder="Stats key" required />
+    <div class="field"><input id="key" type="password" autocomplete="current-password" aria-label="Stats key" placeholder="Stats key" required /></div>
     <p class="error" id="gate-error" role="alert"></p>
     <button class="btn" type="submit">Show usage</button>
   </form>

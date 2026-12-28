@@ -3,7 +3,7 @@ import { Check, FileUp, LogOut, QrCode, ShieldCheck, Smartphone, TriangleAlert, 
 import { MAX_CONTACTS, normalizePhone, parseContacts, type Contact } from "../../shared/contacts.ts";
 import { cleanText, greetingPath, LIMITS, type Greeting } from "../../shared/greeting.ts";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
-import { Button, MakerMark, StepNumber } from "../components/ui.tsx";
+import { Button, MakerMark, ProgressLine, StepNumber } from "../components/ui.tsx";
 import { DraftField, fieldInput } from "../components/DraftField.tsx";
 import { BackButton, GoButton } from "../components/StudioButtons.tsx";
 import { filmStyleOf } from "../../shared/filmStyles.ts";
@@ -40,8 +40,8 @@ const EMPTY: Draft = { name: "", number: "" };
 type Progress = Record<string, { outcome: Outcome; note?: string }>;
 
 // Nothing here is a raised card (as in the business studio): panels float on the night, parted by
-// a faint floor line where they need one; fields are the studio's gallery floor (DraftField).
-const card = "border-t border-starlight/15 pt-4";
+// the site's floor line where they need one; fields are the studio's gallery floor (DraftField).
+const card = "floor floor-top pt-4";
 // A ring control, like the site's own (`Button`), for a label that wraps a file input.
 const ringLabel =
   "star-ring inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-night-900/40 px-5 text-[0.98rem] font-semibold text-ink transition-[transform,background-color,color,box-shadow] duration-300 ease-[var(--ease-spring)] hover:scale-[1.03] hover:bg-night-700/70 hover:text-starlight focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-gold)] active:scale-[0.97]";
@@ -106,7 +106,7 @@ function AddPerson({
       </DraftField>
       <div className="flex gap-4">
         <DraftField id={`${uid}-code`} label="Code" className="w-[4.6rem] shrink-0">
-          <span className="mt-1.5 flex items-baseline text-[1.12rem] font-medium text-starlight">
+          <span className="mt-1.5 flex items-baseline text-[1.12rem] font-medium leading-snug text-starlight">
             <span aria-hidden="true">+</span>
             <input id={`${uid}-code`} value={code} onChange={(e) => onCode(e.target.value.replace(/\D/g, "").slice(0, 3))} inputMode="numeric" className={`${fieldInput} !mt-0 pl-0.5`} />
           </span>
@@ -129,7 +129,7 @@ function AddPerson({
 
 function PersonRow({ person, children }: { person: Person; children: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-3 border-b border-starlight/10 py-2.5">
+    <li className="floor flex items-center gap-3 py-2.5">
       <span aria-hidden="true" className="star-ring grid size-10 shrink-0 place-items-center rounded-full font-display text-[1.05rem] font-semibold text-starlight">
         {[...person.name][0]?.toUpperCase()}
       </span>
@@ -484,7 +484,7 @@ export default function Send() {
                       {label}
                     </span>
                   </span>
-                  {i < 2 && <span aria-hidden="true" className={`h-px min-w-3 flex-1 ${i < at ? "bg-starlight/35" : "bg-starlight/15"}`} />}
+                  {i < 2 && <span aria-hidden="true" className={`floor-line min-w-3 flex-1 ${i < at ? "is-done" : ""}`} />}
                 </li>
               ))}
             </ol>
@@ -678,9 +678,7 @@ export default function Send() {
                   <span className="font-display text-[2.6rem] font-semibold leading-none text-gold">{sent}</span>
                   <span className="text-ink-dim">of {list.length} sent</span>
                 </p>
-                <div role="progressbar" aria-label="Sent" aria-valuenow={sent} aria-valuemin={0} aria-valuemax={list.length} className="h-1.5 overflow-hidden rounded-full bg-starlight/15">
-                  <div className="h-full rounded-full bg-gold shadow-[0_0_10px_color-mix(in_srgb,var(--color-gold)_60%,transparent)] transition-[width] duration-700" style={{ width: `${list.length ? ((list.length - toGo) / list.length) * 100 : 0}%` }} />
-                </div>
+                <ProgressLine value={list.length ? ((list.length - toGo) / list.length) * 100 : 0} role="progressbar" aria-label="Sent" aria-valuenow={sent} aria-valuemin={0} aria-valuemax={list.length} />
               </div>
             )}
             {error && (

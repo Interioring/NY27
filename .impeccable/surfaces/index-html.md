@@ -83,3 +83,11 @@ The user asked for three unique, domain-specific films. A first set (a rug on a 
 - The test for any new film: someone who sees one frame, with no caption, knows an interior designer sent it. Ideas are drawn and chosen before a film is built.
 - Changed the same day: Handover Day, redrawn. The user turned its first version down ("handover is not nice"; it opened on a pile of blue-white dust sheets, and its furniture looked like clip art) and chose "keep the idea, make it nicer". It is now a warm, realistic living room, there from the first second: the door opens on it at dusk, one linen comes off the sofa, a light comes on every hour, and at midnight the other linen falls from a brass 2027 lit from behind. It is made of pictures of a rendered room, the only film that is; the words, the clock and the logo's place stay as in the others.
 - Kept: the clock, the twelve hours, the year giving way to the logo, the closing, the words' place, and the page wearing the chosen film's colours.
+
+### Seventh amendment, 28 Dec 2026: one line for the whole site
+
+The user turned down the thick gold-and-grey line under the studio's two kinds of film, called the line under the studio's fields nice, and asked for it to be the "same for everything in the entire website".
+
+- Changed: EVERY LINE. The floor line, a starlight hairline that fades out to the right and lights from the left in the film's lit colour, is now under every field and choice, between steps and rows, after a section's heading and under the nav, and it is progress. It supersedes the contract's "Fields and progress are starlight-dotted lines" and the maker's own line of light.
+- Changed: THE STUDIO'S TWO KINDS OF FILM. Two choices side by side, each with a lamp and its own stretch of the line; the chosen one's are lit.
+- Kept: champagne rings for controls, no cards, gold only for what is lit, coral only for errors. The walls and floors of the drawn house are its drawing, not lines of the page.

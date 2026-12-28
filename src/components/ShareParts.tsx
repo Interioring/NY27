@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ClipboardCopy, MessageCircle } from "lucide-react";
-import { Button } from "./ui.tsx";
+import { Button, ProgressLine } from "./ui.tsx";
 import { isInAppBrowser } from "../lib/share.ts";
 
 /**
@@ -185,17 +185,12 @@ export function PreparingButton({ progress, asked, onTap }: { progress: number; 
       <span>
         {asked ? "Getting WhatsApp ready" : "Preparing your video"}… <span className="tabular-nums text-gold">{pct}%</span>
       </span>
-      <span aria-hidden="true" className="absolute inset-x-6 bottom-2 h-[2px] rounded-full bg-starlight/15">
-        <span
-          className="block h-full rounded-full bg-gold [box-shadow:0_0_6px_color-mix(in_srgb,var(--color-gold)_70%,transparent)] transition-[width] duration-200"
-          style={{ width: `${pct}%` }}
-        />
-      </span>
+      <ProgressLine value={pct} aria-hidden="true" className="absolute inset-x-6 bottom-2" />
     </Button>
   );
 }
 
-/** Export progress as a line of starlight dots lighting champagne, not a spinner. */
+/** Export progress as the site's line lighting from the left, not a spinner. */
 export function ExportProgress({ progress, label, onCancel }: { progress: number; label: string; onCancel: () => void }) {
   const pct = Math.round(progress * 100);
   return (
@@ -204,12 +199,8 @@ export function ExportProgress({ progress, label, onCancel }: { progress: number
         <span className="font-semibold text-ink">{label}</span>
         <span className="tabular-nums text-gold">{pct}%</span>
       </div>
-      <div className="relative h-3 w-full" aria-hidden="true">
-        <div className="absolute inset-0 [background-image:radial-gradient(circle,color-mix(in_srgb,var(--color-starlight)_28%,transparent)_1.4px,transparent_1.9px)] [background-size:10px_12px]" />
-        <div
-          className="absolute inset-y-0 left-0 [background-image:radial-gradient(circle,var(--color-gold)_2px,transparent_2.6px)] [background-size:10px_12px] [filter:drop-shadow(0_0_3px_color-mix(in_srgb,var(--color-gold)_60%,transparent))] transition-[width] duration-200"
-          style={{ width: `${pct}%` }}
-        />
+      <div className="flex h-3 items-center" aria-hidden="true">
+        <ProgressLine value={pct} className="flex-1" />
       </div>
       <div className="flex justify-between gap-3 text-[0.9rem] text-ink-faint">
         <span>Keep this screen open. It takes a few seconds.</span>

@@ -90,7 +90,7 @@ export function FeedbackForm({
       </div>
       <label className="block">
         <span className={label}>Your feedback</span>
-        <span className="star-edge mt-1 block pb-2">
+        <span className="draft-field mt-1">
           <textarea
             ref={first}
             rows={1}
@@ -105,13 +105,13 @@ export function FeedbackForm({
       <div className="grid grid-cols-2 gap-4">
         <label className="block min-w-0">
           <span className={label}>Your name</span>
-          <span className="star-edge mt-1 block pb-2">
+          <span className="draft-field mt-1">
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" className={field} />
           </span>
         </label>
         <label className="block min-w-0">
           <span className={label}>Business</span>
-          <span className="star-edge mt-1 block pb-2">
+          <span className="draft-field mt-1">
             <input
               value={business}
               onChange={(e) => setBusiness(e.target.value)}
@@ -125,7 +125,7 @@ export function FeedbackForm({
       </div>
       <label className="block">
         <span className={label}>Phone or email, if you'd like one built</span>
-        <span className="star-edge mt-1 block pb-2">
+        <span className="draft-field mt-1">
           <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={100} className={field} />
         </span>
       </label>

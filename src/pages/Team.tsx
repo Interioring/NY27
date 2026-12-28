@@ -159,12 +159,9 @@ function Owners({ teamKey, onDenied }: { teamKey: string; onDenied: () => void }
       </p>
       {!leads && busy && <p className="mt-8 text-ink-dim">Loading…</p>}
       {leads?.length === 0 && <p className="mt-8 text-ink-dim">No business owners yet. They appear here once they make a film.</p>}
-      <ol className="mt-8 flex flex-col">
+      <ol className={`mt-8 flex flex-col ${leads?.length ? "floor floor-top" : ""}`}>
         {leads?.map((l) => (
-          <li
-            key={l.id}
-            className="grid gap-x-8 gap-y-2 border-t border-starlight/15 py-5 last:border-b md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1fr)]"
-          >
+          <li key={l.id} className="floor grid gap-x-8 gap-y-2 py-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
             <div className="min-w-0">
               <h2 className="text-[1.12rem] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{l.businessName}</h2>
               <p className="mt-0.5 text-[0.86rem] text-ink-faint tabular-nums">

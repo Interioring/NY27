@@ -139,109 +139,6 @@ textarea {
   }
 }
 
-/* A row of starlight dots: the edge every field and rule is drawn with. On focus
-   a line of champagne dots sweeps across it from the left; an error turns it coral. */
-.star-edge {
-  position: relative;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--color-starlight) 62%, transparent) 1.3px, transparent 1.8px);
-  background-size: 10px 4px;
-  background-repeat: repeat-x;
-  background-position: 0 100%;
-}
-.star-edge::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 4px;
-  background-image: radial-gradient(circle, var(--color-gold) 1.6px, transparent 2.1px);
-  background-size: 10px 4px;
-  background-repeat: repeat-x;
-  clip-path: inset(0 100% 0 0);
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-gold) 70%, transparent));
-  transition: clip-path 0.7s var(--ease-out-expo);
-  pointer-events: none;
-}
-.star-edge:focus-within::after,
-.star-edge.is-active::after {
-  clip-path: inset(0 0 0 0);
-}
-.star-edge :is(input, textarea):focus-visible {
-  /* the champagne dots are the focus indicator */
-  outline: none;
-}
-.star-edge.is-invalid {
-  background-image: radial-gradient(circle, var(--color-alert) 1.5px, transparent 2px);
-}
-.star-edge.is-invalid::after {
-  background-image: radial-gradient(circle, var(--color-alert) 1.6px, transparent 2.1px);
-  filter: none;
-}
-
-/*
- * The maker's fields (21 Dec 2026: the user found the dotted line routine, then turned down a
- * light that followed the typed text). A line of light: a faint hairline that, on focus, lights
- * along its whole length at once, spreading from the middle, with a soft glow beneath it. Once
- * something is written it rests half lit. The film's lit colour (--color-gold) is the light, so
- * each film lights its own; an error turns it coral.
- */
-.spark-edge {
-  --fire: var(--color-gold);
-  position: relative;
-  padding-bottom: 0.65rem;
-}
-.spark-edge :is(input, textarea):focus-visible {
-  /* the lit line is the focus indicator */
-  outline: none;
-}
-/* the hairline */
-.spark-edge::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 1px;
-  background: color-mix(in srgb, var(--color-starlight) 26%, transparent);
-  pointer-events: none;
-}
-.spark-edge:hover::before {
-  background: color-mix(in srgb, var(--color-starlight) 40%, transparent);
-}
-/* the light: even along the whole field, softening only at its two ends */
-.spark-edge::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -0.5px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--fire) 45%, transparent), var(--fire) 12%, var(--fire) 88%, color-mix(in srgb, var(--fire) 45%, transparent));
-  box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--fire) 60%, transparent);
-  transform: scaleX(0);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform 0.6s var(--ease-out-expo),
-    opacity 0.35s ease;
-}
-.spark-edge:focus-within::after,
-.spark-edge.is-invalid::after {
-  transform: none;
-  opacity: 1;
-}
-.spark-edge.is-written:not(:focus-within):not(.is-invalid)::after {
-  transform: none;
-  opacity: 0.4;
-  box-shadow: none;
-}
-.spark-edge.is-invalid {
-  --fire: var(--color-alert);
-}
-@media (prefers-reduced-motion: reduce) {
-  .spark-edge::after {
-    transition: opacity 0.2s ease;
-  }
-}
-
 /*
  * The maker's film deck (src/components/FilmPicker.tsx; the user's request, 21 Dec 2026, after a
  * reference of cards in a carousel, then made slimmer and smooth the same day). The chosen film in
@@ -525,64 +422,98 @@ textarea {
 
 @layer components {
 /*
- * The business studio's field: the gallery floor (21 Dec 2026, the user's requests: not the
- * dotted line the maker shared with the Diwali site, not a box, not a dimension line; then no
- * reflection of the writing and no light that follows the typed text). The writing stands on a
- * floor, a hairline fading to the right; the label carries a small lamp. On focus the lamp lights
- * and the floor lights along its whole length, drawn in from the left, with a soft glow beneath.
- * Written, it rests faintly lit. Everything lit is the film's lit colour; an error turns it coral.
+ * The site's one line: the gallery floor. It began under the business studio's fields (21 Dec 2026,
+ * the user's requests: not the dotted line the maker shared with the Diwali site, not a box, not a
+ * dimension line; then no light that follows the typed text). Since 28 Dec 2026 every line on the
+ * site is this one (the user, of the studio's: "its nice do it same for everything in the entire
+ * website"). A hairline of starlight that fades away to the right; lit, the film's lit colour draws
+ * in along it from the left and fades where the floor does.
+ * - `.floor`: something standing on the line (a row, the maker's nav); `.floor-top` has it above.
+ * - `.floor-line`: the line by itself: between two steps (`.is-done` once the step is), after a
+ *   heading, or lit as far as something has got (`ProgressLine` in src/components/ui.tsx).
+ * - `.draft-field`, `.film-kind`, `.house-room`: a field, a choice and a room, whose lines light.
+ * Both are borders on one foot, not boxes: a border is rounded to whole pixels of the screen, so at
+ * any scale (a laptop's 125%) every line is as thin as the next and the light lies on its floor.
  */
-.draft-field {
+:is(.floor, .floor-line, .draft-field, .film-kind),
+.pick-row.has-icon {
   --lit: var(--color-gold);
   --floor: color-mix(in srgb, var(--color-starlight) 26%, transparent);
   position: relative;
-  display: block;
-  padding-bottom: 0.55rem;
-  cursor: text;
 }
-/* the floor: a hairline that fades away to the right */
-.draft-field::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: linear-gradient(90deg, var(--floor), var(--floor) 65%, transparent);
-  pointer-events: none;
-}
-.draft-field:hover {
+:is(.draft-field, .film-kind):hover {
   --floor: color-mix(in srgb, var(--color-starlight) 40%, transparent);
 }
-/* the light along the floor: even, fading only where the floor does */
-.draft-field::after {
+.floor-line {
+  height: 1px;
+}
+:is(.floor, .floor-line, .draft-field, .film-kind)::before,
+.pick-row.has-icon::before,
+:is(.floor-line, .draft-field, .film-kind, .house-room)::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -0.5px;
-  height: 1.5px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--lit), var(--lit) 70%, transparent);
-  box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--lit) 55%, transparent);
+  inset: auto 0 0;
+  border: solid transparent;
+  border-width: 0 0 1px;
+  pointer-events: none;
+}
+:is(.floor, .floor-line, .draft-field, .film-kind)::before,
+.pick-row.has-icon::before {
+  border-image: linear-gradient(90deg, var(--floor) 65%, transparent) 0 0 100%;
+}
+.floor-top::before {
+  inset: 0 0 auto;
+}
+/* the light along it: even, fading only where the floor does */
+:is(.floor-line, .draft-field, .film-kind, .house-room)::after {
+  border-image: linear-gradient(90deg, var(--lit) 70%, transparent) 0 0 100%;
   transform: scaleX(0);
   transform-origin: left center;
   opacity: 0;
-  pointer-events: none;
   transition:
     transform 0.7s var(--ease-out-expo),
     opacity 0.3s ease;
 }
-.draft-field:focus-within::after,
-.draft-field.is-over::after,
-.draft-field.is-invalid::after {
+/* on: a field or a room in use, the choice made */
+:is(.draft-field, .house-room):is(:focus-within, .is-over, .is-invalid)::after,
+.film-kind[aria-checked="true"]::after {
+  border-bottom-width: 1.6px;
   transform: none;
   opacity: 1;
 }
-.draft-field.is-written:not(:focus-within):not(.is-invalid)::after {
+/* resting, faintly lit and as thin as the floor: a field with something written, a step that is done */
+.draft-field.is-written:not(:focus-within):not(.is-invalid)::after,
+.floor-line.is-done::after {
   transform: none;
   opacity: 0.35;
-  box-shadow: none;
+}
+/* lit as far as something has got, its leading end soft */
+.floor-line.is-progress::after {
+  right: auto;
+  width: var(--at, 0%);
+  border-bottom-width: 1.6px;
+  border-image-source: linear-gradient(90deg, var(--lit) calc(100% - 1.5rem), transparent);
+  transform: none;
+  opacity: 1;
+  transition: width 0.4s var(--ease-out-expo);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.floor-line, .draft-field, .film-kind, .house-room)::after {
+    transition: none;
+  }
+}
+
+/*
+ * A field: the writing stands on the floor, and its label carries a small lamp. On focus both light.
+ * Everything lit is the film's lit colour; an error turns it coral.
+ */
+.draft-field {
+  display: block;
+  padding-bottom: 0.55rem;
+}
+/* where a click on the space round the writing starts writing */
+:is(label.draft-field, label .draft-field) {
+  cursor: text;
 }
 .draft-field.is-invalid {
   --lit: var(--color-alert);
@@ -598,8 +529,8 @@ textarea {
   color: var(--color-ink-dim);
   transition: color 0.3s ease;
 }
-/* the label's lamp: off, warm once something is written, lit while the field is in use */
-.draft-label::before {
+/* the label's lamp: off, warm once something is written, lit while the field is in use or the choice is made */
+:is(.draft-label, .film-kind > span)::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -615,7 +546,8 @@ textarea {
 }
 .draft-field:focus-within .draft-label::before,
 .draft-field.is-over .draft-label::before,
-.draft-field.is-invalid .draft-label::before {
+.draft-field.is-invalid .draft-label::before,
+.film-kind[aria-checked="true"] > span::before {
   background: var(--lit);
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--lit) 18%, transparent),
@@ -627,72 +559,39 @@ textarea {
 .draft-field.is-invalid .draft-label {
   color: var(--color-alert);
 }
-@media (prefers-reduced-motion: reduce) {
-  .draft-field::after {
-    transition: none;
-  }
-}
 
 /*
- * The studio's two kinds of film (22 Dec 2026), two halves of one gallery floor: the lamp and
- * the floor of the chosen half are lit, as a field's are.
+ * The studio's two kinds of film (22 Dec 2026): two choices side by side, as two fields stand, each
+ * with its lamp and its own stretch of the floor; the chosen one's are lit. (They shared one thick
+ * line, gold under one half and grey under the other, which the user didn't like, 28 Dec 2026.)
  */
 .film-kinds {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  display: flex;
+  gap: 1rem;
   max-width: 31rem;
   margin-top: 0.9rem;
 }
 .film-kind {
-  position: relative;
   display: flex;
   min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  font-size: 0.96rem;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  padding-bottom: 0.55rem;
+  text-align: left;
+  font-size: clamp(0.86rem, 4vw, 0.96rem);
   font-weight: 600;
   line-height: 1.15;
   color: var(--color-ink-dim);
   border-radius: 0.5rem 0.5rem 0 0;
   transition: color 0.3s ease;
 }
-.film-kind::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--color-starlight) 32%, transparent);
-  transition:
-    background-color 0.3s ease,
-    box-shadow 0.4s ease;
+.film-kind > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
 }
-.film-kind::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background: color-mix(in srgb, var(--color-starlight) 20%, transparent);
-  transition:
-    background-color 0.35s ease,
-    box-shadow 0.35s ease;
-}
-.film-kind:hover {
+.film-kind:is(:hover, [aria-checked="true"]) {
   color: var(--color-starlight);
-}
-.film-kind[aria-checked="true"] {
-  color: var(--color-starlight);
-}
-.film-kind[aria-checked="true"]::before {
-  background: var(--color-gold);
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--color-gold) 18%, transparent),
-    0 0 12px 2px color-mix(in srgb, var(--color-gold) 70%, transparent);
-}
-.film-kind[aria-checked="true"]::after {
-  background: var(--color-gold);
-  box-shadow: 0 3px 14px -1px color-mix(in srgb, var(--color-gold) 60%, transparent);
 }
 
 /*
@@ -957,42 +856,20 @@ textarea {
     0 0 0 3px color-mix(in srgb, var(--color-gold) 20%, transparent),
     0 0 12px 2px color-mix(in srgb, var(--color-gold) 65%, transparent);
 }
-/* the entry that writes instead of choosing stands apart, past a hairline */
+/* the entry that writes instead of choosing stands apart, past the site's line (above) */
 .pick-row.has-icon {
-  position: relative;
   margin-top: 0.7rem;
   color: var(--color-ink-dim);
 }
 .pick-row.has-icon::before {
-  content: "";
-  position: absolute;
   inset: -0.38rem 0.6rem auto;
-  height: 1px;
-  background: color-mix(in srgb, var(--star-ring) 26%, transparent);
 }
 .pick-row.has-icon.is-active {
   color: var(--color-starlight);
 }
-/* on focus a light runs along the room's floor, as under the studio's other fields */
+/* the light along the room's floor (see `.floor`) stands in from its walls */
 .house-room::after {
-  content: "";
-  position: absolute;
   inset: auto 0.85rem 0.55rem;
-  height: 1.5px;
-  border-radius: 2px;
-  background: var(--lit);
-  box-shadow: 0 3px 12px -2px color-mix(in srgb, var(--lit) 55%, transparent);
-  transform: scaleX(0);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform 0.7s var(--ease-out-expo),
-    opacity 0.3s ease;
-}
-.house-room:focus-within::after,
-.house-room.is-invalid::after {
-  transform: none;
-  opacity: 1;
 }
 /* the open list lies over the floor */
 .house-room:has(.pick-list)::after {
@@ -1184,7 +1061,6 @@ textarea {
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   padding-block-end: 0.75rem;
-  border-block-end: 1px solid color-mix(in srgb, var(--color-gold), transparent 78%);
   font-size: 0.9rem;
 }
 

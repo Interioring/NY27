@@ -134,10 +134,6 @@ components:
   chip-style-selected:
     backgroundColor: "{colors.starlight}"
     textColor: "{colors.night-950}"
-  field-star-edge:
-    textColor: "{colors.starlight}"
-    typography: "{typography.field}"
-    padding: "0 0 8px"
   field-draft:
     textColor: "{colors.starlight}"
     typography: "{typography.field}"
@@ -201,7 +197,7 @@ Don't:
 Do:
 - Do derive every greeting surface from the one Midnight renderer and timeline, so preview, replay and MP4 stay identical.
 - Do keep gold (#ffd86b) for lit things: the name, jewels, firework cores, focus and the one active control.
-- Do draw field edges and progress as starlight dot lines and controls as champagne rings.
+- Do draw every line (under a field or a choice, between steps and rows, progress) as the one floor line, a starlight hairline that fades out to the right and lights from the left, and controls as champagne rings.
 - (+5 more)
 Map: src/midnight/renderer.ts
 Map: src/midnight/timeline.ts

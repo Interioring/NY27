@@ -130,10 +130,6 @@ components:
   chip-style-selected:
     backgroundColor: "{colors.starlight}"
     textColor: "{colors.night-950}"
-  field-star-edge:
-    textColor: "{colors.starlight}"
-    typography: "{typography.field}"
-    padding: "0 0 8px"
   field-draft:
     textColor: "{colors.starlight}"
     typography: "{typography.field}"
@@ -177,7 +173,7 @@ Every screen is a deep midnight-indigo sky with seeded, twinkling stars. In it t
 
 Since 15 Dec 2026 the maker at `/` opens on the Drawing Set instead (the user's request: the studio's first room "at starting, for the basic ones"), and steps through the other nineteen films with Previous and Next: the same night, with a drafting sheet of a living room in place of the mandala. The room draws itself line by line, twelve ticks count the hours along "2026"'s dimension line, the year turns to 2027 and the window, lamps and sofa light warm at midnight; there are no fireworks. The mandala and its fireworks are one of the twenty (Midnight Mandala), and what greetings made before that, and the bulk sender's, still play.
 
-One canvas renderer (`src/midnight/renderer.ts`) on a 1080×1920 logical frame and one 14-second timeline (`src/midnight/timeline.ts`) draw the maker's live preview, the replay and the exported MP4, so the page shows exactly what gets sent. The DOM sits over that sky as a single centred column: starlight-dotted field edges, champagne-ring controls, one gold action. States draw themselves: export progress is a line of starlight dots lighting champagne; failures are short coral notes.
+One canvas renderer (`src/midnight/renderer.ts`) on a 1080×1920 logical frame and one 14-second timeline (`src/midnight/timeline.ts`) draw the maker's live preview, the replay and the exported MP4, so the page shows exactly what gets sent. The DOM sits over that sky as a single centred column: fields standing on a fine floor line, champagne-ring controls, one gold action. States draw themselves: export progress is that line lighting from the left; failures are short coral notes.
 
 Density is low and type is large. Motion is exponential ease-out for things arriving (staggered rise-in, drawer, panel swaps) and a spring for things you press. Ornament comes from the world's own materials (stars, linework, jewels, fireworks); there are no clip-art flutes, balloons, clock emoji or glitter "2027".
 
@@ -186,7 +182,7 @@ Density is low and type is large. Motion is exponential ease-out for things arri
 - One clockwork mandala in champagne linework; fireworks after the stroke of midnight.
 - Champagne gold reserved for lit things.
 - Bodoni Moda for lettering, Anek Latin (Interioring's face) for UI, Eczar as the Devanagari fallback.
-- Fields are starlight-dotted lines; controls are champagne rings, never cards.
+- Every line is the floor line, under fields and rows alike; controls are champagne rings, never cards.
 - Springy controls, ease-out-expo arrivals, one glint.
 
 ## Colors
@@ -194,7 +190,7 @@ Density is low and type is large. Motion is exponential ease-out for things arri
 Midnight-indigo grounds, warm starlight inks, a single champagne gold for lit things, and firework pigments that live only on the canvas.
 
 ### Primary
-- **Champagne Gold** (gold): Lit things only: the recipient's name in the film and the maker preview, the hour jewels, firework cores, the one flame button on a screen, the active step numeral, the focused field's sweeping dots, focus outlines, the caret, text selection, and the export progress dots and percentage. **Deep Champagne** (gold-deep) is defined as its companion but is not used in the DOM; treat it as reserved.
+- **Champagne Gold** (gold): Lit things only: the recipient's name in the film and the maker preview, the hour jewels, firework cores, the one flame button on a screen, the active step numeral, the focused field's lit line, focus outlines, the caret, text selection, and the export progress line and percentage. **Deep Champagne** (gold-deep) is defined as its companion but is not used in the DOM; treat it as reserved.
 
 ### Secondary
 - **Champagne Line** (champagne-line): The stroke of every ring control (`.star-ring`, at 42%). The canvas mandala uses the same family of warm cream linework.
@@ -207,7 +203,7 @@ Midnight-indigo grounds, warm starlight inks, a single champagne gold for lit th
 - **Ink** (ink): Default text, step labels, the wish in the film.
 - **Dusk Ink** (ink-dim): Secondary copy, helper notes, quiet buttons, resting share-action labels, the "With love," prefix.
 - **Faint Ink** (ink-faint): The maker's mark, privacy note, placeholders, "(optional)".
-- **Coral** (alert): Errors only: inline notes, the invalid field's dots, the Hide confirm. Always with text.
+- **Coral** (alert): Errors only: inline notes, the invalid field's line, the Hide confirm. Always with text.
 
 ### Named Rules
 **The Lit Things Rule.** Gold marks only what is lit: the name, the jewels and firework cores, focus, and the single active control. A screen never shows two flame buttons; a selected chip is starlight, not gold.
@@ -245,7 +241,7 @@ Breakpoints: sm 640px, md 768px, and a 380px switch for the feedback line's long
 
 ## Elevation & Depth
 
-Depth is the sky's: a vertical night gradient, parallax star layers, the mandala's champagne glow and firework light, all on canvas. The DOM is flat rings and dotted lines over it, with soft, warm lifts only on controls that respond.
+Depth is the sky's: a vertical night gradient, parallax star layers, the mandala's champagne glow and firework light, all on canvas. The DOM is flat rings and fine lines over it, with soft, warm lifts only on controls that respond.
 
 ### Shadow Vocabulary
 - **Flame lift** (`0 10px 30px -10px rgba(255,216,107,0.55), 0 2px 6px rgba(2,4,14,0.45)`; hover `0 14px 36px -10px rgba(255,216,107,0.7), …`): the flame button.
@@ -259,7 +255,7 @@ Depth is the sky's: a vertical night gradient, parallax star layers, the mandala
 
 ## Shapes
 
-Controls are pills (9999px). Step numerals are 28px rings. Share actions and message tiles are soft 16px-radius shapes; share actions show their fill only on hover. Fields have no box: their only edge is a row of starlight dots (1.3px dots on a 10px pitch at 62%); on focus a line of gold dots sweeps across from the left (700ms ease-out-expo, clip-path), and an invalid field turns coral. The canvas geometry is circular: dial, tick ring, jewels, rosette of twelve circles, orbit of 72 dots.
+Controls are pills (9999px). Step numerals are 28px rings. Share actions and message tiles are soft 16px-radius shapes; share actions show their fill only on hover. Fields have no box: their only edge is the floor line (Inputs / Fields), which turns coral when a field is invalid. The canvas geometry is circular: dial, tick ring, jewels, rosette of twelve circles, orbit of 72 dots.
 
 ## Components
 
@@ -275,15 +271,14 @@ Controls are pills (9999px). Step numerals are 28px rings. Share actions and mes
 - **State:** selected is a starlight fill with midnight text, never gold.
 
 ### Inputs / Fields
-- **The maker's line-of-light field** (`.spark-edge`, `/` only, 21 Dec 2026; the user found the starlight dots routine, then turned down a fuse lit to the typed text's width with a spark at its end): a 1px starlight hairline at 26% (40% on hover). On focus a 2px line of the film's lit colour lights along the whole field at once, spreading from the middle (0.6s exponential ease-out), even except a soft fade at both ends, with a glow beneath (0 3px 12px). Written but not focused, it rests at 40% with no glow. Nothing tracks the writing. The recipient's name is typed in Bodoni Moda 600 at 1.75rem, as the film will show it; its placeholder stays in Anek. Error: the line turns coral. Reduced motion fades it in without the spread.
-- **Elsewhere** (the greeting page's feedback, `/send`, old Diwali pages):
-- **Style:** transparent, starlight-dot bottom edge; values in starlight, placeholders in faint ink. The wish box grows with its text.
-- **Focus:** the gold dot sweep is the focus indicator; the caret is gold.
-- **Error:** coral dots and a `role="alert"` coral note below.
-- **The studio's gallery-floor field** (`.draft-field`, `/business` and `/team` only, 21 Dec 2026). The user turned down the dotted line, a boxed panel and a dimension line. The design is made for interior studios:
+- **The floor line**, the site's one line (28 Dec 2026; the user, of the line under the studio's fields: "do it same for everything in the entire website"): a 1px starlight hairline at 26% that fades out to the right over its last third. Lit, a 1.6px line of the film's lit colour draws in along it from the left (0.7s exponential ease-out), even, fading only where the floor does; resting, it stays at 35% and 1px. Both are borders on one foot, so they round to whole screen pixels: one pixel at rest and two lit on a laptop at 125%. It lies under every field and choice, between steps (35% once a step is done), after a section's heading, under the maker's nav and between rows, and it is progress. It replaced the starlight dots, the maker's line lit from the middle, plain rules and thick bars.
+- **Style:** transparent, values in starlight, placeholders in faint ink. The wish box grows with its text.
+- **Error:** the line turns coral, with a `role="alert"` coral note below.
+- **On the maker** (`/`): the step numeral stands in for the label's lamp. The recipient's name is typed in Bodoni Moda 600 at 1.75rem, as the film will show it; its placeholder stays in Anek.
+- **The studio's gallery-floor field** (`.draft-field`, 21 Dec 2026, where the floor line began; `/business`, `/team` and `/send`). The user turned down the dotted line, a boxed panel and a dimension line. The design is made for interior studios:
   - **Label:** above, in small tracked uppercase Anek (`.draft-label`, ink-dim), led by a 6px lamp: starlight 32% when off, the lit colour at 62% once something is written, fully lit with a 3px halo and a 12px glow while the field is in use.
   - **Writing:** Anek 500 in starlight, on a 1px starlight floor at 26% that fades out to the right (40% on hover). No reflection of the writing (the user saw it as stray letters, 21 Dec 2026).
-  - **Focus:** a 1.5px line of the lit colour draws in from the left along the whole floor (0.7s exponential ease-out), even, fading out only where the floor does, with a soft glow beneath (0 3px 12px). Nothing follows the typed text. This and the lamp are the focus indicator.
+  - **Focus:** the floor line lights (above). Nothing follows the typed text. This and the lamp are the focus indicator.
   - **Written but not focused:** the floor line stays at 35%.
   - **Error:** everything lit turns coral.
   - **Placeholders:** start "e.g." and are set lighter (ink-faint, 400).
@@ -293,7 +288,7 @@ Controls are pills (9999px). Step numerals are 28px rings. Share actions and mes
 Bodoni numerals in 28px champagne rings. The step in focus (or step 1 while the name is empty) lights gold with a soft gold ring glow.
 
 ### Business Studio Wizard
-`/business` and `/team` run as three steps (21 Dec 2026; four before): Film, Details (one screen: the business, then the greeting), Send. A step list sits at the top: the three step numerals joined by starlight hairlines (brighter once a step is done), each with its label, the current one lit gold. Done steps are buttons back. Each screen opens with a Bodoni title that takes focus (no eyebrow). Each step has exactly one flame button. On the Film step it is "Choose this style", right under the style's name and line, with a faint "Next: your details" beside it; on a computer that step is two columns (heading, style and button on the left, the film between its arrows on the right, the style's scene fading in from the gap between them). The details put "Make my film" beside "Back" after the last field, on the page itself (no strip or overlay); the whole studio wears the chosen style's colours (`pageTheme`), so the buttons, rings, chips and fields follow the film; the form's two parts are headed in Bodoni with a hairline fading out to the right, and on a computer the film plays beside the form as it is typed. Step 3 has no bar: its flame action is "Send on WhatsApp"; on a computer the film is on the left and the actions beside it. Behind the details the style's night is dimmed by a 50% night-950 veil so the fields read; on the other steps it frames the step's film. Step 3 has no summary of the details; "Edit details" goes back to them.
+`/business` and `/team` run as three steps (21 Dec 2026; four before): Film, Details (one screen: the business, then the greeting), Send. A step list sits at the top: the three step numerals joined by the floor line (faintly lit once a step is done), each with its label, the current one lit gold. Done steps are buttons back. Each screen opens with a Bodoni title that takes focus (no eyebrow). Each step has exactly one flame button. On the Film step it is "Choose this style", right under the style's name and line, with a faint "Next: your details" beside it; on a computer that step is two columns (heading, style and button on the left, the film between its arrows on the right, the style's scene fading in from the gap between them). The details put "Make my film" beside "Back" after the last field, on the page itself (no strip or overlay); the whole studio wears the chosen style's colours (`pageTheme`), so the buttons, rings, chips and fields follow the film; the form's two parts are headed in Bodoni with the floor line after the words, and on a computer the film plays beside the form as it is typed. Step 3 has no bar: its flame action is "Send on WhatsApp"; on a computer the film is on the left and the actions beside it. Behind the details the style's night is dimmed by a 50% night-950 veil so the fields read; on the other steps it frames the step's film. Step 3 has no summary of the details; "Edit details" goes back to them.
 
 ### Studio buttons
 `GoButton` (`.studio-go`): the one action of a step, a 3.25rem pill of lit metal, a top-to-bottom gradient of the theme's `--color-gold` with an inset highlight on top and a darker bevel below, a soft glow of the same colour, night-950 Anek 650 label. On its right a 2.5rem disc (night-950 at 14%) holds the chevron; on hover the pill lifts 2px and brightens and the disc slides 4px on; pressed it scales to 0.97. `BackButton` (`.studio-back`): a ring pill on night-950 at 45%, its chevron in a disc that slides 3px back on hover. Reduced motion keeps the colours and drops the movement.
@@ -320,7 +315,7 @@ A column of: the one flame action; the message tile (ringed, 16px radius, 45% ni
 Every Copy says so where it was tapped: the clipboard icon pops into a tick (`.copied-pop`) and the label becomes "Copied" (or "Link copied") in gold within a gold ring, for 2.2 s, the button keeping its width. A failed copy says why in the toast.
 
 ### Export Progress
-A starlight dot line (1.4px on a 10px pitch at 28%) overdrawn by gold dots with a soft gold drop-shadow, a gold tabular percentage, "Drawing your video", and a quiet Cancel. Never a spinner.
+The floor line, lit from the left as far as the video has got, its leading end soft; a gold tabular percentage, "Drawing your video", and a quiet Cancel. Never a spinner.
 
 ### Maker's Mark
 The official Interioring mark (the unaltered `MARK_PATH` from `src/greeting/brand.ts`, one `currentColor` fill) and "Made with love by **Interioring**", faint ink at 0.82rem. In the film it sits at the foot at 62% opacity, 27px (with "· ny27.interioring.com" in the video) until the closing lockup takes over.
@@ -378,7 +373,7 @@ A logo sits on a plate or card in its own background's colour (ivory behind a da
 ### Do:
 - **Do** derive every greeting surface from the one Midnight renderer and timeline, so preview, replay and MP4 stay identical.
 - **Do** keep gold (#ffd86b) for lit things: the name, jewels, firework cores, focus and the one active control.
-- **Do** draw field edges and progress as starlight dot lines and controls as champagne rings.
+- **Do** draw every line (under a field or a choice, between steps and rows, progress) as the one floor line, a starlight hairline that fades out to the right and lights from the left, and controls as champagne rings.
 - **Do** use the spring easing on pills, chips and share actions, and ease-out-expo for arrivals, the drawer and the field sweep.
 - **Do** keep the glint to the flame button only, and off under reduced motion.
 - **Do** use the official Interioring mark path, filled with one colour, and the copy "Made with love by Interioring".

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { MARK_PATH } from "../greeting/brand.ts";
 
 type Variant = "flame" | "ring" | "quiet";
@@ -64,6 +64,11 @@ export function MakerMark({ className = "" }: { className?: string }) {
       </span>
     </a>
   );
+}
+
+/** Progress drawn as the site's own line (`.floor-line` in src/styles.css): lit from the left as far as it has got, 0 to 100. */
+export function ProgressLine({ value, className = "", ...rest }: ComponentProps<"span"> & { value: number }) {
+  return <span className={`floor-line is-progress block ${className}`} style={{ "--at": `${value}%` } as CSSProperties} {...rest} />;
 }
 
 /** Step numeral in a fine ring; the step being worked on is lit champagne. */
