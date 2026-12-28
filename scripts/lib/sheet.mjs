@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync, rmdirSync, statSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
-import { parseCsv, toCsv, findColumns, HEADERS } from "./contacts.mjs";
+import { decodeCsv, parseCsv, toCsv, findColumns, HEADERS } from "./contacts.mjs";
 
 // The WhatsApp caption: the same words as the site's "Copy message" (shared/messages.ts).
 export { POST_MESSAGE as DEFAULT_CAPTION } from "../../shared/messages.ts";
@@ -40,7 +40,7 @@ export class Sheet {
   }
 
   read() {
-    const parsed = parseCsv(readFileSync(this.file, "utf8"));
+    const parsed = parseCsv(decodeCsv(readFileSync(this.file)));
     if (!parsed.rows.length) throw new Error("The CSV is empty: it needs a header row.");
     this.format = { delim: parsed.delim, bom: parsed.bom, eol: parsed.eol };
     return { rows: parsed.rows, col: findColumns(parsed.rows[0], ALL_COLUMNS) };

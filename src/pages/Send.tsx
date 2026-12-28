@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, FileDown, FileUp, LogOut, QrCode, ShieldCheck, Smartphone, TriangleAlert, X } from "lucide-react";
-import { contactsCsv, MAX_CONTACTS, MAX_LIST, NO_NAME_COLUMN, NO_NUMBER, normalizePhone, parseContacts, type Contact } from "../../shared/contacts.ts";
+import { contactsCsv, decodeCsv, MAX_CONTACTS, MAX_LIST, NO_NAME_COLUMN, NO_NUMBER, normalizePhone, parseContacts, type Contact } from "../../shared/contacts.ts";
 import { cleanText, greetingPath, LIMITS, type Greeting } from "../../shared/greeting.ts";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
 import { Button, MakerMark, ProgressLine, StepNumber } from "../components/ui.tsx";
@@ -481,9 +481,9 @@ export default function Send() {
       setLeftOut((was) => ({ rows, over, upload: was.upload + 1 }));
     };
     if (file.size > 500_000) return result("", "That file is too big. Keep it to the people you're sending to.");
-    const text = await file.text();
-    if (text.startsWith("PK\u0003\u0004")) return result("", "That's an Excel file. In Excel, choose File → Save As → CSV, then upload the new file.");
-    const rows = parseContacts(text, code || "91");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (String.fromCharCode(...bytes.subarray(0, 4)) === "PK\u0003\u0004") return result("", "That's an Excel file. In Excel, choose File → Save As → “CSV UTF-8”, then upload the new file.");
+    const rows = parseContacts(decodeCsv(bytes), code || "91");
     if (!rows.length) return result("", "There's nobody in that file.");
     if (rows.some((r) => r.problem === NO_NAME_COLUMN)) return result("", "We couldn't tell which column holds the names. Give the columns the headings “Name” and “Phone”, then upload the file again.");
     if (rows.every((r) => r.problem === NO_NUMBER)) return result("", "We couldn't find any phone numbers in that file. Give their column the heading “Phone”, then upload the file again.");

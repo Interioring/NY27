@@ -540,7 +540,7 @@ log(
       : "videos and links only, no WhatsApp"
   }`,
 );
-log(`Mark a row's status "ready" to send it. Editing in Excel? Save as CSV, and reopen the file to see the bot's updates.`);
+log(`Mark a row's status "ready" to send it. Editing in Excel? Save as CSV UTF-8, and reopen the file to see the bot's updates.`);
 // Videos start straight away, even while WhatsApp is still signing in.
 const making = prepareWorker();
 if (whatsapp) {

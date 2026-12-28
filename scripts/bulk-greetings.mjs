@@ -27,7 +27,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { validateGreetingInput, LIMITS } from "../shared/greeting.ts";
-import { parseCsv, findColumns, normalizePhone, createGreeting } from "./lib/contacts.mjs";
+import { decodeCsv, parseCsv, findColumns, normalizePhone, createGreeting } from "./lib/contacts.mjs";
 import { trackedUrl } from "../shared/links.ts";
 import { CURATED_WISHES } from "../shared/wishes.ts";
 
@@ -60,7 +60,7 @@ See scripts/contacts.example.csv.`);
 
 const csvFile = resolve(csvPath);
 if (!existsSync(csvFile)) usage(1, `Can't find ${csvFile}`);
-const table = parseCsv(readFileSync(csvFile, "utf8")).rows;
+const table = parseCsv(decodeCsv(readFileSync(csvFile))).rows;
 if (table.length < 2) usage(1, "The CSV needs a header row and at least one person.");
 const col = findColumns(table[0]);
 if (col.name < 0) usage(1, `No "name" column. The header row has: ${table[0].join(", ")}`);

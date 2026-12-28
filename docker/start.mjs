@@ -16,6 +16,7 @@ import { connect } from "node:net";
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
+import { decodeCsv } from "../shared/contacts.ts";
 
 // docker/compose.yml lists these empty when they aren't used; wrangler would take an empty token as one.
 for (const name of ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]) if (!process.env[name]) delete process.env[name];
@@ -217,7 +218,7 @@ async function takeList(req, res) {
     chunks.push(chunk);
   }
   const bytes = Buffer.concat(chunks);
-  const header = bytes.toString("utf8", 0, Math.min(bytes.length, 4000)).replace(/^﻿/, "").split(/\r?\n/)[0].toLowerCase();
+  const header = decodeCsv(bytes).replace(/^﻿/, "").split(/\r?\n/)[0].toLowerCase();
   if (!header.trim()) return reply(400, { error: "That file is empty." });
   replacing = true;
   try {

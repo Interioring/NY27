@@ -17,6 +17,9 @@ with their own name as a video. Numbers not on WhatsApp are skipped.
   A number's own country code counts whatever stands before its + (a hidden mark, an apostrophe, a bracket, "tel:"),
   and a cell that could be read two ways ("Phone 2: +65…") is left out. A + that is missing can't be known: Excel
   drops it from a number it doesn't keep as text, and the ten digits of `6591234567` then read as an Indian number.
+  Names keep their accents however the file was saved (`decodeCsv`): UTF-8, Excel's plain "CSV" (Windows-1252) or
+  its "Unicode Text". Plain CSV can't hold Telugu, Hindi or emoji: Excel writes ? for them, so a name with ?? in it is
+  left out, and the page asks for the file as "CSV UTF-8".
   Every row left out is listed with its row number and the reason (no name, no phone number, listed twice, a number
   the spreadsheet mangled…), and goes from that list once the person is added by hand.
 - **Unlinking:** while linked, the top of the page reads "Your WhatsApp is linked" with **Log out**. The page

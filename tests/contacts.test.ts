@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactsCsv, NO_NAME_COLUMN, NO_NUMBER, normalizePhone, parseContacts } from "../shared/contacts.ts";
+import { contactsCsv, decodeCsv, LETTERS_LOST, NO_NAME_COLUMN, NO_NUMBER, normalizePhone, parseContacts } from "../shared/contacts.ts";
 
 const added = (text: string, cc?: string) => parseContacts(text, cc).filter((c) => c.phone).map((c) => `${c.name} ${c.phone}`);
 const problems = (text: string) => parseContacts(text).map((c) => c.problem);
@@ -114,6 +114,41 @@ describe("normalizePhone", () => {
     const right = ["Lim 6591234567", "Tan 6598765432", "Amma 919876543210"];
     expect(added(lines)).toEqual(right);
     expect(added(`Name,Phone\n${lines}`)).toEqual(right);
+  });
+});
+
+describe("decodeCsv", () => {
+  const names = (bytes: Uint8Array) => parseContacts(decodeCsv(bytes)).map((c) => c.name);
+  /** As Excel's plain "CSV" on Windows saves it: one byte a letter, ? for those it can't hold. */
+  const plainCsv = (text: string) => Uint8Array.from(Array.from({ length: text.length }, (_, i) => text.charCodeAt(i)), (c) => (c < 256 ? c : ({ 0x2019: 0x92, 0x160: 0x8a } as Record<number, number>)[c] ?? 63));
+  const utf16 = (text: string, big = false) => Uint8Array.from([..."\uFEFF" + text].flatMap((ch) => [...Array(ch.length).keys()].flatMap((i) => (big ? [ch.charCodeAt(i) >> 8, ch.charCodeAt(i) & 255] : [ch.charCodeAt(i) & 255, ch.charCodeAt(i) >> 8]))));
+  const utf8 = (text: string) => new TextEncoder().encode(text);
+
+  it("reads accents and curly apostrophes from Excel's plain CSV", () => {
+    const people = ["José Pinto", "Maria D’Souza", "Renée Müller", "Šárka Nuñez"];
+    const file = plainCsv(`Name,Phone,Email\r\n${people.map((n, i) => `${n},+91 10000 1111${i},x@example.com`).join("\r\n")}\r\n`);
+    expect(names(file)).toEqual(people);
+    // Written back, it carries the mark Excel needs to open it right.
+    expect(decodeCsv(file).startsWith("\uFEFF")).toBe(true);
+  });
+
+  it("leaves out a name whose letters Excel dropped, and says how to save the file", () => {
+    const rows = parseContacts(decodeCsv(plainCsv("Name,Phone\nఅమ్మ,1000011111\nAmma 🎉,1000011112\nRavi,1000011113")));
+    expect(rows.map((r) => r.problem)).toEqual([LETTERS_LOST, LETTERS_LOST, ""]);
+    expect(rows.map((r) => r.phone)).toEqual(["", "", "911000011113"]);
+  });
+
+  it("reads UTF-8, with its mark or without, and Excel's Unicode Text", () => {
+    const people = ["José", "అమ్మ", "प्रिया शर्मा", "Amma 🎉"];
+    const text = (delim: string) => ["Name,Phone", ...people.map((n, i) => `${n},+91 10000 1111${i}`)].join("\r\n").replaceAll(",", delim);
+    for (const file of [utf8(text(",")), utf8("\uFEFF" + text(",")), utf16(text("\t")), utf16(text("\t"), true)]) expect(names(file)).toEqual(people);
+  });
+
+  it("keeps a UTF-8 list readable when one letter in it is damaged", () => {
+    const damaged = Uint8Array.from([...utf8("Name,Phone\nఅమ్మ,1000011111\nJos"), 0xe9, ...utf8(",1000011112")]);
+    const rows = parseContacts(decodeCsv(damaged));
+    expect(rows[0]).toMatchObject({ name: "అమ్మ", problem: "" });
+    expect(rows[1]!.problem).toBe(LETTERS_LOST);
   });
 });
 

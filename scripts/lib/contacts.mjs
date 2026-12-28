@@ -1,9 +1,9 @@
 // Shared by scripts/bulk-greetings.mjs and scripts/greeting-bot.mjs:
 // reading and writing contact CSVs, cleaning phone numbers, and creating greetings.
-// Reading (parseCsv, normalizePhone) lives in shared/contacts.ts, which the site uses too.
-import { normalizePhone, parseCsv } from "../../shared/contacts.ts";
+// Reading (decodeCsv, parseCsv, normalizePhone) lives in shared/contacts.ts, which the site uses too.
+import { decodeCsv, normalizePhone, parseCsv } from "../../shared/contacts.ts";
 
-export { normalizePhone, parseCsv };
+export { decodeCsv, normalizePhone, parseCsv };
 
 export function toCsv(rows, { delim = ",", bom = false, eol = "\n" } = {}) {
   const cell = (v) => {

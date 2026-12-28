@@ -13,7 +13,7 @@
 // - Nobody is marked ready.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseCsv, toCsv, findColumns, normalizePhone } from "./lib/contacts.mjs";
+import { decodeCsv, parseCsv, toCsv, findColumns, normalizePhone } from "./lib/contacts.mjs";
 
 const [input, output, ...rest] = process.argv.slice(2);
 const force = rest.includes("--force");
@@ -65,7 +65,7 @@ function prettyPhone(digits) {
   return `+${cc} ${digits.slice(cc.length)}`;
 }
 
-const { rows } = parseCsv(readFileSync(resolve(input), "utf8"));
+const { rows } = parseCsv(decodeCsv(readFileSync(resolve(input))));
 const col = findColumns(rows[0], {
   name: ["name", "full name", "display name", "contact name", "internal name"],
   phone: ["phone", "mobile", "number", "whatsapp", "phone number", "mobile number", "whatsapp number", "phone 1 - value"],

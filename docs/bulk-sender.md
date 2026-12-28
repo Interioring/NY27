@@ -31,6 +31,8 @@ Export your contacts as a CSV with a name column and a phone column, then conver
 node scripts/import-contacts.mjs ~/Downloads/whatsapp-contacts.csv ~/Desktop/diwali-contacts.csv
 ```
 
+From Excel, save it as **CSV UTF-8** (File → Save As). Its plain "CSV" keeps accents (José), but turns Telugu, Hindi and emoji into question marks.
+
 The importer:
 
 - puts the name as saved in your phone ("Sankar Bava Friend") in **internal name**, which is only for you and never sent anywhere;
