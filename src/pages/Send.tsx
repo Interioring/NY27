@@ -34,6 +34,9 @@ function greetingToSend(): Greeting | null {
 type Outcome = "waiting" | "checking" | "making" | "sending" | "sent" | "skipped" | "failed";
 type Person = Pick<Contact, "name" | "phone">;
 type Step = "people" | "link" | "send";
+/** What is typed in the form and not on the list yet. */
+type Draft = { name: string; number: string };
+const EMPTY: Draft = { name: "", number: "" };
 type Progress = Record<string, { outcome: Outcome; note?: string }>;
 
 // Nothing here is a raised card (as in the business studio): panels float on the night, parted by
@@ -47,10 +50,25 @@ const ringLabel =
 const shownPhone = (phone: string) => (phone.length === 12 && phone.startsWith("91") ? `+91 ${phone.slice(2, 7)} ${phone.slice(7)}` : `+${phone}`);
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
-/** A person's name and number, each in its own field. */
-function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code: string) => void; onAdd: (p: Person) => string; label: string }) {
-  const [name, setName] = useState("");
-  const [number, setNumber] = useState("");
+/** A person's name and number, each in its own field. While `asked` is above 0 its button is lit: tap this first. */
+function AddPerson({
+  code,
+  onCode,
+  draft,
+  onDraft,
+  onAdd,
+  label,
+  asked = 0,
+}: {
+  code: string;
+  onCode: (code: string) => void;
+  draft: Draft;
+  onDraft: (draft: Draft) => void;
+  onAdd: (p: Person) => string;
+  label: string;
+  asked?: number;
+}) {
+  const { name, number } = draft;
   // The problem, and the field it belongs to (that field turns coral and takes focus).
   const [error, setErrorAt] = useState<{ at: "name" | "number" | "form"; text: string } | null>(null);
   const setError = (text = "", at: "name" | "number" | "form" = "form") => {
@@ -58,7 +76,15 @@ function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code
     if (text && at !== "form") requestAnimationFrame(() => document.getElementById(`${uid}-${at}`)?.focus());
   };
   const nameRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const uid = useId();
+
+  // Bring the button into view, clear of the bar at the foot, and put the keyboard on it.
+  useEffect(() => {
+    if (!asked) return;
+    buttonRef.current?.focus({ preventScroll: true });
+    buttonRef.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [asked]);
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,8 +94,7 @@ function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code
     if (problem) return setError(number.trim() ? "Check the number: it doesn't look complete." : "Add their WhatsApp number.", "number");
     const refused = onAdd({ name: clean, phone });
     if (refused) return setError(refused);
-    setName("");
-    setNumber("");
+    onDraft(EMPTY);
     setError("");
     nameRef.current?.focus();
   };
@@ -77,7 +102,7 @@ function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code
   return (
     <form onSubmit={add} noValidate className="flex flex-col gap-5">
       <DraftField id={`${uid}-name`} label="Name on their film" error={error?.at === "name" ? error.text : undefined}>
-        <input id={`${uid}-name`} ref={nameRef} value={name} onChange={(e) => (setName(e.target.value), setError(""))} maxLength={LIMITS.nameMax} autoComplete="off" enterKeyHint="next" placeholder="e.g. Amma" aria-invalid={error?.at === "name"} aria-describedby={error?.at === "name" ? `${uid}-name-error` : undefined} className={fieldInput} />
+        <input id={`${uid}-name`} ref={nameRef} value={name} onChange={(e) => (onDraft({ name: e.target.value, number }), setError(""))} maxLength={LIMITS.nameMax} autoComplete="off" enterKeyHint="next" placeholder="e.g. Amma" aria-invalid={error?.at === "name"} aria-describedby={error?.at === "name" ? `${uid}-name-error` : undefined} className={fieldInput} />
       </DraftField>
       <div className="flex gap-4">
         <DraftField id={`${uid}-code`} label="Code" className="w-[4.6rem] shrink-0">
@@ -87,7 +112,7 @@ function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code
           </span>
         </DraftField>
         <DraftField id={`${uid}-number`} label="WhatsApp number" className="min-w-0 flex-1" error={error?.at === "number" ? error.text : undefined}>
-          <input id={`${uid}-number`} value={number} onChange={(e) => (setNumber(e.target.value), setError(""))} type="tel" autoComplete="off" enterKeyHint="done" placeholder="e.g. 98765 43210" aria-invalid={error?.at === "number"} aria-describedby={error?.at === "number" ? `${uid}-number-error` : undefined} className={fieldInput} />
+          <input id={`${uid}-number`} value={number} onChange={(e) => (onDraft({ name, number: e.target.value }), setError(""))} type="tel" autoComplete="off" enterKeyHint="done" placeholder="e.g. 98765 43210" aria-invalid={error?.at === "number"} aria-describedby={error?.at === "number" ? `${uid}-number-error` : undefined} className={fieldInput} />
         </DraftField>
       </div>
       {error?.at === "form" && (
@@ -95,7 +120,7 @@ function AddPerson({ code, onCode, onAdd, label }: { code: string; onCode: (code
           {error.text}
         </p>
       )}
-      <Button type="submit" className="self-start">
+      <Button ref={buttonRef} type="submit" className={`scroll-mb-48 self-start ${asked ? "is-asked" : ""}`}>
         {label}
       </Button>
     </form>
@@ -148,6 +173,9 @@ export default function Send() {
   const [step, setStep] = useState<Step>("people");
   const [list, setList] = useState<Person[]>([]);
   const [code, setCode] = useState("91");
+  const [draft, setDraft] = useState(EMPTY);
+  // How many times Next was tapped with someone still to add; 0 once they type or add.
+  const [asked, setAsked] = useState(0);
   const [note, setNote] = useState("");
   const [session, setSession] = useState<SenderSession | null>(null);
   const [link, setLink] = useState<LinkState | null>(null);
@@ -361,6 +389,16 @@ export default function Send() {
     return "";
   };
 
+  // Next with nobody added, or with someone typed and not added, who would be left out without a word.
+  const typed = Boolean(draft.name.trim() || draft.number.trim());
+  const typedName = cleanText(draft.name, LIMITS.nameMax);
+  const askText = !typed
+    ? "Nobody is on your list yet. Type their name and number, then tap “Add person”."
+    : list.length === 0
+      ? `Tap “Add person” first, to put ${typedName || "them"} on your list.`
+      : `${typedName || "This person"} isn't on your list yet. Tap “Add person”, or clear the fields to go on without them.`;
+  const next = () => (typed || !list.length ? setAsked(asked + 1) : setStep("link"));
+
   const remove = (p: Person) => setList(list.filter((o) => o.phone !== p.phone));
 
   const readFile = async (file: File | undefined) => {
@@ -413,6 +451,7 @@ export default function Send() {
     listRef.current = [];
     setProgress({});
     setList([]);
+    setDraft(EMPTY);
     setError("");
     setStep("people");
   };
@@ -500,8 +539,8 @@ export default function Send() {
         {!greeting ? (
           <GoButton onClick={() => navigate("/")}>Make a New Year greeting</GoButton>
         ) : step === "people" ? (
-          <div key="people" className="swap-in flex flex-col gap-4">
-            <AddPerson code={code} onCode={setCode} onAdd={add} label="Add person" />
+          <div key="people" onInput={() => setAsked(0)} onSubmit={() => setAsked(0)} className="swap-in flex flex-col gap-4">
+            <AddPerson code={code} onCode={setCode} draft={draft} onDraft={setDraft} onAdd={add} label="Add person" asked={asked} />
             <label className={`${ringLabel} self-start`}>
               <FileUp className="size-4" aria-hidden="true" />
               Upload a CSV file instead
@@ -532,8 +571,16 @@ export default function Send() {
                 </ul>
               </section>
             )}
-            <div className="sticky bottom-3 z-10">
-              <GoButton className="w-full" disabled={!list.length} onClick={() => setStep("link")}>
+            <div className="sticky bottom-3 z-10 flex flex-col gap-3">
+              {/* Beside the button that was tapped: a notice at the top of the screen goes unseen. */}
+              <div role="alert" className="empty:hidden">
+                {asked > 0 && (
+                  <p key={asked} className="swap-in rounded-2xl bg-starlight px-4 py-3 text-center text-[0.95rem] font-medium leading-snug text-night-900 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.5)] text-balance [overflow-wrap:anywhere]">
+                    {askText}
+                  </p>
+                )}
+              </div>
+              <GoButton className="w-full" onClick={next}>
                 {linked ? "Next: send" : "Next: link WhatsApp"}
               </GoButton>
             </div>
@@ -658,7 +705,7 @@ export default function Send() {
                 <details className="flex flex-col">
                   <summary className={`${ringLabel} list-none`}>Add one more person</summary>
                   <div className="pt-3">
-                    <AddPerson code={code} onCode={setCode} onAdd={add} label="Add and send" />
+                    <AddPerson code={code} onCode={setCode} draft={draft} onDraft={setDraft} onAdd={add} label="Add and send" />
                   </div>
                 </details>
                 <Button variant="quiet" onClick={() => stopper.current?.abort()}>

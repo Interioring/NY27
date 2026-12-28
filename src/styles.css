@@ -492,6 +492,29 @@ textarea {
 .star-ring {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--star-ring, #f0d6a0) 42%, transparent);
 }
+/* The ring a notice is pointing at ("Tap Add person"): lit, with three slow ripples of light. */
+.star-ring.is-asked {
+  color: var(--color-starlight);
+  box-shadow: inset 0 0 0 2px var(--color-gold);
+  animation: asked 1.4s var(--ease-out-expo) 3;
+}
+@keyframes asked {
+  from {
+    box-shadow:
+      inset 0 0 0 2px var(--color-gold),
+      0 0 0 0 color-mix(in srgb, var(--color-gold) 60%, transparent);
+  }
+  to {
+    box-shadow:
+      inset 0 0 0 2px var(--color-gold),
+      0 0 0 0.9rem transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .star-ring.is-asked {
+    animation: none;
+  }
+}
 
 /* Outside the layer below, so it outranks the site-wide focus ring: on the gallery floor,
    the lamp and the lit floor are the focus indicator. */

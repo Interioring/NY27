@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { MARK_PATH } from "../greeting/brand.ts";
 
 type Variant = "flame" | "ring" | "quiet";
@@ -20,7 +20,7 @@ export function Button({
   className = "",
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; children: ReactNode }) {
+}: ComponentProps<"button"> & { variant?: Variant; children: ReactNode }) {
   return (
     <button type="button" className={`${base} ${variants[variant]} ${className}`} {...rest}>
       {children}
