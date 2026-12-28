@@ -10,6 +10,15 @@ with their own name as a video. Numbers not on WhatsApp are skipped.
   starts by itself once linked: each number is checked and, when found, sent. People can be added while it runs.
 - **Next waits for "Add person":** tapped with nobody on the list, or with someone typed but not added (who
   would be left out), it stays on the step, says so just above the button, and lights "Add person".
+- **Reading a CSV** (`parseContacts` in `shared/contacts.ts`): headings are read word by word, so "Customer Name",
+  "customer_name", "Mobile No." and "WhatsApp Number" all count. A name must have a letter in it, so a serial
+  number is never one. Nothing is guessed: where the file doesn't say which column holds the names, the page asks
+  for the headings "Name" and "Phone" instead of using a city, and an order number is never taken for a phone.
+  A number's own country code counts whatever stands before its + (a hidden mark, an apostrophe, a bracket, "tel:"),
+  and a cell that could be read two ways ("Phone 2: +65…") is left out. A + that is missing can't be known: Excel
+  drops it from a number it doesn't keep as text, and the ten digits of `6591234567` then read as an Indian number.
+  Every row left out is listed with its row number and the reason (no name, no phone number, listed twice, a number
+  the spreadsheet mangled…), and goes from that list once the person is added by hand.
 - **Unlinking:** while linked, the top of the page reads "Your WhatsApp is linked" with **Log out**. The page
   also unlinks by itself when the send finishes or the page closes. A link that ends any other way (idle, a
   sender restart, logged out on the phone) stops the send, and the page says so in the card's place.
@@ -18,7 +27,12 @@ with their own name as a video. Numbers not on WhatsApp are skipped.
   `server.ts` the entry). It keeps no database and logs no names or numbers. WhatsApp sign-in keys
   sit in a temporary folder, and are deleted when the send finishes, the page closes, the link is
   idle for 15 minutes, or the server stops.
-- Limits: 100 people per send, 100 videos a day per WhatsApp number (held in memory, so a restart
+- **More than 100 people:** a list holds up to 500 (`MAX_LIST`) and goes out 100 a day (`MAX_CONTACTS`); the page says
+  so under the list. When the day's sends are used up it unlinks, says "That's all for today" and offers **Save the
+  remaining people**: a CSV of those still to go, to upload the next day, because the page keeps no contacts and doesn't
+  know tomorrow who got it. People already sent to, or not on WhatsApp, are never in the file. Leaving or closing the
+  page before saving it asks first. A send that stops for another reason offers the same file.
+- Limits: 100 people per link, 100 videos a day per WhatsApp number (the day starts at 5:30 am India time; held in memory, so a restart
   resets it), 8–15 s between sends, 3 failures in a row stop the link, 6 new links an hour per address.
 
 ## The risk
