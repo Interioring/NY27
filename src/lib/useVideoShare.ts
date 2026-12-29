@@ -3,7 +3,7 @@ import type { SceneData } from "../greeting/frame.ts";
 import type { Film } from "../greeting/film.ts";
 import { ExportCancelled, detectExport, type ExportMethod } from "../export/exportVideo.ts";
 import { track } from "./analytics.ts";
-import { canShareFile, copyText, downloadBlob, isInAppBrowser, shareFile, shareVideoWithText, whatsappTextHref } from "./share.ts";
+import { canShareFile, copyText, downloadBlob, isAppleTouch, isInAppBrowser, shareFile, shareVideoWithText, whatsappTextHref } from "./share.ts";
 import { madeVideo, makeVideo, recallVideo, videoJob, videoWanted, type MadeVideo, type VideoJob } from "./videoStore.ts";
 
 export type VideoState =
@@ -12,6 +12,9 @@ export type VideoState =
   | { kind: "ready"; file: File; blob: Blob; withMusic: boolean }
   | { kind: "failed"; message: string }
   | { kind: "unsupported" };
+
+/** Where "Download video" has got to. One button shows all of it, in one place (`SaveVideoAction`). */
+export type SaveState = { kind: "download" } | { kind: "working"; progress: number } | { kind: "ready" } | { kind: "saved" } | { kind: "failed" };
 
 export interface VideoShareOptions {
   /** The greeting's id ("" until it is here): its video is made once and kept under it (videoStore.ts). */
@@ -57,6 +60,7 @@ export function useVideoShare(options: VideoShareOptions) {
   const [revealed, setRevealed] = useState(false);
   const [stepsFile, setStepsFile] = useState<string | null>(null);
   const revealedRef = useRef(false);
+  const [saved, setSaved] = useState(false);
   // The video is being made because "Send on WhatsApp" was tapped: say so, and send it when done.
   const forWhatsAppRef = useRef(false);
   // The video being made that this page follows.
@@ -98,6 +102,7 @@ export function useVideoShare(options: VideoShareOptions) {
     if (result === "cancelled") return;
     // No share sheet for files (a computer): save the attachment and show how to add the caption.
     downloadBlob(blob, file.name);
+    setSaved(true);
     const copied = await copying;
     setStepsFile(file.name);
     say(copied ? "Caption copied." : "Use Copy caption to get the wish.");
@@ -109,6 +114,7 @@ export function useVideoShare(options: VideoShareOptions) {
     const state = readyState(v);
     setVideo(state);
     if (send && state.kind === "ready" && forWhatsAppRef.current && revealedRef.current) void sendVideo(state.file, state.blob);
+    else if (send && revealedRef.current && !forWhatsAppRef.current) say(v.withMusic ? "Your video is ready. Tap Save video." : "Your video is ready, without music. Tap Save video.");
   };
 
   const leaveJob = () => {
@@ -142,6 +148,7 @@ export function useVideoShare(options: VideoShareOptions) {
       return;
     }
     blockedRef.current = false;
+    setSaved(false);
     const kept = await recallVideo(id);
     if (openRef.current !== id) return; // left while looking
     if (kept) {
@@ -186,15 +193,26 @@ export function useVideoShare(options: VideoShareOptions) {
 
   const saveVideo = async (file: File, blob: Blob) => {
     videoWanted(opts.current.id);
-    // One save, one count, even when the share sheet is closed and it downloads instead.
-    const viaSheet = canShareFile(file);
-    if (viaSheet) {
-      track("share_video");
-      if (await shareFile(file)) return;
+    // An iPhone saves to Photos from its share sheet. Elsewhere the sheet only sends, so the file is downloaded.
+    if (canShareFile(file) && (isAppleTouch() || isInAppBrowser())) {
+      const result = await shareFile(file);
+      if (result === "cancelled") return;
+      if (result === "done") {
+        track("share_video");
+        setSaved(true);
+        // The page isn't told what was picked in the sheet.
+        say(isAppleTouch() ? "Done. If you chose Save Video, it's in Photos." : "Done.");
+        return;
+      }
     }
-    if (!viaSheet) track("download_video");
+    track("download_video");
     downloadBlob(blob, file.name);
-    say(isInAppBrowser() ? "If nothing downloads, open this page in Chrome or Safari." : "Downloading your video. Check your Downloads.");
+    if (isInAppBrowser()) {
+      say("If nothing downloads, open this page in Chrome or Safari.");
+      return;
+    }
+    setSaved(true);
+    say("Video saved. Look in your Downloads.");
   };
 
   /** "Send on WhatsApp": the video if it's ready; the link where no video can be made; else make it and send it. */
@@ -225,6 +243,16 @@ export function useVideoShare(options: VideoShareOptions) {
     else videoWanted(id);
   };
 
+  const save: SaveState = saved
+    ? { kind: "saved" }
+    : !revealed
+      ? { kind: "download" }
+      : video.kind === "working" && !forWhatsAppRef.current
+        ? { kind: "working", progress: video.progress }
+        : video.kind === "ready" || video.kind === "failed"
+          ? { kind: video.kind }
+          : { kind: "download" };
+
   /** A tap on the Send button while the video is still being made: send it the moment it's ready. */
   const askEarly = () => {
     forWhatsAppRef.current = true;
@@ -247,6 +275,7 @@ export function useVideoShare(options: VideoShareOptions) {
     saveVideo,
     downloadVideo,
     askEarly,
-    cancel: () => jobRef.current?.job.cancel(),
+    /** For `SaveVideoAction`. */
+    save,
   };
 }

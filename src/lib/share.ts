@@ -58,13 +58,18 @@ export function canShareFile(file: File): boolean {
   }
 }
 
-export async function shareFile(file: File): Promise<boolean> {
+export async function shareFile(file: File): Promise<"done" | "cancelled" | "failed"> {
   try {
     await navigator.share({ files: [file], title: "New Year 2027 greeting" });
-    return true;
-  } catch {
-    return false;
+    return "done";
+  } catch (err) {
+    return err instanceof DOMException && err.name === "AbortError" ? "cancelled" : "failed";
   }
+}
+
+/** An iPhone or iPad (which calls itself a Mac): "Save Video" in its share sheet is the way into Photos. */
+export function isAppleTouch(nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator): boolean {
+  return /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
 }
 
 /**

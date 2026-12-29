@@ -108,8 +108,9 @@ export class VideoMaker {
       const failed = page.getByRole("alert");
       await save.or(failed).first().waitFor({ timeout: 180_000 });
       if (await failed.isVisible()) throw new Error((await failed.innerText()).trim());
-      // The page says "Video with music." (it said "Music included" until December 2026).
-      const withMusic = await page.getByText(/Video with music|Music included/).first().isVisible();
+      // The page only speaks up when there is no music: "Your video is ready, without music."
+      // (Until 29 Dec 2026 it said "Video with music." or "Video without music.")
+      const withMusic = !(await page.getByText(/without music/i).first().isVisible());
       const [download] = await Promise.all([page.waitForEvent("download", { timeout: 60_000 }), save.click()]);
       await download.saveAs(outPath);
       // The stand-in kept the score (or the silence the site puts in when its score fails): put it in.

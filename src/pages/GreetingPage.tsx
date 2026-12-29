@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, Check, Download, Link2, MessageCircle, RotateCcw, PencilLine, Flag, Music2, VolumeX, UserPlus, SkipForward } from "lucide-react";
+import { Building2, Check, Link2, MessageCircle, RotateCcw, PencilLine, Flag, Music2, VolumeX, UserPlus, SkipForward } from "lucide-react";
 import { MusicPlayer } from "../audio/player.ts";
 import { greetingPath, type Greeting } from "../../shared/greeting.ts";
 import { filmStyleLine, filmStyleOf } from "../../shared/filmStyles.ts";
@@ -25,7 +25,7 @@ import { copyText, videoFilename } from "../lib/share.ts";
 import { greetingScene, greetingWords } from "../lib/greetingShare.ts";
 import { useVideoShare } from "../lib/useVideoShare.ts";
 import { midnightFilm } from "../midnight/film.ts";
-import { ExportProgress, IconAction, PreparingButton, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
+import { IconAction, PreparingButton, SaveVideoAction, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
 import { useSenderOnline } from "../lib/sender.ts";
 import { HalfAction, SendManyButton } from "../components/SendManyButton.tsx";
 
@@ -260,7 +260,7 @@ export function GreetingPage({ id }: { id: string }) {
   // Once the actions are up, a phone's film is small and the top buttons fold to their icons, clear of it.
   const folded = phone && showActions;
   // On a phone the two ways to reach more people share a row.
-  const paired = phone && mine && sendMany && view.kind !== "working";
+  const paired = phone && mine && sendMany;
   const { postText, caption, linkFor } = words!;
 
   // Copy buttons confirm in place ("Copied"); only a failure needs words of its own.
@@ -425,53 +425,22 @@ export function GreetingPage({ id }: { id: string }) {
         ) : (
           <div key="actions" className="swap-in mx-auto flex w-full max-w-[28rem] flex-col gap-3 phone:gap-2">
             {view.kind === "working" && share.forWhatsApp ? (
-              <div key="preparing" className="swap-in flex flex-col gap-1">
-                <PreparingButton progress={view.progress} asked onTap={() => say("Almost ready. WhatsApp opens as soon as it's done.")} />
-              </div>
-            ) : view.kind === "working" ? (
-              <div key="progress" className="swap-in">
-                <ExportProgress
-                  progress={view.progress}
-                  label={share.forWhatsApp ? "Making your video for WhatsApp" : "Drawing your video"}
-                  onCancel={share.cancel}
-                />
-              </div>
-            ) : view.kind === "ready" ? (
-              <div key="ready" className="swap-in flex flex-col gap-2">
-                <Button variant="flame" onClick={() => void share.sendVideo(view.file, view.blob)}>
-                  <MessageCircle className="size-5" strokeWidth={2} aria-hidden="true" />
-                  {share.forWhatsApp ? "Tap to Send on WhatsApp" : "Send on WhatsApp"}
-                </Button>
-                <p className="text-center text-[0.9rem] leading-snug text-ink-dim text-pretty">
-                  {view.withMusic ? "Video with music. " : "Video without music. "}
-                  <button
-                    type="button"
-                    onClick={() => void share.saveVideo(view.file, view.blob)}
-                    className="-my-2 inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 hover:text-starlight"
-                  >
-                    Save video
-                  </button>
-                </p>
-              </div>
+              <PreparingButton key="preparing" progress={view.progress} asked onTap={() => say("Almost ready. WhatsApp opens as soon as it's done.")} />
             ) : mine && video.kind === "working" ? (
-              <div key="preparing" className="flex flex-col gap-1">
-                {/* Asked early: send the moment it's ready (the phone may want one more tap by then). */}
-                <PreparingButton progress={video.progress} asked={false} onTap={share.askEarly} />
-              </div>
-            ) : mine ? (
-              <div key="send" className="flex flex-col gap-1">
-                <Button variant="flame" onClick={share.sendOnWhatsApp}>
-                  <MessageCircle className="size-5" strokeWidth={2} aria-hidden="true" />
-                  Send on WhatsApp
-                </Button>
-              </div>
+              // Asked early: send the moment it's ready (the phone may want one more tap by then).
+              <PreparingButton key="preparing" progress={video.progress} asked={false} onTap={share.askEarly} />
+            ) : mine || (view.kind === "ready" && share.forWhatsApp) ? (
+              <Button key="send" variant="flame" onClick={share.sendOnWhatsApp}>
+                <MessageCircle className="size-5" strokeWidth={2} aria-hidden="true" />
+                {view.kind === "ready" && share.forWhatsApp ? "Tap to Send on WhatsApp" : "Send on WhatsApp"}
+              </Button>
             ) : (
               <Button key="send" variant="flame" onClick={greeting.senderName && !brand ? sendBack : () => makeOwn()} className="min-w-0">
                 <span className="truncate">{greeting.senderName && !brand ? `Send one back to ${greeting.senderName}` : "Make one for someone"}</span>
               </Button>
             )}
 
-            {mine && sendMany && view.kind !== "working" && !phone && <SendManyButton greeting={greeting} />}
+            {mine && sendMany && !phone && <SendManyButton greeting={greeting} />}
             {paired && (
               <div className="flex gap-2">
                 <SendManyButton greeting={greeting} half />
@@ -482,17 +451,11 @@ export function GreetingPage({ id }: { id: string }) {
             {view.kind === "failed" && <VideoProblem kind="failed" message={view.message} />}
             {view.kind === "unsupported" && <VideoProblem kind="unsupported" />}
 
-            {view.kind !== "working" && <PostMessageCard text={postText} onCopy={copyPostMessage} onOpen={() => setMessageOpen(true)} />}
+            <PostMessageCard text={postText} onCopy={copyPostMessage} onOpen={() => setMessageOpen(true)} />
 
             <div className="grid auto-cols-fr grid-flow-col gap-1.5 phone:*:min-h-13">
-              {view.kind !== "ready" && view.kind !== "working" && (
-                <IconAction label={view.kind === "failed" ? "Try download again" : "Download video"}
-                  onClick={share.downloadVideo}
-                >
-                  <Download className="size-5" strokeWidth={1.8} aria-hidden="true" />
-                </IconAction>
-              )}
-              {!mine && view.kind !== "working" ? (
+              <SaveVideoAction state={share.save} onClick={share.downloadVideo} say={say} />
+              {!mine ? (
                 <IconAction label="WhatsApp" onClick={share.sendOnWhatsApp}>
                   <MessageCircle className="size-5" strokeWidth={1.8} aria-hidden="true" />
                 </IconAction>
@@ -504,21 +467,21 @@ export function GreetingPage({ id }: { id: string }) {
                   <Link2 className="size-5" strokeWidth={1.8} aria-hidden="true" />
                 )}
               </IconAction>
-              {mine && view.kind !== "ready" && (
+              {mine && (
                 <IconAction label="Edit" onClick={editThis}>
                   <PencilLine className="size-5" strokeWidth={1.8} aria-hidden="true" />
                 </IconAction>
               )}
             </div>
 
-            {mine && view.kind !== "working" && !paired && (
+            {mine && !paired && (
               <Button onClick={makeAnother}>
                 <UserPlus className="size-[1.1rem]" strokeWidth={1.8} aria-hidden="true" />
                 Make one for someone else
               </Button>
             )}
 
-            {!mine && view.kind !== "working" && view.kind !== "ready" && (
+            {!mine && (
               <div className="flex min-h-11 items-center justify-end gap-1 text-[0.8rem]">
                 {greeting.senderName && !confirmReport && (
                   <button
@@ -573,18 +536,16 @@ export function GreetingPage({ id }: { id: string }) {
               </div>
             )}
 
-            {view.kind !== "working" && (
-              <button
-                type="button"
-                onClick={toStudio}
-                className="mx-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[0.9rem] text-ink-dim underline-offset-4 hover:text-starlight hover:underline"
-              >
-                <Building2 className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                {/* One line on every phone. */}
-                <span className="hidden min-[480px]:inline">Liked this? Create your own branded wish for your business</span>
-                <span className="min-[480px]:hidden">Liked this? Make one for your business</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={toStudio}
+              className="mx-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[0.9rem] text-ink-dim underline-offset-4 hover:text-starlight hover:underline"
+            >
+              <Building2 className="size-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              {/* One line on every phone. */}
+              <span className="hidden min-[480px]:inline">Liked this? Create your own branded wish for your business</span>
+              <span className="min-[480px]:hidden">Liked this? Make one for your business</span>
+            </button>
           </div>
         )}
       </section>

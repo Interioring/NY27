@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ClipboardCopy, MessageCircle } from "lucide-react";
+import { Check, ClipboardCopy, Download, MessageCircle } from "lucide-react";
 import { Button, ProgressLine } from "./ui.tsx";
 import { isInAppBrowser } from "../lib/share.ts";
+import type { SaveState } from "../lib/useVideoShare.ts";
 
 /**
  * The parts of a greeting's share actions that the greeting page (/g/:id) and the
  * business studio's last step both show: the icon actions, the Send button while the
- * video is being made, the export's progress, and the steps for WhatsApp on a computer.
+ * video is being made, saving the video, and the steps for WhatsApp on a computer.
  */
 
 export function IconAction({
@@ -190,25 +191,34 @@ export function PreparingButton({ progress, asked, onTap }: { progress: number; 
   );
 }
 
-/** Export progress as the site's line lighting from the left, not a spinner. */
-export function ExportProgress({ progress, label, onCancel }: { progress: number; label: string; onCancel: () => void }) {
-  const pct = Math.round(progress * 100);
+const SAVE_LABEL = { download: "Download video", ready: "Save video", saved: "Video saved", failed: "Try download again" };
+
+/**
+ * "Download video", which becomes its own progress, then "Save video", then "Video saved", all in the
+ * same place (the user's request, 29 Dec 2026: Save video used to turn up as a line somewhere else, and
+ * nothing said the video had been saved). An iPhone needs that second tap to open its share sheet.
+ * scripts/lib/video.mjs presses "Download video" and "Save video" by name.
+ */
+export function SaveVideoAction({ state, onClick, say }: { state: SaveState; onClick: () => void; say: (message: string) => void }) {
+  if (state.kind === "working") {
+    const pct = Math.round(state.progress * 100);
+    return (
+      <IconAction label={`Making ${pct}%`} onClick={() => say("Your video is being made. Keep this screen open.")} lit>
+        <svg viewBox="0 0 20 20" className="size-5 -rotate-90" fill="none" strokeWidth={2.2} aria-hidden="true">
+          <circle cx="10" cy="10" r="8" stroke="currentColor" opacity={0.25} />
+          <circle cx="10" cy="10" r="8" stroke="currentColor" strokeLinecap="round" pathLength={100} strokeDasharray={`${Math.max(3, pct)} 100`} />
+        </svg>
+      </IconAction>
+    );
+  }
   return (
-    <div className="flex flex-col gap-2" role="status" aria-live="polite">
-      <div className="flex items-baseline justify-between text-[0.95rem]">
-        <span className="font-semibold text-ink">{label}</span>
-        <span className="tabular-nums text-gold">{pct}%</span>
-      </div>
-      <div className="flex h-3 items-center" aria-hidden="true">
-        <ProgressLine value={pct} className="flex-1" />
-      </div>
-      <div className="flex justify-between gap-3 text-[0.9rem] text-ink-faint">
-        <span>Keep this screen open. It takes a few seconds.</span>
-        <button type="button" onClick={onCancel} className="min-h-8 text-ink-dim underline underline-offset-4 hover:text-starlight">
-          Cancel
-        </button>
-      </div>
-    </div>
+    <IconAction label={SAVE_LABEL[state.kind]} onClick={onClick} lit={state.kind === "ready" || state.kind === "saved"}>
+      {state.kind === "saved" ? (
+        <Check key="saved" className="copied-pop size-5" strokeWidth={2.4} aria-hidden="true" />
+      ) : (
+        <Download key={state.kind} className={`size-5 ${state.kind === "ready" ? "copied-pop" : ""}`} strokeWidth={state.kind === "ready" ? 2.2 : 1.8} aria-hidden="true" />
+      )}
+    </IconAction>
   );
 }
 

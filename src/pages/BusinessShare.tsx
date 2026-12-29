@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, MessageCircle, Music2, PencilLine, RotateCcw, UserPlus, VolumeX, Download } from "lucide-react";
+import { ExternalLink, MessageCircle, Music2, PencilLine, RotateCcw, UserPlus, VolumeX } from "lucide-react";
 import type { Greeting } from "../../shared/greeting.ts";
 import { filmStyleLine, filmStyleOf } from "../../shared/filmStyles.ts";
 import { milestonesLine } from "../../shared/milestones.ts";
 import { MusicPlayer } from "../audio/player.ts";
 import { FilmPreview } from "../components/FilmPreview.tsx";
 import { PostMessageCard, PostMessageView } from "../components/PostMessage.tsx";
-import { CopyButton, ExportProgress, IconAction, PreparingButton, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
+import { CopyButton, IconAction, PreparingButton, SaveVideoAction, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
 import { Button } from "../components/ui.tsx";
 import { GoButton } from "../components/StudioButtons.tsx";
 import { track } from "../lib/analytics.ts";
@@ -203,34 +203,16 @@ export function ShareStep({
           <div key="actions" className="swap-in flex flex-col gap-3">
             {view.kind === "working" && share.forWhatsApp ? (
               <PreparingButton progress={view.progress} asked onTap={() => say("Almost ready. WhatsApp opens as soon as it's done.")} />
-            ) : view.kind === "working" ? (
-              <ExportProgress progress={view.progress} label="Drawing your video" onCancel={share.cancel} />
-            ) : view.kind === "ready" ? (
-              <div className="flex flex-col gap-2">
-                <GoButton icon={<MessageCircle className="size-5 shrink-0" strokeWidth={2} aria-hidden="true" />} onClick={() => void share.sendVideo(view.file, view.blob)}>
-                  {share.forWhatsApp ? "Tap to Send on WhatsApp" : "Send on WhatsApp"}
-                </GoButton>
-                <p className="text-center text-[0.9rem] leading-snug text-ink-dim text-pretty">
-                  {view.withMusic ? "Video with music. " : "Video without music. "}
-                  <button
-                    type="button"
-                    onClick={() => void share.saveVideo(view.file, view.blob)}
-                    className="-my-2 inline-flex min-h-11 items-center font-medium text-ink underline underline-offset-4 hover:text-starlight"
-                  >
-                    Save video
-                  </button>
-                </p>
-              </div>
             ) : video.kind === "working" ? (
               // Asked early: send the moment it's ready (the phone may want one more tap by then).
               <PreparingButton progress={video.progress} asked={false} onTap={share.askEarly} />
             ) : (
               <GoButton icon={<MessageCircle className="size-5 shrink-0" strokeWidth={2} aria-hidden="true" />} onClick={share.sendOnWhatsApp}>
-                Send on WhatsApp
+                {view.kind === "ready" && share.forWhatsApp ? "Tap to Send on WhatsApp" : "Send on WhatsApp"}
               </GoButton>
             )}
 
-            {sendMany && view.kind !== "working" && <SendManyButton greeting={greeting} />}
+            {sendMany && <SendManyButton greeting={greeting} />}
 
             {view.kind === "failed" && <VideoProblem kind="failed" message={view.message} linkWhere="below" />}
             {view.kind === "unsupported" && <VideoProblem kind="unsupported" />}
@@ -250,14 +232,10 @@ export function ShareStep({
               <CopyButton onCopy={copyLink} label="Copy link" done="Link copied" />
             </div>
 
-            {view.kind !== "working" && <PostMessageCard text={words.postText} onCopy={copyPostMessage} onOpen={() => setMessageOpen(true)} />}
+            <PostMessageCard text={words.postText} onCopy={copyPostMessage} onOpen={() => setMessageOpen(true)} />
 
             <div className="grid auto-cols-fr grid-flow-col gap-1.5">
-              {view.kind !== "ready" && view.kind !== "working" && (
-                <IconAction label={view.kind === "failed" ? "Try download again" : "Download video"} onClick={share.downloadVideo}>
-                  <Download className="size-5" strokeWidth={1.8} aria-hidden="true" />
-                </IconAction>
-              )}
+              <SaveVideoAction state={share.save} onClick={share.downloadVideo} say={say} />
               <IconAction label="Open greeting" onClick={onOpen}>
                 <ExternalLink className="size-5" strokeWidth={1.8} aria-hidden="true" />
               </IconAction>
