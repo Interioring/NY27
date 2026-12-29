@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SceneData } from "../greeting/frame.ts";
 import type { Film } from "../greeting/film.ts";
-import { ExportCancelled, detectExport, exportGreetingVideo, type ExportMethod } from "../export/exportVideo.ts";
+import { ExportCancelled, detectExport, type ExportMethod } from "../export/exportVideo.ts";
 import { track } from "./analytics.ts";
 import { canShareFile, copyText, downloadBlob, isInAppBrowser, shareFile, shareVideoWithText, whatsappTextHref } from "./share.ts";
+import { madeVideo, makeVideo, recallVideo, videoJob, videoWanted, type MadeVideo, type VideoJob } from "./videoStore.ts";
 
 export type VideoState =
   | { kind: "idle" }
@@ -13,6 +14,8 @@ export type VideoState =
   | { kind: "unsupported" };
 
 export interface VideoShareOptions {
+  /** The greeting's id ("" until it is here): its video is made once and kept under it (videoStore.ts). */
+  id: string;
   /** The greeting's film data, as the page draws it. */
   data: SceneData;
   film: Film;
@@ -37,38 +40,33 @@ export interface VideoShareOptions {
  * A video made ahead (`auto`) stays out of sight until it is asked for (`view`), so the
  * actions look as they always do until then; a tap while it is being made sends it the
  * moment it is ready, if the phone still counts that tap as fresh.
+ *
+ * The video itself is the greeting's, not this page's (videoStore.ts): leave for "Send to many" and
+ * come back, and it is ready, or as far on as it got.
  */
 export function useVideoShare(options: VideoShareOptions) {
   const opts = useRef(options);
   opts.current = options;
-  const [video, setVideo] = useState<VideoState>({ kind: "idle" });
+  const { id } = options;
+  const readyState = (v: MadeVideo): VideoState => ({ kind: "ready", file: new File([v.blob], opts.current.filename, { type: "video/mp4" }), blob: v.blob, withMusic: v.withMusic });
+  const [video, setVideo] = useState<VideoState>(() => {
+    const kept = madeVideo(id);
+    return kept ? readyState(kept) : { kind: "idle" };
+  });
   const [method, setMethod] = useState<ExportMethod | null | "checking">("checking");
   const [revealed, setRevealed] = useState(false);
   const [stepsFile, setStepsFile] = useState<string | null>(null);
   const revealedRef = useRef(false);
   // The video is being made because "Send on WhatsApp" was tapped: say so, and send it when done.
   const forWhatsAppRef = useRef(false);
-  const abortRef = useRef<AbortController | null>(null);
+  // The video being made that this page follows.
+  const jobRef = useRef<{ job: VideoJob; leave: () => void } | null>(null);
   const autoMadeRef = useRef(false);
 
   useEffect(() => {
     void detectExport().then(setMethod);
   }, []);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  // A video counts once, when someone wants it: from the start when a tap made it, or at the
-  // first tap to send or save one that was made ahead. One nobody asks for isn't counted.
-  const tallyRef = useRef({ asked: false, made: false, counted: false });
-  const tally = (patch: { asked?: boolean; made?: boolean }) => {
-    const v = tallyRef.current;
-    if (patch.asked && !v.asked) track("export_started");
-    Object.assign(v, patch);
-    if (v.asked && v.made && !v.counted) {
-      v.counted = true;
-      track("export_completed");
-    }
-  };
   // The phone wanted a fresh tap to open its share sheet: that tap finishes the same share.
   const blockedRef = useRef(false);
 
@@ -81,7 +79,7 @@ export function useVideoShare(options: VideoShareOptions) {
 
   /** Hand off from the tap so the native share sheet has user activation. */
   const sendVideo = async (file: File, blob: Blob) => {
-    tally({ asked: true });
+    videoWanted(opts.current.id);
     if (!blockedRef.current) track("share_whatsapp");
     blockedRef.current = false;
     const caption = opts.current.caption;
@@ -105,36 +103,72 @@ export function useVideoShare(options: VideoShareOptions) {
     say(copied ? "Caption copied." : "Use Copy caption to get the wish.");
   };
 
-  /** Make the MP4. `quiet`: made ahead for the sender, not asked for, so not counted until it is. */
+  /** Asked for while it was on its way: open WhatsApp now. If the phone says the tap has expired, the
+   *  button turns into "Tap to Send on WhatsApp" for one more tap. */
+  const show = (v: MadeVideo, send: boolean) => {
+    const state = readyState(v);
+    setVideo(state);
+    if (send && state.kind === "ready" && forWhatsAppRef.current && revealedRef.current) void sendVideo(state.file, state.blob);
+  };
+
+  const leaveJob = () => {
+    jobRef.current?.leave();
+    jobRef.current = null;
+  };
+
+  /** Show a video being made, whichever page began it. */
+  const follow = (job: VideoJob) => {
+    if (jobRef.current?.job === job) return;
+    leaveJob();
+    autoMadeRef.current = true;
+    setVideo({ kind: "working", progress: job.progress });
+    const leave = job.watch({ onProgress: (progress) => setVideo({ kind: "working", progress }), gentle: () => opts.current.gentle?.() ?? false });
+    jobRef.current = { job, leave };
+    const over = (then: () => void) => {
+      if (jobRef.current?.job !== job) return; // this page has been left
+      leaveJob();
+      then();
+    };
+    job.result.then(
+      (v) => over(() => show(v, true)),
+      (err: unknown) => over(() => setVideo(err instanceof ExportCancelled ? { kind: "idle" } : { kind: "failed", message: "This phone couldn't finish the video." })),
+    );
+  };
+
+  /** The MP4: the one kept for this greeting, else made now. `quiet`: ahead for the sender, not asked for, so not counted until it is. */
   const start = async (quiet = false) => {
     if (method === null) {
       setVideo({ kind: "unsupported" });
       return;
     }
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    setVideo({ kind: "working", progress: 0 });
-    tallyRef.current = { asked: false, made: false, counted: false };
     blockedRef.current = false;
-    if (!quiet) tally({ asked: true });
-    const { data, film, filename, gentle } = opts.current;
-    try {
-      const { blob, withMusic } = await exportGreetingVideo(data, (p) => setVideo({ kind: "working", progress: p }), ctrl.signal, film, gentle);
-      const file = new File([blob], filename, { type: "video/mp4" });
-      setVideo({ kind: "ready", file, blob, withMusic });
-      tally({ made: true });
-      // Asked for while it was being made: open WhatsApp now. If the phone says the tap has
-      // expired, the button turns into "Tap to Send on WhatsApp" for one more tap.
-      if (forWhatsAppRef.current && revealedRef.current) void sendVideo(file, blob);
-    } catch (err) {
-      if (err instanceof ExportCancelled) {
-        setVideo({ kind: "idle" });
-        return;
-      }
-      if (tallyRef.current.asked) track("export_failed");
-      setVideo({ kind: "failed", message: "This phone couldn't finish the video." });
+    const kept = await recallVideo(id);
+    if (openRef.current !== id) return; // left while looking
+    if (kept) {
+      show(kept, !quiet);
+      return;
     }
+    const { data, film } = opts.current;
+    const job = makeVideo(id, data, film);
+    if (!quiet) videoWanted(id);
+    follow(job);
   };
+
+  // Come back to a greeting: its video is here already, or still being made. Before anything is
+  // painted, so the button never says one thing and then another.
+  const openRef = useRef("");
+  useLayoutEffect(() => {
+    if (!id) return;
+    openRef.current = id;
+    const making = videoJob(id);
+    if (making) follow(making);
+    else void recallVideo(id).then((kept) => kept && openRef.current === id && !jobRef.current && setVideo((v) => (v.kind === "idle" ? readyState(kept) : v)));
+    return () => {
+      openRef.current = "";
+      leaveJob();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   // The sender's video starts as the greeting opens, alongside the film (which it gives way to),
   // so it is usually ready before the Send button is tapped: one tap then opens WhatsApp.
@@ -151,7 +185,7 @@ export function useVideoShare(options: VideoShareOptions) {
   }, [options.auto, video.kind, method]);
 
   const saveVideo = async (file: File, blob: Blob) => {
-    tally({ asked: true });
+    videoWanted(opts.current.id);
     // One save, one count, even when the share sheet is closed and it downloads instead.
     const viaSheet = canShareFile(file);
     if (viaSheet) {
@@ -177,7 +211,7 @@ export function useVideoShare(options: VideoShareOptions) {
     forWhatsAppRef.current = true;
     reveal();
     if (video.kind !== "working") void start();
-    else tally({ asked: true }); // the one being made shows its progress
+    else videoWanted(id); // the one being made shows its progress
   };
 
   const downloadVideo = () => {
@@ -188,14 +222,14 @@ export function useVideoShare(options: VideoShareOptions) {
     forWhatsAppRef.current = false;
     reveal();
     if (video.kind !== "working") void start();
-    else tally({ asked: true });
+    else videoWanted(id);
   };
 
   /** A tap on the Send button while the video is still being made: send it the moment it's ready. */
   const askEarly = () => {
     forWhatsAppRef.current = true;
     reveal();
-    tally({ asked: true });
+    videoWanted(id);
     say("Almost ready. WhatsApp opens as soon as it's done.");
   };
 
@@ -213,6 +247,6 @@ export function useVideoShare(options: VideoShareOptions) {
     saveVideo,
     downloadVideo,
     askEarly,
-    cancel: () => abortRef.current?.abort(),
+    cancel: () => jobRef.current?.job.cancel(),
   };
 }

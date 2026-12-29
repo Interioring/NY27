@@ -69,6 +69,7 @@ export function ShareStep({
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const share = useVideoShare({
+    id: greeting.id,
     data: scene,
     film: midnightFilm,
     filename: videoFilename(greeting.recipientName, "newyear", businessName || undefined),

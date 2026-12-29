@@ -18,6 +18,7 @@ import { midnightFilm } from "../midnight/film.ts";
 import { navigate } from "../lib/router.ts";
 import { BUSINESS_PATH } from "../lib/business.ts";
 import { checkNumbers, endLink, linkState, sendVideoTo, SenderError, startLink, unlink, type LinkState, type SenderSession } from "../lib/sender.ts";
+import { videosSettled } from "../lib/videoStore.ts";
 
 const KEPT = "diwali2026:send";
 const TITLE = "Send to many · New Year 2027";
@@ -456,6 +457,7 @@ export default function Send() {
         let video = videos.get(person.name);
         if (!video) {
           mark(person, "making", "0%");
+          await videosSettled(stop.signal); // the greeting's own video, if it is still being made
           video = await exportGreetingVideo(greetingScene(theirs), (f) => mark(person, "making", `${Math.round(f * 100)}%`), stop.signal, kit.film);
         }
         if (waiting().some((o) => o.name === person.name)) videos.set(person.name, video);

@@ -210,6 +210,7 @@ export function GreetingPage({ id }: { id: string }) {
   // film (which it gives way to), so one tap on "Send on WhatsApp" opens the share sheet with
   // it attached (the sheet needs that tap to be fresh).
   const share = useVideoShare({
+    id: ready && kit ? ready.id : "",
     data: sceneData,
     film: kit?.film ?? midnightFilm,
     filename: ready ? videoFilename(ready.recipientName, kit?.id ?? "newyear", ready.branding?.businessName) : "greeting.mp4",

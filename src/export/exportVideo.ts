@@ -104,8 +104,11 @@ export async function exportGreetingVideo(
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
   film: Film = midnightFilm,
-  /** While this says true (the film is playing on the page), each frame gives way a little, so playback stays smooth. */
-  gentle?: () => boolean,
+  /**
+   * Asked before each frame: true (the film is playing on the page) gives way a little, so playback
+   * stays smooth. It may take its time to answer, which holds the video where it is.
+   */
+  gentle?: () => boolean | Promise<boolean>,
 ): Promise<ExportResult> {
   await film.loadFonts(data, "video");
   const choice = await pickEncoder();
@@ -121,7 +124,7 @@ async function encodeWithWebCodecs(
   { config, width, height }: EncoderChoice,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
-  gentle?: () => boolean,
+  gentle?: () => boolean | Promise<boolean>,
 ): Promise<ExportResult> {
   const canvas = document.createElement("canvas");
   const renderer = film.create(canvas, "play");
@@ -162,7 +165,7 @@ async function encodeWithWebCodecs(
       encoder.encode(frame, { keyFrame: i % (FPS * KEYFRAME_EVERY_S) === 0 });
       frame.close();
       while (encoder.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 4));
-      if (gentle?.()) await new Promise((r) => setTimeout(r, 12));
+      if (await gentle?.()) await new Promise((r) => setTimeout(r, 12));
       if (i % 4 === 0) {
         onProgress((i + 1) / total);
         await new Promise((r) => setTimeout(r, 0));
