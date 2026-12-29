@@ -9,14 +9,14 @@ import { CopyButton } from "./ShareParts.tsx";
  */
 export function PostMessageCard({ text, onCopy, onOpen }: { text: string; onCopy: () => Promise<boolean>; onOpen: () => void }) {
   return (
-    <div className="star-ring flex items-center gap-2 rounded-2xl bg-night-900/45 py-1.5 pl-3.5 pr-1.5">
+    <div className="star-ring flex items-center gap-2 rounded-2xl bg-night-900/45 py-1.5 pl-3.5 pr-1.5 phone:py-0">
       <button
         type="button"
         onClick={onOpen}
         aria-label="Show the whole message to post"
-        className="min-w-0 flex-1 rounded-lg py-1 text-left"
+        className="min-w-0 flex-1 rounded-lg py-1 text-left phone:py-3"
       >
-        <span className="line-clamp-2 whitespace-pre-line text-[0.88rem] leading-snug text-ink-dim">{text}</span>
+        <span className="line-clamp-2 whitespace-pre-line text-[0.88rem] leading-snug text-ink-dim phone:line-clamp-1">{text}</span>
       </button>
       <CopyButton onCopy={onCopy} />
     </div>

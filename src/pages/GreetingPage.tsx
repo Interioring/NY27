@@ -7,6 +7,8 @@ import { milestonesLine } from "../../shared/milestones.ts";
 import { kitFor, kitNow, type OccasionKit } from "../lib/occasion.ts";
 import { filmSky, pageTheme } from "../lib/pageTheme.ts";
 import { usePageChrome } from "../lib/usePageChrome.ts";
+import { usePageStill } from "../lib/usePageStill.ts";
+import { usePhone } from "../lib/usePhone.ts";
 import { FADED_LOOK } from "../midnight/renderer.ts";
 import { isLightPalette, paletteOf } from "../midnight/palettes.ts";
 import { SceneCanvas } from "../components/SceneCanvas.tsx";
@@ -25,7 +27,7 @@ import { useVideoShare } from "../lib/useVideoShare.ts";
 import { midnightFilm } from "../midnight/film.ts";
 import { ExportProgress, IconAction, PreparingButton, VideoProblem, WhatsAppSteps } from "../components/ShareParts.tsx";
 import { useSenderOnline } from "../lib/sender.ts";
-import { SendManyButton } from "../components/SendManyButton.tsx";
+import { HalfAction, SendManyButton } from "../components/SendManyButton.tsx";
 
 type LoadState = { kind: "loading" } | { kind: "ready"; greeting: Greeting } | { kind: "missing"; message: string } | { kind: "error"; message: string };
 
@@ -34,6 +36,8 @@ type LoadState = { kind: "loading" } | { kind: "ready"; greeting: Greeting } | {
 // Both hold the message to post and end with the "Liked this?" link to the business studio.
 // The sender's stack is taller where "Send to many" is offered (the sender server is up).
 const ACTIONS_HEIGHT = { sender: 366, senderWithMany: 434, recipient: 332 };
+// A phone's stack is closer set, so the film it shares the screen with stays large enough to read.
+const PHONE_ACTIONS_HEIGHT = { sender: 312, senderWithMany: 312, recipient: 280 };
 // The full post message takes the actions' place; the film eases up to make room.
 const MESSAGE_HEIGHT = { sender: 312, recipient: 250 };
 // On a computer, the steps for WhatsApp: attach the downloaded video, paste the copied message as its caption.
@@ -70,6 +74,7 @@ export function GreetingPage({ id }: { id: string }) {
   const linkCopiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(linkCopiedTimer.current), []);
   const sendMany = useSenderOnline() === true;
+  const phone = usePhone();
   const [reported, setReported] = useState(false);
   // When the film on the page ends (performance.now()), so the video made alongside it gives way until then.
   const filmEndsAtRef = useRef(Number.POSITIVE_INFINITY);
@@ -226,6 +231,7 @@ export function GreetingPage({ id }: { id: string }) {
   // 2026: everything "according to the theme selected"). An old Diwali greeting has colours of its own.
   const filmStyle = load.kind === "ready" && load.greeting.occasion === "newyear" ? filmStyleOf(load.greeting.look) : null;
   usePageChrome(filmStyle);
+  usePageStill();
   const theme = filmStyle ? pageTheme(filmStyle) : undefined;
 
   if (load.kind !== "ready") {
@@ -249,7 +255,12 @@ export function GreetingPage({ id }: { id: string }) {
   // actions, Handover Day's lit ceiling on a phone) they get a dark pill of their own.
   const onLight = filmStyle === "handover" || isLightPalette(paletteOf(filmStyleOf(greeting.look)));
   // Room for whichever panel is showing: the open message, else the role's actions.
-  const panelHeight = stepsFile ? STEPS_HEIGHT : messageOpen ? (mine || captionOpen ? MESSAGE_HEIGHT.sender : MESSAGE_HEIGHT.recipient) : mine ? (sendMany ? ACTIONS_HEIGHT.senderWithMany : ACTIONS_HEIGHT.sender) : ACTIONS_HEIGHT.recipient;
+  const actionsHeight = phone ? PHONE_ACTIONS_HEIGHT : ACTIONS_HEIGHT;
+  const panelHeight = stepsFile ? STEPS_HEIGHT : messageOpen ? (mine || captionOpen ? MESSAGE_HEIGHT.sender : MESSAGE_HEIGHT.recipient) : mine ? (sendMany ? actionsHeight.senderWithMany : actionsHeight.sender) : actionsHeight.recipient;
+  // Once the actions are up, a phone's film is small and the top buttons fold to their icons, clear of it.
+  const folded = phone && showActions;
+  // On a phone the two ways to reach more people share a row.
+  const paired = phone && mine && sendMany && view.kind !== "working";
   const { postText, caption, linkFor } = words!;
 
   // Copy buttons confirm in place ("Copied"); only a failure needs words of its own.
@@ -314,7 +325,7 @@ export function GreetingPage({ id }: { id: string }) {
   };
 
   return (
-    <div className={`relative h-dvh overflow-hidden text-ink ${theme ? "style-themed" : ""} ${kit.ground}`} style={theme}>
+    <div className={`fixed inset-x-0 top-0 h-dvh overflow-hidden text-ink ${theme ? "style-themed" : ""} ${kit.ground}`} style={theme}>
       <h1 className="sr-only">
         A {kit.noun} greeting for {greeting.recipientName}
       </h1>
@@ -346,7 +357,7 @@ export function GreetingPage({ id }: { id: string }) {
         type="button"
         onClick={toggleMusic}
         disabled={music === "loading"}
-        className={`absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[0.9rem] font-medium transition-colors ${
+        className={`absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3.5 text-[0.9rem] font-medium transition-colors ${folded && music === "loading" ? "animate-pulse" : ""} ${
           music === "on"
             ? `text-ink-dim hover:text-starlight ${onLight ? "star-ring bg-night-950/85" : ""}`
             : `star-ring text-starlight hover:bg-night-700/70 ${onLight ? "bg-night-950/85" : "bg-night-900/40"}`
@@ -357,16 +368,16 @@ export function GreetingPage({ id }: { id: string }) {
         ) : (
           <Music2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
         )}
-        {music === "on" ? "Music off" : music === "loading" ? "Tuning…" : "Play with music"}
+        <TopLabel folded={folded}>{music === "on" ? "Music off" : music === "loading" ? "Tuning…" : "Play with music"}</TopLabel>
       </button>
 
       <button
         type="button"
         onClick={() => restart(music === "on")}
-        className={`absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[0.9rem] text-ink-dim hover:text-starlight ${onLight ? "star-ring bg-night-950/85" : ""} ${started ? "" : "invisible"}`}
+        className={`absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[0.9rem] text-ink-dim hover:text-starlight ${onLight ? "star-ring bg-night-950/85" : ""} ${started ? "" : "invisible"}`}
       >
         <RotateCcw className="size-4" strokeWidth={1.8} aria-hidden="true" />
-        Replay
+        <TopLabel folded={folded}>Replay</TopLabel>
       </button>
 
       {skippable && started && !showActions && (
@@ -382,10 +393,10 @@ export function GreetingPage({ id }: { id: string }) {
         ref={stackRef}
         aria-label="Share this greeting"
         inert={!showActions}
-        className={`absolute inset-x-0 bottom-0 z-10 flex flex-col px-5 pb-[max(0.9rem,env(safe-area-inset-bottom))] transition-[opacity,transform] duration-700 ease-[var(--ease-out-expo)] ${
+        className={`absolute inset-x-0 bottom-0 z-10 flex max-h-[calc(100%-10rem)] flex-col px-5 pb-[max(0.9rem,env(safe-area-inset-bottom))] [@media(max-height:34rem)]:overflow-y-auto [@media(max-height:34rem)]:overscroll-contain transition-[opacity,transform] duration-700 ease-[var(--ease-out-expo)] ${
           showActions ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0"
         }`}
-        style={{ minHeight: panelHeight }}
+        style={{ minHeight: `min(${panelHeight}px, 100% - 10rem)` }}
       >
         {/* Each state of the drawer takes the last one's place with the same eased rise. */}
         {stepsFile ? (
@@ -412,7 +423,7 @@ export function GreetingPage({ id }: { id: string }) {
             />
           </div>
         ) : (
-          <div key="actions" className="swap-in mx-auto flex w-full max-w-[28rem] flex-col gap-3">
+          <div key="actions" className="swap-in mx-auto flex w-full max-w-[28rem] flex-col gap-3 phone:gap-2">
             {view.kind === "working" && share.forWhatsApp ? (
               <div key="preparing" className="swap-in flex flex-col gap-1">
                 <PreparingButton progress={view.progress} asked onTap={() => say("Almost ready. WhatsApp opens as soon as it's done.")} />
@@ -460,14 +471,20 @@ export function GreetingPage({ id }: { id: string }) {
               </Button>
             )}
 
-            {mine && sendMany && view.kind !== "working" && <SendManyButton greeting={greeting} />}
+            {mine && sendMany && view.kind !== "working" && !phone && <SendManyButton greeting={greeting} />}
+            {paired && (
+              <div className="flex gap-2">
+                <SendManyButton greeting={greeting} half />
+                <HalfAction icon={<UserPlus className="size-[1.1rem]" strokeWidth={2} />} title="Make another" line="For someone else" onClick={makeAnother} />
+              </div>
+            )}
 
             {view.kind === "failed" && <VideoProblem kind="failed" message={view.message} />}
             {view.kind === "unsupported" && <VideoProblem kind="unsupported" />}
 
             {view.kind !== "working" && <PostMessageCard text={postText} onCopy={copyPostMessage} onOpen={() => setMessageOpen(true)} />}
 
-            <div className="grid auto-cols-fr grid-flow-col gap-1.5">
+            <div className="grid auto-cols-fr grid-flow-col gap-1.5 phone:*:min-h-13">
               {view.kind !== "ready" && view.kind !== "working" && (
                 <IconAction label={view.kind === "failed" ? "Try download again" : "Download video"}
                   onClick={share.downloadVideo}
@@ -494,7 +511,7 @@ export function GreetingPage({ id }: { id: string }) {
               )}
             </div>
 
-            {mine && view.kind !== "working" && (
+            {mine && view.kind !== "working" && !paired && (
               <Button onClick={makeAnother}>
                 <UserPlus className="size-[1.1rem]" strokeWidth={1.8} aria-hidden="true" />
                 Make one for someone else
@@ -580,6 +597,17 @@ export function GreetingPage({ id }: { id: string }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The words of a button at the top of the film. Folded, only its icon shows; its name is still read out. */
+function TopLabel({ folded, children }: { folded: boolean; children: string }) {
+  return (
+    <span
+      className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,padding] duration-500 ease-[var(--ease-out-expo)] ${folded ? "max-w-0 pl-0 opacity-0" : "max-w-40 pl-1.5 opacity-100"}`}
+    >
+      {children}
+    </span>
   );
 }
 

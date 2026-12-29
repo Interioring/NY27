@@ -59,6 +59,13 @@
  * the ink; champagne gold is kept for lit things: the name, the one active control,
  * focus. Amber is spark heat, coral is only for errors.
  */
+/* Narrow screens, and a phone on its side; the same query as src/lib/usePhone.ts. */
+@custom-variant phone {
+  @media (max-width: 639.98px), (max-height: 34rem) {
+    @slot;
+  }
+}
+
 @theme {
   --font-display: "Bodoni Moda", "Eczar", Georgia, serif;
   --font-ui: "Anek Latin", system-ui, sans-serif;
@@ -96,10 +103,27 @@ body,
   min-height: 100%;
 }
 
+/* Safari reads this from the root, Chrome from either. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   background: var(--color-night-950);
-  overscroll-behavior: none;
+}
+
+/* A page of one screen that never moves (src/lib/usePageStill.ts). */
+.page-still,
+.page-still body {
+  height: 100%;
+  overflow: hidden;
+}
+.page-still body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
 }
 
 ::selection {

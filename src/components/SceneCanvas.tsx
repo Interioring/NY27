@@ -40,6 +40,9 @@ interface Props {
   film?: Film;
 }
 
+/** Play mode: the frame is never shorter than this, however much room the actions ask for (CSS px). */
+const MIN_FRAME = 160;
+
 const FEATHER =
   "linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(to bottom, #000 76%, transparent)";
 
@@ -100,7 +103,7 @@ export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, asideRef,
       const H = cssH * dpr;
       let region: Rect | undefined;
       if (mode === "play") {
-        const avail = { w: cssW, h: Math.max(240, cssH - appliedReserve) };
+        const avail = { w: cssW, h: Math.max(MIN_FRAME, cssH - appliedReserve) };
         const r = containRect(avail.w, avail.h, 9 / 16);
         region = { x: r.x * dpr, y: r.y * dpr, w: r.w * dpr, h: r.h * dpr };
       } else if (stageRef?.current) {
@@ -172,8 +175,8 @@ export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, asideRef,
     const box = canvas.getBoundingClientRect();
     const w = box.width || window.innerWidth;
     const h = box.height || window.innerHeight;
-    const from = containRect(w, Math.max(240, h - appliedReserve), 9 / 16);
-    const to = containRect(w, Math.max(240, h - reserveBottom), 9 / 16);
+    const from = containRect(w, Math.max(MIN_FRAME, h - appliedReserve), 9 / 16);
+    const to = containRect(w, Math.max(MIN_FRAME, h - reserveBottom), 9 / 16);
     const k = to.w / from.w;
     const bd = backdropRef.current;
     if (bd) {
@@ -351,22 +354,19 @@ export function SceneCanvas({ mode, data, reserveBottom = 0, stageRef, asideRef,
     };
   }, [style, mode]);
 
-  // Play fills the viewport and never scrolls. Stage sits at the top of a page
+  // Play fills its page, which is one screen and never scrolls; it is laid in that page, not pinned to the
+  // window, so the film and the buttons over it can't come apart. Stage sits at the top of a page
   // that scrolls, fading into the page's own unlit floor colour below.
-  const position =
-    mode === "play"
-      ? "fixed inset-0 h-dvh w-full"
-      : "absolute inset-0 h-full w-full";
   return (
     <>
       {mode === "play" && (
         <canvas
           ref={backdropRef}
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 h-dvh w-full scale-110 opacity-0 [filter:blur(18px)]"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 opacity-0 [filter:blur(18px)]"
         />
       )}
-      <canvas ref={canvasRef} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={`pointer-events-none ${position} ${className}`} />
+      <canvas ref={canvasRef} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={`pointer-events-none absolute inset-0 h-full w-full ${className}`} />
     </>
   );
 }
