@@ -7,7 +7,8 @@
  * of steps; and the six project films (21 Dec 2026) pencil lines and markers, a plan
  * and its lights, fans of paint, an isometric grid, lit niches and a sweeping slider; and
  * Interioring's own three (23 Dec 2026) tapes and a laser's cross, runs of kitchen units and
- * a fluted walnut wall under its spots. The earlier styles keep theirs, for greetings already made in them (the
+ * a fluted walnut wall under its spots; and the four trend films (29 Dec 2026) a 6 and a 7 on one
+ * pulley, frames inside frames, a roller's wet strokes and three strips of rooms sliding by. The earlier styles keep theirs, for greetings already made in them (the
  * send page wears them) and for personal greetings' mandala.
  *
  * Drawn in canvas pixels around the style picker (`region`, the row with the preview):
@@ -1312,6 +1313,179 @@ function handover(b: Box, k: number) {
   c.fillRect(-from, 0, W, foot);
 }
 
+/** Six, Seven: a 6 and a 7 at the page's sides, on one cord over a pulley: as one comes down the other goes up. */
+function sixseven(b: Box, k: number) {
+  const { c, u, cx, ph, W, t } = b;
+  const p = paletteOf("sixseven");
+  const metal = p.metal ?? p.lit;
+  // it rests at each end, then goes over
+  const s = Math.sin(t * 0.42);
+  const tip = clamp(s * 2.4, -1, 1) * 0.5;
+  const top = b.top - ph * 0.055;
+  const [lx, rx] = [W * 0.07, W * 0.93];
+  c.lineWidth = Math.max(1, 1.2 * u);
+  c.strokeStyle = rgba(metal, 0.2 * k);
+  c.beginPath();
+  c.moveTo(lx, top);
+  c.lineTo(rx, top);
+  c.stroke();
+  // the wheel over the film, turning as the cord runs
+  c.save();
+  c.translate(cx, top);
+  c.rotate(tip * 5);
+  const R = ph * 0.05;
+  c.beginPath();
+  c.arc(0, 0, R, 0, TAU);
+  for (let i = 0; i < 6; i++) {
+    c.moveTo(0, 0);
+    c.lineTo(Math.cos((i / 6) * TAU) * R, Math.sin((i / 6) * TAU) * R);
+  }
+  c.stroke();
+  c.restore();
+  c.textAlign = "center";
+  c.textBaseline = "top";
+  c.font = `700 ${ph * 0.34}px "Bodoni Moda", Georgia, serif`;
+  for (const [d, x, side] of [["6", lx, -1], ["7", rx, 1]] as const) {
+    const y = b.top + ph * (0.34 + side * tip * 0.42);
+    const a = near(b, y) * k;
+    c.globalCompositeOperation = "source-over";
+    c.strokeStyle = rgba(metal, 0.22 * a);
+    c.lineWidth = Math.max(1, u);
+    c.beginPath();
+    c.moveTo(x, top);
+    c.lineTo(x, y);
+    c.stroke();
+    c.globalCompositeOperation = "lighter";
+    glow(c, x, y + ph * 0.16, ph * 0.34, p.lit, (0.07 + 0.06 * (0.5 + side * tip)) * a);
+    c.fillStyle = rgba(p.lit, 0.13 * a);
+    c.fillText(d, x, y);
+  }
+}
+
+/** A Year in Rooms: picture frames inside picture frames, coming slowly out of the film toward us. */
+function yearrooms(b: Box, k: number) {
+  const { c, u, cx, cy, ph, W, H, t } = b;
+  const p = paletteOf("yearrooms");
+  const metal = p.metal ?? p.lit;
+  c.globalCompositeOperation = "lighter";
+  glow(c, cx, cy, ph * 0.9, p.edge, 0.08 * k);
+  const reach = Math.hypot(W, H);
+  const along = (t * 0.045) % 1;
+  for (let i = 0; i < 7; i++) {
+    const n = i + along;
+    const half = ph * 0.3 * Math.pow(1.55, n);
+    if (half * 0.6 > reach) break;
+    // each comes in from nothing behind the film, and is gone before it is the size of the page
+    const a = 0.2 * clamp01(n) * clamp01((6.4 - n) / 3) * k;
+    const [w, h] = [half * 0.92, half];
+    c.strokeStyle = rgba(metal, a);
+    c.lineWidth = Math.max(1, 1.4 * u);
+    c.strokeRect(cx - w, cy - h, 2 * w, 2 * h);
+    c.strokeStyle = rgba(p.pale, a * 0.5);
+    c.lineWidth = Math.max(1, 0.8 * u);
+    const m = half * 0.07;
+    c.strokeRect(cx - w + m, cy - h + m, 2 * (w - m), 2 * (h - m));
+  }
+}
+
+/** The tin of ultramarine. */
+const PAINT: Rgb = [84, 116, 255];
+
+/** Colour Drench: a roller working its way across the wall, each stroke wet and then dry. */
+function drench(b: Box, k: number) {
+  const { c, u, ph, W, H, t } = b;
+  const w = ph * 0.2;
+  const n = Math.ceil(W / w);
+  const each = 2.6;
+  const all = n + 3;
+  const now = (t / each + 2.4) % all;
+  const deep = Math.min(H, b.bottom + ph * 1.1);
+  for (let i = 0; i < n; i++) {
+    const age = now - i;
+    if (age <= 0) continue;
+    const done = clamp01(age);
+    const down = i % 2 === 0;
+    const y = (down ? done : 1 - done) * deep;
+    const x = i * w;
+    const dry = clamp01((age - 1) / 4);
+    const gone = clamp01(all - now);
+    const g = c.createLinearGradient(x, 0, x + w, 0);
+    const a = (0.13 - 0.07 * dry) * gone * k;
+    g.addColorStop(0, rgba(PAINT, a * 0.4));
+    g.addColorStop(0.14, rgba(PAINT, a * 1.5));
+    g.addColorStop(0.5, rgba(PAINT, a * 0.8));
+    g.addColorStop(0.88, rgba(PAINT, a * 1.4));
+    g.addColorStop(1, rgba(PAINT, a * 0.3));
+    c.globalCompositeOperation = "lighter";
+    c.fillStyle = g;
+    // it runs thin toward its foot
+    const [y0, y1] = down ? [0, y] : [y, deep];
+    for (let s = 0; s < 8; s++) {
+      const [s0, s1] = [Math.max(y0, (s * deep) / 8), Math.min(y1, ((s + 1) * deep) / 8)];
+      if (s1 <= s0) continue;
+      c.globalAlpha = 1 - s / 8;
+      c.fillRect(x, s0, w, s1 - s0);
+    }
+    c.globalAlpha = 1;
+    if (done < 1) {
+      c.globalCompositeOperation = "source-over";
+      c.fillStyle = rgba(PAINT, 0.32 * near(b, y) * k);
+      roundRect(c, x + w * 0.06, y - 11 * u, w * 0.88, 22 * u, 7 * u);
+      c.fill();
+    }
+  }
+}
+
+/** The colours of the five styles' walls, sofas and floors. */
+const STRIPS: readonly Rgb[] = [
+  [214, 180, 138],
+  [44, 132, 110],
+  [63, 128, 196],
+  [243, 154, 180],
+  [190, 74, 62],
+  [232, 171, 78],
+];
+
+/** Mix & Match: the page cut in three, each strip sliding its own way through the styles and clicking into a stop. */
+function mixmatch(b: Box, k: number) {
+  const { c, u, ph, W, t } = b;
+  const cell = ph * 0.52;
+  const n = Math.ceil(W / cell) + 2;
+  for (let r = 0; r < 3; r++) {
+    const y0 = b.top + ph * (r / 3) + 3 * u;
+    const h = ph / 3 - 6 * u;
+    const beat = t / 3.2 + r / 3;
+    const step = Math.floor(beat);
+    const f = clamp01((beat - step) * 5);
+    const slide = step + f * f * (3 - 2 * f);
+    const d = r % 2 ? -1 : 1;
+    const off = (((slide * d) % 1) + 1) % 1;
+    const first = Math.floor(slide * d);
+    for (let i = -1; i < n; i++) {
+      const at = (((i - first + r * 2) % STRIPS.length) + STRIPS.length) % STRIPS.length;
+      const x = (i + off) * cell;
+      const a = near(b, y0) * k;
+      c.fillStyle = rgba(STRIPS[at]!, 0.085 * a);
+      c.fillRect(x + 2 * u, y0, cell - 4 * u, h);
+      // what the strip is of: a lamp, a picture, a sofa
+      c.fillStyle = rgba(STRIPS[(at + 3) % STRIPS.length]!, 0.15 * a);
+      const mx = x + cell / 2;
+      c.beginPath();
+      if (r === 0) {
+        c.rect(mx - u, y0, 2 * u, h * 0.34);
+        c.moveTo(mx - h * 0.3, y0 + h * 0.66);
+        c.arc(mx, y0 + h * 0.66, h * 0.3, Math.PI, TAU);
+      } else if (r === 1) {
+        c.rect(mx - h * 0.27, y0 + h * 0.14, h * 0.54, h * 0.7);
+      } else {
+        c.rect(mx - cell * 0.32, y0 + h * 0.3, cell * 0.64, h * 0.26);
+        c.rect(mx - cell * 0.4, y0 + h * 0.48, cell * 0.8, h * 0.3);
+      }
+      c.fill();
+    }
+  }
+}
+
 /** The Full House: a street of houses drawn in section round the preview, their rooms lit here and there. */
 function milestones(b: Box, k: number) {
   const { c, u, cx, ph, W, t } = b;
@@ -1413,6 +1587,10 @@ const SCENES: Record<FilmStyleId, (b: Box, k: number) => void> = {
   measure,
   kitchen,
   handover,
+  sixseven,
+  yearrooms,
+  drench,
+  mixmatch,
   milestones,
   mandala,
   toast,

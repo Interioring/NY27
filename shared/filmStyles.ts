@@ -12,7 +12,7 @@
  * - **Celebrations** (9 to 15 Dec 2026, and the midnight mandala, the site's first film): the
  *   earlier styles.
  *
- * The pickers offer twenty-three (`FILMS`). The six project films took the places of Brass Inlay,
+ * The pickers offer twenty-seven (`FILMS`). The six project films took the places of Brass Inlay,
  * Candlelit Table, the Midnight Mandala, Constellation, Gift Unwrap and Moon Arch (the user's
  * choice, 21 Dec 2026). Those six are no longer offered but stay films: a greeting made in one
  * keeps playing it, and the mandala's "sky:midnight" is still every unknown look's film.
@@ -20,6 +20,10 @@
  * Three films of Interioring's own came after the twenty (the user's request, 23 Dec 2026), each a day
  * of a designer's real work: the site visit (2027 mm), the fitting (Modular Kitchen) and the handover
  * (Handover Day, its room rendered with real light).
+ *
+ * Four trend films came after those (the user's request, 29 Dec 2026): the 6‑7 meme (Six, Seven), the
+ * picture inside a picture (A Year in Rooms), one colour over a whole room (Colour Drench) and a style
+ * spinner (Mix & Match).
  *
  * One more film is offered apart from these, and only to a business (22 Dec 2026): the Full
  * House (`NUMBERS_STYLE`), which shows the studio's own numbers (shared/milestones.ts).
@@ -170,6 +174,35 @@ export const FILM_STYLES = [
     line: "The last light comes on. The keys are yours.",
     alt: "The door opens on a finished living room at dusk, a light comes on every hour, the linen falls from 2027 on its walnut wall at midnight, and your logo is mounted there, lit from behind.",
     scene: "the keys are on the table of a finished living room, a light comes on every hour, and at midnight the linen falls from 2027 on its wall",
+  },
+  // ——— Four on what is going round this New Year (29 Dec 2026): drawn, waiting for the user's yes, so no picker offers them yet ———
+  {
+    id: "sixseven",
+    name: "Six, Seven",
+    line: "Six goes up. Seven comes down. You know the move.",
+    alt: "The 6 and the 7 hang as lamps on one pulley over a dining table and trade places, up and down, until midnight, when the 7 comes down into 2027 and lights up; your logo is lowered over the table as a lit sign.",
+    scene: "a 6 and a 7 hang as lamps on one pulley over a dining table, trading places until the 7 comes down into 2027 at midnight",
+  },
+  {
+    id: "yearrooms",
+    name: "A Year in Rooms",
+    line: "A picture in a picture, twelve months deep.",
+    alt: "The camera dives through a picture on the wall into the next room, twelve rooms for twelve months, and comes out at midnight in front of all of them, framed round a brass 2027, where your logo is hung.",
+    scene: "the camera dives from room to room through the pictures on their walls, one for every month, to a wall where all twelve hang round 2027",
+  },
+  {
+    id: "drench",
+    name: "Colour Drench",
+    line: "One colour, over everything. Then the tape comes off.",
+    alt: "2026 is masked out in tape on a bare wall, a roller drenches the whole room in one blue, a stroke an hour, and at midnight the tape peels away to a crisp 2027; your logo is hung in its place.",
+    scene: "a roller drenches a whole room in one blue, a stroke an hour, and at midnight the tape peels away to a crisp 2027",
+  },
+  {
+    id: "mixmatch",
+    name: "Mix & Match",
+    line: "Spin the lamp, the wall, the sofa. At midnight, it clicks.",
+    alt: "A living room is cut into three strips that spin through five styles, one strip an hour, until lamp, wall and sofa match at midnight and light up round 2027; your logo is hung on the wall.",
+    scene: "the lamp, the wall and the sofa of a living room spin through five styles until they match at midnight and light up round 2027",
   },
   // ——— The studio's own numbers (the user's request, 22 Dec 2026): offered on its own, not among the others ———
   {
@@ -323,9 +356,15 @@ const OFFERED: readonly FilmStyleId[] = [
   "measure",
   "kitchen",
   "handover",
+  // the user's request, 29 Dec 2026: four trend films. The deck goes round, so Six, Seven, the lightest of
+  // them to make ready, is the one that stands beside the film the maker opens on.
+  "yearrooms",
+  "drench",
+  "mixmatch",
+  "sixseven",
 ];
 
-/** Every film the pickers offer, in their order: twenty-three. */
+/** Every film the pickers offer, in their order: twenty-seven. */
 export const FILMS: readonly FilmEntry[] = OFFERED.map((id) => BY_ID.get(id)!);
 
 /**

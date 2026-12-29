@@ -5,7 +5,7 @@ import { pageTheme } from "../src/lib/pageTheme.ts";
 
 // The maker and the send screens wear the chosen film's colours (the user's request, 15 Dec 2026:
 // the maker's form panel "should also change according to film"). Every token is checked here for
-// every film a greeting can be in (the twenty-three offered and the retired ones), the way the page paints them.
+// every film a greeting can be in (the twenty-seven offered and the retired ones), the way the page paints them.
 
 type Rgb = readonly [number, number, number];
 
@@ -53,7 +53,7 @@ describe("a page in a film's colours", () => {
   });
 
   it("gives each of the other films every token, as a colour", () => {
-    expect(themed).toHaveLength(29);
+    expect(themed).toHaveLength(33);
     for (const f of themed) {
       const t = tokensOf(f.id);
       for (const name of TOKENS) expect(() => colour(t[name]), `${f.id} ${name}`).not.toThrow();

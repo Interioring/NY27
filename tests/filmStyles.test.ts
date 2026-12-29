@@ -30,11 +30,11 @@ import { drawAmbience, isNightLook, nightLook, nightStyleOf } from "../src/midni
 import { DURATION, MIDNIGHT, T } from "../src/midnight/timeline.ts";
 import { STYLE_SCORES } from "../src/midnight/styleScores.ts";
 
-/** Every film a greeting can carry: the twenty rooms and the ten celebrations, offered or retired. */
+/** Every film a greeting can carry: the twenty-four rooms and the ten celebrations, offered or retired. */
 const ALL = [...FILM_STYLES, ...EARLIER_STYLES];
 
 describe("the business film styles", () => {
-  it("are the ten rooms the user approved, the six project films, Interioring's own three and the numbers film last, the travertine threshold first chosen", () => {
+  it("are the ten rooms the user approved, the six project films, Interioring's own three, the four trend films and the numbers film last, the travertine threshold first chosen", () => {
     expect(FILM_STYLES.map((s) => s.name)).toEqual([
       "Drawing Set",
       "Travertine Threshold",
@@ -55,12 +55,16 @@ describe("the business film styles", () => {
       "2027 mm",
       "Modular Kitchen",
       "Handover Day",
+      "Six, Seven",
+      "A Year in Rooms",
+      "Colour Drench",
+      "Mix & Match",
       "The Full House",
     ]);
     expect(DEFAULT_FILM_STYLE).toBe("threshold");
   });
 
-  it("are offered as twenty-three films: the six project films in the places of the six they replaced, and Interioring's own three at the end", () => {
+  it("are offered as twenty-seven films: the six project films in the places of the six they replaced, then Interioring's own three and the four trend films", () => {
     // the user's choice, 21 Dec 2026: "5,8,11,16,19,20 in place of these films implement the new 6 films"
     expect(FILMS.map((f) => f.name)).toEqual([
       "Drawing Set",
@@ -87,6 +91,11 @@ describe("the business film styles", () => {
       "2027 mm",
       "Modular Kitchen",
       "Handover Day",
+      // the user's request, 29 Dec 2026: four trend films
+      "A Year in Rooms",
+      "Colour Drench",
+      "Mix & Match",
+      "Six, Seven",
     ]);
     expect(EARLIER_STYLES.map((s) => s.name)).toEqual([
       "Midnight Mandala",
@@ -100,8 +109,8 @@ describe("the business film styles", () => {
       "Gift Unwrap",
       "Moon Arch",
     ]);
-    expect(new Set(FILMS.map((f) => f.id)).size).toBe(23);
-    expect(new Set(FILMS.map((f) => f.name)).size).toBe(23);
+    expect(new Set(FILMS.map((f) => f.id)).size).toBe(27);
+    expect(new Set(FILMS.map((f) => f.name)).size).toBe(27);
     for (const f of FILMS) {
       expect(isFilmStyleId(f.id), f.id).toBe(true);
       expect(f.group, f.id).toBe(isRoomId(f.id) ? "rooms" : "celebrations");
@@ -198,7 +207,8 @@ describe("the business film styles", () => {
     for (const { id } of ALL) if (id !== "mandala") expect(STYLE_SCORES[id], id).toBeTruthy();
     for (const { id } of FILM_STYLES) {
       const s = STYLE_SCORES[id];
-      expect(s.hours, id).toBeTruthy();
+      // A Year in Rooms sounds the rooms it passes through instead of the hours
+      if (id !== "yearrooms") expect(s.hours, id).toBeTruthy();
       for (const [at] of s.tune) expect(MIDNIGHT + 0.4 + (at * 60) / s.bpm, id).toBeLessThan(T.closing[0] - 0.15);
     }
   });

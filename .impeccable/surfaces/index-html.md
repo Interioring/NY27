@@ -91,3 +91,11 @@ The user turned down the thick gold-and-grey line under the studio's two kinds o
 - Changed: EVERY LINE. The floor line, a starlight hairline that fades out to the right and lights from the left in the film's lit colour, is now under every field and choice, between steps and rows, after a section's heading and under the nav, and it is progress. It supersedes the contract's "Fields and progress are starlight-dotted lines" and the maker's own line of light.
 - Changed: THE STUDIO'S TWO KINDS OF FILM. Two choices side by side, each with a lamp and its own stretch of the line; the chosen one's are lit.
 - Kept: champagne rings for controls, no cards, gold only for what is lit, coral only for errors. The walls and floors of the drawn house are its drawing, not lines of the page.
+
+### Eighth amendment, 29 Dec 2026: four trend films
+
+The user asked for four trendy films in keeping with the site, one on the viral "7", saw them as videos, and asked for them on the website.
+
+- Changed: THE FILMS. A Year in Rooms, Colour Drench, Mix & Match and Six, Seven stand after the twenty-three (films 24 to 27); the order of the others is unchanged. Six, Seven now sits beside the Drawing Set the maker opens on.
+- Each takes a trend and tells it with an interior designer's things: the 6-7 meme as two lamps on a pulley, the endless zoom as twelve rooms, one colour over a whole room with the tape coming off, a style spinner as a living room cut in three.
+- Kept: the clock, the twelve hours, the 6 giving way to the 7, the logo in the year's place, the closing, the words' place, and the page wearing the chosen film's colours.

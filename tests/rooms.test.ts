@@ -28,6 +28,7 @@ function recorder(width = 4, height = 4) {
       return (...args: unknown[]) => {
         calls.push([key, ...args.map((a) => (typeof a === "number" ? Math.round(a * 1000) / 1000 : typeof a === "object" ? (a && (a as { logo?: true }).logo ? "logo" : "object") : a))]);
         if (key === "measureText") return { width: String(args[0]).length * 40 };
+        if (key === "getTransform") return { a: 1, b: 0 };
         if (key === "getImageData") return { data: new Uint8ClampedArray(16) };
         return key.startsWith("create") ? gradient : undefined;
       };

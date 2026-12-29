@@ -241,6 +241,38 @@ export const FILM_PALETTES: Record<FilmStyleId, FilmPalette> = {
     glow: [255, 182, 96], edge: [206, 118, 58], white: [255, 247, 232], lit: [255, 206, 138], line: [222, 206, 182], pale: [236, 225, 205],
     body: [34, 78, 58], metal: [204, 162, 94],
   }),
+  // Six, Seven: an olive dining room at night, butter-yellow glass
+  sixseven: room({
+    sky: ["#0a0b06", "#13150b", "#1d2011", "#292c18"],
+    veil: [112, 116, 58], haze: [255, 220, 130], hazeA: 0.06, star: [250, 246, 224],
+    ink: "#f8f4e4", inkDim: "#c9c6a8", shadow: "rgba(6,7,2,0.65)", name: "#ffe08a", nameHi: "#fffbe2",
+    glow: [255, 214, 112], edge: [222, 150, 58], white: [255, 250, 230], lit: [255, 222, 130], line: [226, 222, 188], pale: [255, 240, 196],
+    body: [104, 108, 58], metal: [206, 162, 84],
+  }),
+  // A Year in Rooms: an aubergine night between the pictures, blush words
+  yearrooms: room({
+    sky: ["#0d070d", "#170d17", "#231423", "#301c2e"],
+    veil: [122, 66, 104], haze: [255, 180, 150], hazeA: 0.06, star: [255, 236, 240],
+    ink: "#faf0ee", inkDim: "#d3bcc6", shadow: "rgba(10,4,9,0.65)", name: "#ffc9a3", nameHi: "#fff2e4",
+    glow: [255, 176, 122], edge: [224, 104, 110], white: [255, 245, 236], lit: [255, 204, 150], line: [236, 212, 212], pale: [255, 228, 208],
+    body: [128, 62, 84], metal: [212, 158, 96],
+  }),
+  // Colour Drench: ultramarine over everything, a warm bulb
+  drench: room({
+    sky: ["#04061a", "#080c2c", "#0d1442", "#131d58"],
+    veil: [52, 74, 210], haze: [140, 160, 255], hazeA: 0.07, star: [226, 232, 255],
+    ink: "#f3f4ff", inkDim: "#bcc4ec", shadow: "rgba(2,3,16,0.65)", name: "#ffdf9e", nameHi: "#fffaea",
+    glow: [255, 206, 128], edge: [255, 148, 92], white: [255, 250, 238], lit: [255, 214, 146], line: [206, 214, 255], pale: [238, 240, 255],
+    body: [38, 58, 178], metal: [214, 172, 104],
+  }),
+  // Mix & Match: a plum night, tangerine light
+  mixmatch: room({
+    sky: ["#110709", "#1d0c10", "#2b1318", "#3a1a20"],
+    veil: [170, 70, 74], haze: [255, 170, 100], hazeA: 0.06, star: [255, 238, 226],
+    ink: "#fdf1e8", inkDim: "#dcbdb2", shadow: "rgba(12,4,5,0.65)", name: "#ffc56b", nameHi: "#fff4d8",
+    glow: [255, 170, 80], edge: [236, 92, 72], white: [255, 247, 230], lit: [255, 200, 116], line: [242, 214, 196], pale: [255, 230, 196],
+    body: [160, 62, 58], metal: [214, 160, 78],
+  }),
   // The Full House: a petrol-blue night round a lit house, its rooms in clay, green, blue and dusk
   milestones: room({
     sky: ["#060d13", "#0a161e", "#0e1e28", "#132833"],

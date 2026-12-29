@@ -32,6 +32,10 @@ const PROJECT: Partial<Record<RoomId, () => Promise<Room>>> = {
   measure: () => Promise.all([import("./project/measure.ts"), handFont()]).then(([m]) => m.measure),
   kitchen: () => Promise.all([import("./project/kitchen.ts"), handFont()]).then(([m]) => m.kitchen),
   handover: () => import("./project/handover.ts").then((m) => m.handover),
+  sixseven: () => import("./project/sixseven.ts").then((m) => m.sixseven),
+  yearrooms: () => import("./project/yearrooms.ts").then((m) => m.yearrooms),
+  drench: () => import("./project/drench.ts").then((m) => m.drench),
+  mixmatch: () => import("./project/mixmatch.ts").then((m) => m.mixmatch),
   milestones: () => import("./project/milestones.ts").then((m) => m.milestones),
 };
 
@@ -116,8 +120,7 @@ export async function whenWhole(style: FilmStyleId, wanted: () => boolean): Prom
 
 /**
  * Whether a film may be fetched before it is asked for (the deck's neighbours, in idle time). One made of pictures
- * only for a visitor who is stepping along the films, since Handover Day stands beside the film the maker opens on
- * and most visitors never step; and never on a phone that is saving data.
+ * only for a visitor who is stepping along the films, since most never step and it is a megabyte; and never on a phone that is saving data.
  */
 export function mayWarm(style: FilmStyleId, stepping: boolean): boolean {
   if (!awaitsPictures(style)) return true;

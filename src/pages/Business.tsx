@@ -129,7 +129,7 @@ type GateErrors = Partial<Record<LeadField, string>>;
  * The business studio (/business): a wizard in three steps
  * (the user's request, 21 Dec 2026: fewer steps, simpler to start and to finish).
  *
- * 1. Film: a New Year film (the twenty-three, each playing in the picker, with the page's night dressed for the
+ * 1. Film: a New Year film (the twenty-seven, each playing in the picker, with the page's night dressed for the
  *    one shown), or the film made of the studio's own numbers (the Full House; the user's request, 22 Dec 2026).
  * 2. Details, on one screen: the numbers, when the film is made of them; the business (name, email and phone, kept for the tab's session so one
  *    business can make many greetings; the logo; whether the email shows), then the greeting (who
@@ -734,7 +734,7 @@ export default function Business() {
                   <FilmKinds numbers={numbersFilm} onChoose={chooseKind} />
                 </div>
 
-                {/* Twenty-three ways for 2026 to turn into 2027 before the logo; Previous and Next play each one. The numbers film is one of a kind. */}
+                {/* Twenty-seven ways for 2026 to turn into 2027 before the logo; Previous and Next play each one. The numbers film is one of a kind. */}
                 <section aria-label={numbersFilm ? "The film of your numbers" : "Film style"} className="mt-5 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:self-center">
                   <div ref={stageRef} className="flex items-center justify-center gap-3">
                     {!numbersFilm && <StyleArrow dir={-1} label={`Previous style: ${FILMS[(styleIndex + FILMS.length - 1) % FILMS.length].name}`} onClick={() => stepStyle(-1)} />}
@@ -1172,7 +1172,7 @@ export default function Business() {
 
 /**
  * The two kinds of film (the user's request, 22 Dec 2026: "a separate film with their details on
- * that film"): a New Year film in one of the twenty-three styles, or the film made of the studio's own
+ * that film"): a New Year film in one of the twenty-seven styles, or the film made of the studio's own
  * numbers. Each stands on its own stretch of the floor, as a field does; the chosen one's lamp and
  * line are lit.
  */

@@ -67,7 +67,7 @@ export function makerDraft(g: Greeting, how: "edit" | "another" | "back", keepWi
 }
 
 /**
- * The site's New Year 2027 film. Made at `/` in any of its twenty-three films, the Drawing Set to
+ * The site's New Year 2027 film. Made at `/` in any of its twenty-seven films, the Drawing Set to
  * start with; greetings made before that (and the bulk sender's) are the midnight dial and
  * the fireworks.
  */

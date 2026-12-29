@@ -275,7 +275,7 @@ export function Create() {
           <header className="card-studio-header rise-in">
             <h1 className="font-display font-semibold tracking-[-0.02em] text-starlight text-balance">Ring in 2027</h1>
             <p className="mt-2.5 max-w-[42ch] text-[1.02rem] leading-snug text-ink-dim text-pretty">
-              Turn your New Year wish into a short film. Pick one of twenty-three, then add a name and a wish.
+              Turn your New Year wish into a short film. Pick one of twenty-seven, then add a name and a wish.
             </p>
           </header>
 

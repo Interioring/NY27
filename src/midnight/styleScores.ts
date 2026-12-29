@@ -14,6 +14,7 @@ import { MUSIC_SAMPLE_RATE } from "../audio/player.ts";
 import type { FilmStyleId } from "../../shared/filmStyles.ts";
 import { DURATION, MIDNIGHT, PHYSICS, T, filmBursts, hourTimes } from "./timeline.ts";
 import { FILM_STYLE_SCENES, fireworksFrom } from "./styles.ts";
+import { PASSES, PEEL, SWINGS } from "./project/trendTimes.ts";
 import { bell, celesta, firework, hz, makeImpulse, makeNoise, pad, tick, type Ctx } from "./score.ts";
 
 export type Instrument = "piano" | "brass" | "square" | "flute" | "pluck" | "glass" | "marimba" | "toy" | "celesta" | "vibe" | "epiano";
@@ -157,6 +158,30 @@ export const STYLE_SCORES: Record<Exclude<FilmStyleId, "mandala">, StyleScore> =
     key: 63, bpm: 84.2, lead: "piano", beat: "none", bass: "long", pad: [0.13, 2100], room: 0.5, hush: 2.7, hours: { voice: "lamp", notes: [0, 4, 7, 11, 9, 7, 9, 14, 16, 19, 23, 24] },
     chords: [[0, 4, 7, 14], [-3, 0, 4, 11], [-7, -3, 0, 7], [-5, 0, 2, 7], [0, 4, 7, 14]],
     tune: [[0, 16, 1], [1, 14, 0.5], [1.5, 19, 1.5], [3, 23, 0.5], [3.5, 21, 0.5], [4, 19, 1.5], [5.5, 14, 0.5], [6, 16, 1], [7, 14, 1]],
+  },
+  // Six, Seven: a bouncing electric piano over claps, two notes seesawing with the lamps, in F minor
+  sixseven: {
+    key: 65, bpm: 104, lead: "epiano", beat: "clap", bass: "walk", pad: [0.09, 1900], room: 0.26, hours: { voice: "marimba", notes: [7, 0, 7, 0, 10, 3, 10, 3, 12, 5, 15, 19] },
+    chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 8], [0, 3, 7, 12]],
+    tune: [[0, 12, 0.5], [0.75, 15, 0.5], [1.5, 12, 0.5], [2, 19, 0.75], [3, 17, 0.5], [3.5, 15, 0.5], [4, 12, 0.5], [4.75, 15, 0.5], [5.5, 19, 0.5], [6, 22, 1], [7, 24, 1]],
+  },
+  // A Year in Rooms: a wistful piano, a shutter for every room, in A flat
+  yearrooms: {
+    key: 56, bpm: 82, lead: "piano", beat: "brush", bass: "long", pad: [0.13, 1900], room: 0.44, hush: 5.5,
+    chords: [[0, 4, 7, 11], [4, 7, 11, 14], [-3, 0, 4, 7], [-7, -3, 0, 4], [0, 4, 7, 14]],
+    tune: [[0, 24, 1], [1, 23, 0.5], [1.5, 19, 1], [2.5, 16, 0.5], [3, 19, 1], [4, 21, 0.75], [4.75, 19, 0.75], [5.5, 16, 0.5], [6, 14, 1], [7, 12, 1]],
+  },
+  // Colour Drench: a plucked, easy groove, a wet roller for each hour, in E
+  drench: {
+    key: 64, bpm: 98, lead: "pluck", beat: "pop", bass: "walk", pad: [0.1, 2200], room: 0.3, hours: { voice: "pluck", notes: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26] },
+    chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [2, 5, 9, 12], [-5, -1, 2, 7], [0, 4, 7, 11]],
+    tune: [[0, 12, 0.5], [0.5, 16, 0.5], [1, 19, 0.75], [2, 16, 0.5], [2.5, 14, 0.5], [3, 12, 1], [4, 14, 0.5], [4.5, 16, 0.5], [5, 21, 0.75], [6, 19, 0.5], [6.5, 23, 0.5], [7, 24, 1]],
+  },
+  // Mix & Match: a toy-box marimba, each strip knocked home, in C
+  mixmatch: {
+    key: 60, bpm: 108, lead: "marimba", beat: "clap", bass: "walk", pad: [0.08, 2000], room: 0.24, hours: { voice: "taps", notes: [0, 4, 7, 2, 5, 9, 4, 7, 11, 7, 12, 16] },
+    chords: [[0, 4, 7, 9], [-3, 0, 4, 7], [5, 9, 12, 16], [7, 11, 14, 17], [0, 4, 7, 12]],
+    tune: [[0, 12, 0.5], [0.5, 12, 0.25], [1, 16, 0.5], [1.5, 19, 0.5], [2, 21, 0.5], [2.5, 19, 0.5], [3, 16, 0.75], [4, 17, 0.5], [4.5, 21, 0.5], [5, 24, 0.75], [6, 23, 0.5], [6.5, 19, 0.5], [7, 24, 1]],
   },
   // The Full House: an electric piano over a soft frame drum, a celesta note as each roof light comes on, in G
   milestones: {
@@ -503,6 +528,44 @@ function scenery(ctx: Ctx, out: AudioNode, noise: AudioBuffer, id: keyof typeof 
       bell(ctx, out, M, hz(key + 12), 0.13, 3.8, 2.0);
       shimmer(M + 0.12);
       for (const [t, f, g] of [[6.35, 4978, 0.03], [6.41, 6272, 0.021], [6.5, 5588, 0.015]] as const) for (const h of [1, 1.51]) tone(ctx, out, t, f * h, g / h, 0.001, 0.5, "sine"); // the keys, ringing once
+      break;
+    case "sixseven": // the pulley's ratchet with each trade, then the 7 dropping home and the lamps coming on
+      for (const t of [...SWINGS, M]) {
+        for (let i = 0; i < 4; i++) hiss(ctx, out, noise, t + i * 0.035, 0.018, 0.04, "bandpass", 2600 + i * 300, 2200, 3, 0.001);
+        drum(ctx, out, t, 190, 110, 0.07, 0.08);
+      }
+      drum(ctx, out, M + 0.12, 130, 52, 0.4, 0.3);
+      hiss(ctx, out, noise, M + 0.12, 0.022, 0.09, "bandpass", 3600, 2800, 2, 0.001);
+      bell(ctx, out, M + 0.12, hz(key + 24), 0.1, 2.8, 2.0);
+      shimmer(M + 0.2);
+      break;
+    case "yearrooms": // a shutter and a rush of air for every room, then the picture lights
+      for (const [i, t] of PASSES.entries()) {
+        hiss(ctx, out, noise, Math.max(0.05, t - 0.16), 0.2, 0.05, "bandpass", 500, 2600, 0.9, 0.12);
+        hiss(ctx, out, noise, t, 0.016, 0.1, "bandpass", 3800, 3000, 2, 0.001);
+        hiss(ctx, out, noise, t + 0.045, 0.02, 0.07, "bandpass", 2600, 2000, 2, 0.001);
+        play(ctx, out, noise, "celesta", t, key + 12 + [0, 4, 7, 11, 12, 11, 7, 12, 14, 16, 19, 23][i]!, 0.5, 0.05);
+      }
+      bell(ctx, out, M, hz(key + 24), 0.11, 3.4, 2.0);
+      for (let i = 0; i < 12; i++) hiss(ctx, out, noise, M + 0.1 + i * 0.06, 0.012, 0.03, "bandpass", 3600, 3000, 3, 0.001);
+      shimmer(M + 0.1);
+      break;
+    case "drench": // tape torn and pressed on; a wet roller each hour; then the long, clean peel
+      for (let t = 0.7; t < 3.3; t += 0.155) hiss(ctx, out, noise, t, 0.075, 0.05, "bandpass", 2400, 5200, 1.8, 0.012);
+      for (const t of hourTimes()) hiss(ctx, out, noise, Math.max(0, t - 0.24), 0.3, 0.075, "bandpass", 520, 1500, 0.9, 0.05);
+      bell(ctx, out, M, hz(key + 12), 0.12, 3.2, 2.0);
+      for (let i = 0; i < 5; i++) hiss(ctx, out, noise, PEEL[0] + i * 0.17, 0.32, 0.085, "bandpass", 1700 + i * 260, 6400, 1.5, 0.06);
+      hiss(ctx, out, noise, 6.7, 0.022, 0.08, "bandpass", 3600, 2800, 2, 0.001);
+      shimmer(6.7);
+      break;
+    case "mixmatch": // each strip whirring past and knocking into its stop; at midnight all three, and a bell
+      for (const [i, t] of hourTimes().entries()) {
+        hiss(ctx, out, noise, Math.max(0, t - 0.12), 0.13, 0.045, "bandpass", 900 + (i % 3) * 420, 2600, 1.6, 0.03);
+        drum(ctx, out, t, 230 - (i % 3) * 45, 90, 0.16, 0.09);
+      }
+      for (const [i, t] of [1.0, 1.7, 2.4].entries()) hiss(ctx, out, noise, t, 0.3, 0.04, "bandpass", 800 + i * 400, 2200, 1.4, 0.08), drum(ctx, out, t + 0.32, 220 - i * 45, 90, 0.12, 0.09);
+      for (const n of [0, 4, 7]) bell(ctx, out, M, hz(key + 24 + n), 0.07, 2.6, 2.0);
+      shimmer(M + 0.12);
       break;
     case "milestones": // a soft count ticking up through the rooms, then the main switch thrown
       for (let i = 0; 0.35 + i * 0.125 < 4.3; i++) hiss(ctx, out, noise, 0.35 + i * 0.125, 0.03, 0.016 + 0.012 * (i % 3 === 0 ? 1 : 0), "bandpass", 3400 + (i % 4) * 260, 2600, 2.4, 0.002);

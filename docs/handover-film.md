@@ -116,8 +116,7 @@ Wherever the film is shown, `loadFonts(data, use)` waits for them:
 If they can't be had, the film plays plain (the year in brass, the logo, the words) and asks for them again the next
 time it plays.
 
-The maker doesn't fetch them when it opens. The deck goes round, so Handover Day stands beside the Drawing Set, and
-most visitors never step. They are fetched ahead only for a visitor who steps along the films, and never on a phone
+The maker doesn't fetch them when it opens, since most visitors never step. They are fetched ahead only for a visitor who steps along the films, and never on a phone
 that is saving data (`mayWarm`).
 
 `src/midnight/roomLoader.ts` lists the films made of pictures. The next one goes into `PROJECT` and `PICTURES` there,
