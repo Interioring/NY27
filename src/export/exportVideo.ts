@@ -3,6 +3,7 @@ import type { SceneData } from "../greeting/frame.ts";
 import type { Film } from "../greeting/film.ts";
 import { MUSIC_SAMPLE_RATE } from "../audio/player.ts";
 import { midnightFilm } from "../midnight/film.ts";
+import { FRAME_US, encodeSound } from "./sound.ts";
 
 /**
  * Vertical 9:16 MP4 for WhatsApp Status and Instagram Stories.
@@ -69,18 +70,6 @@ function recorderMp4Type(): string | null {
   return null;
 }
 
-/** AAC in MP4 plays everywhere WhatsApp and Instagram run. Without it, the video ships silent. */
-async function pickAudioEncoder(): Promise<AudioEncoderConfig | null> {
-  if (typeof AudioEncoder === "undefined" || typeof AudioData === "undefined") return null;
-  const config: AudioEncoderConfig = { codec: "mp4a.40.2", sampleRate: MUSIC_SAMPLE_RATE, numberOfChannels: 2, bitrate: 128_000 };
-  try {
-    const support = await AudioEncoder.isConfigSupported(config);
-    return support.supported ? (support.config ?? config) : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function detectExport(): Promise<ExportMethod | null> {
   if (await pickEncoder()) return "webcodecs";
   if (recorderMp4Type()) return "mediarecorder";
@@ -91,7 +80,7 @@ export class ExportCancelled extends Error {}
 
 export interface ExportResult {
   blob: Blob;
-  /** False when this device can't encode AAC: the video is then silent. */
+  /** False when the score could not be made or encoded: the video is then silent. */
   withMusic: boolean;
   width: number;
   height: number;
@@ -114,8 +103,51 @@ export async function exportGreetingVideo(
   const choice = await pickEncoder();
   if (choice) return encodeWithWebCodecs(film, data, choice, onProgress, signal, gentle);
   const type = recorderMp4Type();
-  if (type) return { blob: await recordWithMediaRecorder(film, data, type, onProgress, signal), withMusic: false, ...RECORDED, seconds: Math.ceil(film.duration) };
+  if (type) {
+    const sound = soundOf(film, data);
+    const silent = await recordWithMediaRecorder(film, data, type, onProgress, signal);
+    const blob = await withSound(silent, await sound);
+    return { blob: blob ?? silent, withMusic: Boolean(blob), ...RECORDED, seconds: Math.ceil(film.duration) };
+  }
   throw new Error("This browser can't make MP4 video.");
+}
+
+/**
+ * The film's score as AAC frames; null when there is none to be had. It is composed and encoded while
+ * the frames are drawn, not after them: the video is ready seconds sooner.
+ */
+const soundOf = (film: Film, data: SceneData) =>
+  film
+    .renderMusic(data)
+    .then(encodeSound)
+    .catch(() => null);
+
+/** A recording with its sound put in, or null when that can't be done. */
+async function withSound(silent: Blob, sound: Uint8Array[] | null): Promise<Blob | null> {
+  if (!sound) return null;
+  try {
+    return await (await import("./aac.ts")).addSound(silent, sound);
+  } catch {
+    return null;
+  }
+}
+
+type Picture = Array<[EncodedVideoChunk, EncodedVideoChunkMetadata | undefined]>;
+
+/** The finished MP4. The muxer is never given the browser's own description of the sound: see sound.ts. */
+export function joinMp4(picture: Picture, sound: Uint8Array[] | null, width: number, height: number): ArrayBuffer {
+  const target = new ArrayBufferTarget();
+  const muxer = new Muxer({
+    target,
+    video: { codec: "avc", width, height, frameRate: FPS },
+    ...(sound ? { audio: { codec: "aac" as const, numberOfChannels: 2, sampleRate: MUSIC_SAMPLE_RATE } } : {}),
+    fastStart: "in-memory",
+    firstTimestampBehavior: "offset",
+  });
+  for (const [chunk, meta] of picture) muxer.addVideoChunk(chunk, meta);
+  sound?.forEach((frame, i) => muxer.addAudioChunkRaw(frame, "key", i * FRAME_US, FRAME_US));
+  muxer.finalize();
+  return target.buffer;
 }
 
 async function encodeWithWebCodecs(
@@ -132,21 +164,11 @@ async function encodeWithWebCodecs(
   renderer.resize(width, height);
   renderer.setData(data);
 
-  const audioConfig = await pickAudioEncoder();
-  // The score is synthesised while the frames are drawn, not before them: the video is ready seconds sooner.
-  const musicReady: Promise<AudioBuffer | null> = audioConfig ? film.renderMusic(data).catch(() => null) : Promise.resolve(null);
-
-  const target = new ArrayBufferTarget();
-  const muxer = new Muxer({
-    target,
-    video: { codec: "avc", width, height, frameRate: FPS },
-    ...(audioConfig ? { audio: { codec: "aac" as const, numberOfChannels: 2, sampleRate: MUSIC_SAMPLE_RATE } } : {}),
-    fastStart: "in-memory",
-    firstTimestampBehavior: "offset",
-  });
+  const soundReady = soundOf(film, data);
+  const picture: Picture = [];
   let failure: unknown = null;
   const encoder = new VideoEncoder({
-    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    output: (chunk, meta) => void picture.push([chunk, meta]),
     error: (e) => {
       failure = e;
     },
@@ -173,51 +195,13 @@ async function encodeWithWebCodecs(
     }
     await encoder.flush();
     if (failure) throw failure;
-    const music = await musicReady;
-    // The track was declared before the score was ready; should the score fail, it carries silence.
-    if (audioConfig) {
-      const sound = music ?? new AudioBuffer({ length: Math.ceil(DURATION * MUSIC_SAMPLE_RATE), numberOfChannels: 2, sampleRate: MUSIC_SAMPLE_RATE });
-      await encodeAudio(sound, audioConfig, muxer);
-    }
-    muxer.finalize();
+    const sound = await soundReady;
+    const mp4 = joinMp4(picture, sound, width, height);
     onProgress(1);
-    return { blob: new Blob([target.buffer], { type: "video/mp4" }), withMusic: Boolean(audioConfig && music), width, height, seconds: Math.ceil(DURATION) };
+    return { blob: new Blob([mp4], { type: "video/mp4" }), withMusic: Boolean(sound), width, height, seconds: Math.ceil(DURATION) };
   } finally {
     if (encoder.state !== "closed") encoder.close();
   }
-}
-
-async function encodeAudio(music: AudioBuffer, config: AudioEncoderConfig, muxer: Muxer<ArrayBufferTarget>) {
-  let failed = false;
-  const encoder = new AudioEncoder({
-    output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-    error: () => {
-      failed = true;
-    },
-  });
-  encoder.configure(config);
-  const frames = music.length;
-  const block = 4800;
-  const left = music.getChannelData(0);
-  const right = music.getChannelData(1);
-  for (let start = 0; start < frames && !failed; start += block) {
-    const n = Math.min(block, frames - start);
-    const planar = new Float32Array(n * 2);
-    planar.set(left.subarray(start, start + n), 0);
-    planar.set(right.subarray(start, start + n), n);
-    const data = new AudioData({
-      format: "f32-planar",
-      sampleRate: MUSIC_SAMPLE_RATE,
-      numberOfFrames: n,
-      numberOfChannels: 2,
-      timestamp: Math.round((start / MUSIC_SAMPLE_RATE) * 1_000_000),
-      data: planar,
-    });
-    encoder.encode(data);
-    data.close();
-  }
-  await encoder.flush();
-  encoder.close();
 }
 
 async function recordWithMediaRecorder(

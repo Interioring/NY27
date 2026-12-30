@@ -76,4 +76,4 @@ What's inside, and why:
   - It applies the database migrations first.
   - The bulk sender runs with `--base $BULK_SITE`, and with `--no-upload` when there's no Cloudflare token.
 - Everything kept is in `/data` (`VOLUME`): `database/` (linked from `/app/.wrangler/state`), `whatsapp/` (`WHATSAPP_PROFILE_DIR`), `diwali-contacts.csv` and `bulk-out/`.
-- Chrome on Linux has no AAC encoder, so the site's exporter would make silent videos in the container. `scripts/lib/video.mjs` gives the bot's Chrome a stand-in AAC encoder that keeps the site's score, and ffmpeg adds it to the MP4. This happens only on Linux with ffmpeg; on a Mac or Windows PC, Chrome encodes the AAC itself.
+- Chrome on Linux has no AAC encoder. Since 30 Dec 2026 the site brings its own (`src/export/sound.ts`); a site from before then would make silent videos in the container, so the stand-in below stays. `scripts/lib/video.mjs` gives the bot's Chrome a stand-in AAC encoder that keeps the site's score, and ffmpeg adds it to the MP4. This happens only on Linux with ffmpeg; on a Mac or Windows PC, Chrome encodes the AAC itself.

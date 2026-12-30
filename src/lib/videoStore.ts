@@ -48,7 +48,9 @@ function remember(video: MadeVideo) {
 
 // ——— In the browser's storage (Cache Storage): the page works the same without it ———
 
-const STORE = "ny27-videos";
+const STORE = "ny27-videos-2";
+/** Kept until 30 Dec 2026, when many phones made their videos silent (src/export/sound.ts): none of those is used again. */
+const OLD_STORE = "ny27-videos";
 /** The name a video is kept under; nothing is ever fetched from it. */
 const entry = (id: string) => `/kept-videos/${id}.mp4`;
 
@@ -61,10 +63,12 @@ async function openStore(): Promise<Cache | null> {
 }
 
 async function store(video: MadeVideo) {
+  if (!video.withMusic) return; // after a reload it is made again, which may bring its music
   try {
+    caches.delete(OLD_STORE).catch(() => undefined);
     const cache = await openStore();
     if (!cache) return;
-    const headers = { "content-type": "video/mp4", "x-at": String(video.at), "x-music": video.withMusic ? "1" : "0", "x-counted": video.counted ? "1" : "0" };
+    const headers = { "content-type": "video/mp4", "x-at": String(video.at), "x-counted": video.counted ? "1" : "0" };
     await cache.put(entry(video.id), new Response(video.blob, { headers }));
     // Only the newest few stay.
     const all = await Promise.all((await cache.keys()).map(async (key) => ({ key, at: Number((await cache.match(key))?.headers.get("x-at")) || 0 })));
@@ -86,7 +90,7 @@ export async function recallVideo(id: string): Promise<MadeVideo | undefined> {
     const blob = await kept.blob();
     if (!fresh(at) || !blob.size) return undefined;
     // finished, or read, by someone else meanwhile
-    if (!made.has(id)) remember({ id, blob, withMusic: kept.headers.get("x-music") === "1", at, counted: kept.headers.get("x-counted") === "1" });
+    if (!made.has(id)) remember({ id, blob, withMusic: true, at, counted: kept.headers.get("x-counted") === "1" });
     return made.get(id);
   } catch {
     return undefined;

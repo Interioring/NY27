@@ -42,7 +42,8 @@ function fakeCaches() {
     keys: async () => [...kept.keys()],
     delete: async (key: string) => kept.delete(key),
   };
-  return { kept, open: async () => cache };
+  const dropped: string[] = [];
+  return { kept, dropped, open: async () => cache, delete: async (name: string) => void dropped.push(name) };
 }
 
 const scene = {} as SceneData;
@@ -173,13 +174,34 @@ describe("a greeting's video", () => {
     expect(s.makeVideo("one", scene, film)).not.toBe(job);
   });
 
+  it("doesn't keep a silent one past this page, nor the ones kept when phones made them silent", async () => {
+    let s = await load();
+    const job = s.makeVideo("one", scene, film);
+    await tick();
+    runs[0].finish(false);
+    await job.result;
+    await tick();
+    expect(s.madeVideo("one")).toMatchObject({ withMusic: false });
+    expect(disk.kept.size).toBe(0);
+    s = await load();
+    expect(await s.recallVideo("one")).toBeUndefined();
+
+    const again = s.makeVideo("one", scene, film);
+    await tick();
+    runs[1].finish();
+    await again.result;
+    await tick();
+    expect(disk.kept.size).toBe(1);
+    expect(disk.dropped).toContain("ny27-videos");
+  });
+
   it("keeps only the newest three, for a week, and works without storage", async () => {
     let s = await load();
     for (const [i, id] of ["a", "b", "c", "d"].entries()) {
       vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000 + i);
       const job = s.makeVideo(id, scene, film);
       await tick();
-      runs[i].finish(false);
+      runs[i].finish();
       await job.result;
       await tick();
       await tick();
@@ -187,7 +209,7 @@ describe("a greeting's video", () => {
     expect(s.madeVideo("a")).toBeUndefined();
     expect([...disk.kept.keys()].sort()).toEqual(["/kept-videos/b.mp4", "/kept-videos/c.mp4", "/kept-videos/d.mp4"]);
     s = await load();
-    expect(await s.recallVideo("d")).toMatchObject({ withMusic: false });
+    expect(await s.recallVideo("d")).toMatchObject({ withMusic: true });
     vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000 + 8 * 86_400_000);
     expect(await s.recallVideo("c")).toBeUndefined();
     vi.restoreAllMocks();

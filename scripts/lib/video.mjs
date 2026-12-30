@@ -3,7 +3,7 @@
 // identical to what the page gives people (same frames, same music).
 //
 // Chrome on Linux (the Docker image, docker/full.Dockerfile) has the H.264 encoder but no AAC one,
-// so the site would make the video silent there. On Linux, when ffmpeg is installed, the page gets a
+// so a site from before 30 Dec 2026 (src/export/sound.ts) would make the video silent there. On Linux, when ffmpeg is installed, the page gets a
 // stand-in AAC encoder that keeps the site's own score as it is handed over, and ffmpeg puts it into
 // the MP4 as AAC afterwards. On a Mac or Windows PC nothing changes: Chrome encodes the AAC itself.
 import { existsSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
