@@ -21,9 +21,11 @@
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
+    "@mediabunny/aac-encoder": "^1.66.8",
     "@vercel/blob": "^2.9.0",
     "baileys": "^7.2.1",
     "lucide-react": "^1.70.0",
+    "mediabunny": "^1.66.8",
     "mp4-muxer": "^5.2.2",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
