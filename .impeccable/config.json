@@ -5,5 +5,20 @@
       "maxFindings": 5,
       "maxChars": 8000
     }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "worker/stats.html"
+        ],
+        "createdAt": "2026-12-28T11:37:15.999Z",
+        "reason": "CLAUDE.md: the glow under a focused field is part of the site's floor line (28 Dec 2026), which /stats shares; same rule as src/styles.css:469"
+      }
+    ]
   }
 }
