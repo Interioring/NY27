@@ -86,11 +86,30 @@ People without a usable WhatsApp number still get a video: their card has **Copy
 ## What happens after you queue someone
 
 - **Videos are made ahead**: one worker makes and uploads videos for everyone queued (up to 40 people ahead), while another sends finished ones in sheet order. Rendering never holds up sending.
-- **Pacing**: about 5 seconds between messages, and a 2-minute break after every 30. No daily cap. (A send itself takes 10–15 seconds: opening the chat, attaching, uploading.)
+- **Pacing**: about 5 seconds between messages, and a 2-minute break after every 30. No daily cap, unless you set one or use the warm-up (below). (A send itself takes 10–15 seconds: opening the chat, attaching, uploading.)
 - **Same video, shared**: people with the same greeting name, wish and From share one video. Each person still counts separately, so nobody gets it twice.
 - **Confirmation**: a send is marked `sent` once WhatsApp shows it delivered. If WhatsApp never took the message (a pop-up closed the chat, say), it tries once more by itself.
 - **Clean-up**: the local copy of a video is deleted once it's sent; the public link stays on R2 for 46 days.
 - **Never twice**: what was sent is remembered in `bulk-out/bot-state.json`, so a re-run, a restart or a reverted sheet can't send the same person the same video again.
+
+## A number that hasn't sent in bulk before: the warm-up
+
+Start the desk with `--warm-up` and a new number begins with a few messages a day:
+
+```bash
+node scripts/send-desk.mjs --from "Srini" --warm-up --gap 30-75 --batch 25
+```
+
+| Day | 1 | 2 | 3 | 4 | 5 | 6 | 7 | after |
+|---|---|---|---|---|---|---|---|---|
+| Most sends | 20 | 36 | 65 | 117 | 210 | 378 | 680 | `--daily-limit` (none by default) |
+
+- Queue everyone at once. When the day's limit is reached the desk says so, and the rest go out the next day, if it is left running or when you start it again. 200 people take 4 days.
+- Only days that sent something count, so a day off doesn't raise the limit.
+- It remembers each WhatsApp number separately (in `bulk-out/bot-state.json`): sign in with another number and that one starts at day 1. If WhatsApp Web doesn't say which number it is, scanning the QR code again starts at day 1.
+- Only sends made with `--warm-up` on count, so use it every day until it's done. With `--daily-limit` as well, the lower of the two applies.
+- It doesn't change the seconds between messages; `--gap 30-75 --batch 25` above does.
+- It lowers the risk of a block and can't remove it: WhatsApp publishes no safe number. Send first to people who have saved your number.
 
 ## Records
 
@@ -130,6 +149,7 @@ To test without sending anything: `node scripts/send-desk.mjs --no-send` (videos
 | `--gap 4-6` | 4–6 s | Seconds between messages, picked at random |
 | `--batch 30` / `--batch-pause 120` | 30 / 120 s | The break after every so many sends |
 | `--daily-limit 0` | 0 (none) | Most sends per day |
+| `--warm-up` | off | Start a new number slowly: 20 sends on the first day, more each day (above) |
 | `--ahead 40` | 40 | How many people ahead videos are made |
 | `--no-send` | off | Make videos and links only |
 | `--no-upload` | off | Keep videos on this computer instead of uploading them to R2 (no Cloudflare sign-in needed). WhatsApp sends still carry the video, but there's no video link. |
@@ -140,6 +160,6 @@ Without the desk, `node scripts/greeting-bot.mjs contacts.csv --from "Name"` wat
 
 ## Be careful with
 
-- **Your WhatsApp number.** Automated sending can get a personal number restricted, especially to people who haven't saved it. If WhatsApp shows a warning, slow down (`--gap 30-75 --batch 25`).
+- **Your WhatsApp number.** Automated sending can get a personal number restricted, especially to people who haven't saved it. If WhatsApp shows a warning, stop for the day, then slow down (`--gap 30-75 --batch 25`). For a number that hasn't sent in bulk before, use `--warm-up`.
 - **The WhatsApp session.** `~/.diwali2026-whatsapp` is a signed-in WhatsApp Web. When you're done, remove the "Chrome" device from WhatsApp → Settings → Linked devices on your phone, or delete that folder.
 - **Message tags.** Links in the messages carry `utm_source` and `utm_sender` (your From name), which is how `/stats` credits visits to senders.

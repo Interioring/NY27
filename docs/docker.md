@@ -49,6 +49,7 @@ The bulk sender makes its greetings on the **live site** (https://diwali2026.int
   - `DESK_FROM`: the default "With love" name.
   - `BULK_SEND=off`: make videos only.
   - `BULK_ARGS="--gap 30-75 --batch 25"`: send more slowly.
+  - `BULK_ARGS="--warm-up --gap 30-75 --batch 25"`: for a number that hasn't sent in bulk before. 20 people on the first day, more each day ([bulk-sender.md](bulk-sender.md)).
   - `BULK_SITE=http://localhost:5173`: try the bulk sender on this copy instead of the live site. The links then open only here.
   - Or use `docker/compose.yml`, which lists them all: `docker compose up -d`.
 

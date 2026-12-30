@@ -19,7 +19,8 @@ services:
       CLOUDFLARE_ACCOUNT_ID: ""
       # off: make videos only, never open WhatsApp.
       BULK_SEND: "on"
-      # More of the bulk sender's options, e.g. "--gap 30-75 --batch 25" to send more slowly.
+      # More of the bulk sender's options, e.g. "--gap 30-75 --batch 25" to send more slowly,
+      # and "--warm-up" for a number that hasn't sent in bulk before (20 people on the first day, more each day).
       BULK_ARGS: ""
     # A WhatsApp send in progress finishes before it stops.
     stop_grace_period: 60s

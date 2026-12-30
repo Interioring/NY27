@@ -93,6 +93,22 @@ export class WhatsApp {
       .catch(() => "loading");
   }
 
+  /**
+   * The signed-in number, digits only, or null when the page doesn't say. WhatsApp Web keeps its own
+   * id ("919876543210:12@c.us") in localStorage; not checked against the live page yet (28 Dec 2026).
+   */
+  async number() {
+    return this.page
+      .evaluate(() => {
+        for (const key of ["last-wid-md", "last-wid"]) {
+          const number = /^"?(\d{8,15})[:@]/.exec(localStorage.getItem(key) ?? "")?.[1];
+          if (number) return number;
+        }
+        return null;
+      })
+      .catch(() => null);
+  }
+
   /** Waits until WhatsApp Web is signed in (true), or until stopped() says to give up (false). */
   async waitForLogin(onQr, stopped = () => false) {
     await this.ensurePage();
@@ -377,6 +393,7 @@ export class WhatsApp {
 /**
  * A stand-in for testing the bot's pacing and queue without WhatsApp: DIWALI_FAKE_WHATSAPP=1.
  * Numbers ending 0000 are "not on WhatsApp"; everything else "sends" after a moment.
+ * DIWALI_FAKE_NUMBER: the number it's signed in as (none: it can't say).
  */
 export class FakeWhatsApp {
   async open() {}
@@ -385,6 +402,9 @@ export class FakeWhatsApp {
   }
   async loginState() {
     return "in";
+  }
+  async number() {
+    return process.env.DIWALI_FAKE_NUMBER || null;
   }
   async sendVideo(phone, file) {
     await sleep(700);

@@ -498,7 +498,7 @@ function renderSide() {
     ["video only", n((c) => c.status === "video ready")], ["skipped", n((c) => c.status === "skipped")], ["need a look", n((c) => ["failed", "not on whatsapp"].includes(c.status))],
   ];
   $("counts").replaceChildren(...counts.map(([k, v]) => el("span", {}, el("b", {}, v), " " + k)));
-  if (s) $("pace").textContent = s.dailyLimit > 0 ? `${s.sentToday} of ${s.dailyLimit} today` : `${s.sentToday} sent today`;
+  if (s) $("pace").textContent = (s.dailyLimit > 0 ? `${s.sentToday} of ${s.dailyLimit} today` : `${s.sentToday} sent today`) + (s.warmUp ? `, warm-up day ${s.warmUp.day} of ${s.warmUp.days}` : "");
 
   // now
   const now = $("now");
@@ -506,6 +506,7 @@ function renderSide() {
   const cur = s?.current && byRef(s.current.ref);
   const wait = s?.nextSendAt ? Math.round((s.nextSendAt - Date.now()) / 1000) : 0;
   if (cur) now.append(el("b", {}, cur.name || cur.internal), `: ${(STEP[s.current.step] || "working").toLowerCase()}…`);
+  else if (s?.limitReached && n((c) => c.status === "ready")) now.append(`That's all for today: ${s.sentToday} sent${s.warmUp ? ", the most this new number should send today" : ""}. The rest go out tomorrow if this is left running, or when you start it again.`);
   else if (n((c) => c.status === "ready")) now.append(wait > 0 ? (s?.onBreak ? `Taking a 2-minute break after ${s.batch} sends: next one in about ${wait} s.` : `Next send in about ${wait} s.`) : "Starting the next one…");
   else now.append("Nothing waiting. Send someone and it starts here.");
   if (cur && s.current.step === "waiting" && wait > 0) now.append(el("div", { style: "color:var(--faint);font-size:.85rem;margin-top:4px" }, s.onBreak ? `A 2-minute break after every ${s.batch} sends; this one goes in about ${wait} s.` : `Sends in about ${wait} s: spaced out so WhatsApp doesn't flag your number.`));

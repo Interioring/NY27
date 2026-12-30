@@ -23,6 +23,8 @@
 //   --country 91         Country code for 10-digit numbers (default 91)
 //   --gap 4-6            Seconds between WhatsApp sends, picked at random (default 4-6, about 5)
 //   --daily-limit 0      Most WhatsApp sends per day; 0 means no limit (the default)
+//   --warm-up            For a number that hasn't sent in bulk before: 20 sends on the first day, then 36, 65,
+//                        117, 210, 378 and 680, counting only the days it sends (scripts/lib/warmup.ts)
 //   --batch 30           After this many sends, take a break (default 30)
 //   --batch-pause 120    The break, in seconds (default 120)
 //   --ahead 40           Make videos up to this many people ahead of the sending (default 40)
@@ -49,6 +51,7 @@ import { Sheet, BOT_COLUMNS, DEFAULT_CAPTION, fillTemplate as fill, newRef } fro
 import { trackedUrl } from "../shared/links.ts";
 import { VideoMaker } from "./lib/video.mjs";
 import { WhatsApp, FakeWhatsApp, PROFILE_DIR } from "./lib/whatsapp.mjs";
+import { WARM_UP_STEPS, warmUpKey, warmUpToday } from "./lib/warmup.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const run = promisify(execFile);
@@ -68,7 +71,7 @@ const opts = {
   bucket: "diwali2026-videos",
   out: "bulk-out",
 };
-const flags = { send: true, once: false, upload: true };
+const flags = { send: true, once: false, upload: true, warmUp: false };
 let csvPath = "";
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
@@ -77,6 +80,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--no-send") flags.send = false;
   else if (a === "--no-upload") flags.upload = false;
   else if (a === "--once") flags.once = true;
+  else if (a === "--warm-up") flags.warmUp = true;
   else if (a.startsWith("--")) {
     const key = a.slice(2);
     if (!(key in opts) || i + 1 >= argv.length) usage(1, `Unknown or incomplete option: ${a}`);
@@ -96,7 +100,7 @@ const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(opts.base);
 
 function usage(code, why) {
   if (why) console.error(`\n${why}\n`);
-  console.log(`Usage: node scripts/greeting-bot.mjs contacts.csv [--from "Your name"] [--no-send] [--once] [--caption "..."] [--gap 4-6] [--batch 30] [--daily-limit 0] [--base URL]
+  console.log(`Usage: node scripts/greeting-bot.mjs contacts.csv [--from "Your name"] [--no-send] [--once] [--caption "..."] [--gap 4-6] [--batch 30] [--daily-limit 0] [--warm-up] [--base URL]
 
 Mark a row's status "ready" and it is made, uploaded and (with a phone number) sent on WhatsApp.
 See the top of scripts/greeting-bot.mjs and scripts/greeting-bot.example.csv.`);
@@ -111,6 +115,8 @@ const statePath = join(outDir, "bot-state.json");
 const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : {};
 state.jobs ??= {};
 state.sentByDay ??= {};
+// The warm-up's sends a day, for each WhatsApp number (by a hash of it): a new number starts at the first step.
+state.warmUps ??= {};
 // One video per name + wish + "From" (the user's request, 8 Nov 2026): two people both greeted
 // as "Amma" with the same wish and sender share a greeting and its video. Each person still
 // has their own job, so nobody gets it twice.
@@ -161,13 +167,42 @@ async function nap(ms) {
 
 // What the bot is doing right now, for scripts/send-desk.mjs to show.
 const statusPath = join(outDir, "bot-status.json");
-const status = { pid: process.pid, whatsapp: flags.send ? "opening" : "off", current: null, preparing: null, nextSendAt: 0, dailyLimit, batch, sentToday: 0, stopped: false };
+const status = { pid: process.pid, whatsapp: flags.send ? "opening" : "off", current: null, preparing: null, nextSendAt: 0, dailyLimit, batch, sentToday: 0, limitReached: false, warmUp: null, stopped: false };
 function writeStatus(patch = {}) {
-  Object.assign(status, patch, { sentToday: state.sentByDay[localDay()] ?? 0, updatedAt: Date.now() });
+  Object.assign(status, patch, pace(), { updatedAt: Date.now() });
   try {
     writeFileSync(`${statusPath}.tmp`, JSON.stringify(status));
     renameSync(`${statusPath}.tmp`, statusPath);
   } catch {}
+}
+
+// How far today's sending has got, and how far it may go. The warm-up knows its number only once WhatsApp is signed in.
+let warmKey = null;
+const sentToday = () => state.sentByDay[localDay()] ?? 0;
+/** Today in the warm-up, or null when it's off, over, or not signed in yet. */
+function warming() {
+  const today = warmKey && warmUpToday(state.warmUps[warmKey], localDay());
+  return today && today.limit ? today : null;
+}
+const orDaily = (limit) => (dailyLimit && limit ? Math.min(limit, dailyLimit) : limit || dailyLimit);
+const limitReached = () => {
+  const w = warming();
+  return (dailyLimit > 0 && sentToday() >= dailyLimit) || Boolean(w && w.sent >= w.limit);
+};
+function pace() {
+  const w = warming();
+  return {
+    sentToday: w ? w.sent : sentToday(),
+    dailyLimit: w ? orDaily(w.limit) : dailyLimit,
+    limitReached: limitReached(),
+    warmUp: w ? { day: w.day, days: WARM_UP_STEPS.length } : null,
+  };
+}
+function limitNote() {
+  const w = warming();
+  if (!w || w.sent < w.limit) return `Today's limit of ${dailyLimit} sends is reached. Sends tomorrow, or restart with a higher --daily-limit.`;
+  const next = orDaily(w.next);
+  return `Today's warm-up limit of ${w.limit} sends is reached. Sends tomorrow, ${next ? `up to ${next}` : "with no limit"}.`;
 }
 
 // Every outcome, one line each, never rewritten: the record of what was sent.
@@ -203,10 +238,28 @@ const videos = new VideoMaker(opts.base);
 const whatsapp = !flags.send ? null : process.env.DIWALI_FAKE_WHATSAPP === "1" ? new FakeWhatsApp() : new WhatsApp({ errorsDir: join(outDir, "errors") });
 let nextSendAt = 0;
 let failuresInARow = 0;
+let scanned = false;
 const onQr = () => {
+  scanned = true;
   writeStatus({ whatsapp: "scan" });
   log("Scan the QR code in the WhatsApp window: on your phone, WhatsApp → Settings → Linked devices → Link a device.");
 };
+
+/** WhatsApp Web is signed in: which number is it, and where is that number in its warm-up? */
+async function signedIn() {
+  if (flags.warmUp) {
+    const number = await whatsapp.number();
+    warmKey = warmUpKey(number);
+    // It can't say which number it is, and a phone was just linked: take it for a new one.
+    if (!number && scanned) delete state.warmUps[warmKey];
+    state.warmUps[warmKey] ??= {};
+    saveState();
+    const w = warming();
+    log(w ? `Warm-up: day ${w.day} of ${WARM_UP_STEPS.length} for this WhatsApp number, up to ${orDaily(w.limit)} sends today (${w.sent} sent).` : "Warm-up: done for this WhatsApp number.");
+  }
+  scanned = false;
+  writeStatus({ whatsapp: "in" });
+}
 
 // --- one person: what both workers need, worked out from their row ---------------------
 function contextFor(v) {
@@ -284,8 +337,6 @@ function releaseFile(job) {
   }
   saveState();
 }
-const limitReached = () => dailyLimit > 0 && (state.sentByDay[localDay()] ?? 0) >= dailyLimit;
-const limitNote = `Today's limit of ${dailyLimit} sends is reached. Sends tomorrow, or restart with a higher --daily-limit.`;
 
 // --- worker 1: make and upload the videos, ahead of the sending --------------------------
 async function prepare(c) {
@@ -391,9 +442,20 @@ async function send(c) {
   const { v, input, check, phone, job, set, who, logRecord, links } = c;
   const step = (name) => writeStatus({ current: { ref: c.ref, name: v.name, internal: v.internal, step: name } });
   if (limitReached()) {
-    set({ note: limitNote });
+    set({ note: limitNote() });
     return false;
   }
+  /** Signed out: wait for the sign-in. False when stopped meanwhile, or when that number has no sends left today. */
+  const signInAgain = async () => {
+    set({ note: "Waiting for WhatsApp Web sign-in." });
+    // Stopped while signed out: nothing is being sent, so there's nothing to finish. The row stays
+    // "working", which the next run picks up.
+    if (!(await whatsapp.waitForLogin(onQr, () => stopping))) return false;
+    await signedIn();
+    if (!limitReached()) return true;
+    set({ status: "ready", note: limitNote() });
+    return false;
+  };
   try {
     const wait = nextSendAt - Date.now();
     if (wait > 0) {
@@ -407,13 +469,7 @@ async function send(c) {
     }
     delete job.outcome;
     set({ status: "working", note: "" });
-    if ((await whatsapp.loginState()) !== "in") {
-      set({ note: "Waiting for WhatsApp Web sign-in." });
-      // Stopped while signed out: nothing is being sent, so there's nothing to finish. The row stays
-      // "working", which the next run picks up.
-      if (!(await whatsapp.waitForLogin(onQr, () => stopping))) return false;
-      writeStatus({ whatsapp: "in" });
-    }
+    if ((await whatsapp.loginState()) !== "in" && !(await signInAgain())) return false;
     step("sending");
     log(`… ${who}: sending on WhatsApp to +${phone}`);
     // Links in the message say they came from a direct send by this sender (utm_source/utm_sender).
@@ -426,9 +482,7 @@ async function send(c) {
     });
     let result = await whatsapp.sendVideo(phone, job.file, caption);
     if (result.status === "logged-out") {
-      set({ note: "Waiting for WhatsApp Web sign-in." });
-      if (!(await whatsapp.waitForLogin(onQr, () => stopping))) return false;
-      writeStatus({ whatsapp: "in" });
+      if (!(await signInAgain())) return false;
       result = await whatsapp.sendVideo(phone, job.file, caption);
     }
     if (result.status === "failed" && result.retryable && !stopping) {
@@ -443,7 +497,8 @@ async function send(c) {
 
     if (result.status === "sent") {
       job.sentAt = localWhen();
-      state.sentByDay[localDay()] = (state.sentByDay[localDay()] ?? 0) + 1;
+      state.sentByDay[localDay()] = sentToday() + 1;
+      if (warmKey) state.warmUps[warmKey][localDay()] = (state.warmUps[warmKey][localDay()] ?? 0) + 1;
       saveState();
       failuresInARow = 0;
       set({ status: "sent", sent_at: job.sentAt, note: result.note });
@@ -536,7 +591,7 @@ log(`Watching ${sheet.file}`);
 log(
   `Site ${opts.base}${!flags.upload ? " (videos stay on this computer: no upload)" : isLocal ? " (local R2)" : ""} · ${
     flags.send
-      ? `WhatsApp sends ${opts.gap} s apart, a ${Math.round(batchPauseMs / 1000)} s break every ${batch}, ${dailyLimit > 0 ? `at most ${dailyLimit} a day` : "no daily limit"}; videos are made up to ${ahead} ahead`
+      ? `WhatsApp sends ${opts.gap} s apart, a ${Math.round(batchPauseMs / 1000)} s break every ${batch}, ${dailyLimit > 0 ? `at most ${dailyLimit} a day` : "no daily limit"}${flags.warmUp ? ", warming up a new number" : ""}; videos are made up to ${ahead} ahead`
       : "videos and links only, no WhatsApp"
   }`,
 );
@@ -548,8 +603,8 @@ if (whatsapp) {
   await whatsapp.open();
   // A stop while the QR code waits for a scan ends the wait: nothing can be mid-send yet.
   if (await whatsapp.waitForLogin(onQr, () => stopping)) {
-    writeStatus({ whatsapp: "in" });
     log("WhatsApp Web is signed in.");
+    await signedIn();
   }
 }
 if (flags.once) {
